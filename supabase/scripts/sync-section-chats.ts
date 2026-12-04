@@ -5,12 +5,7 @@
 // Run from supabase/:  node --env-file=functions/.env scripts/sync-section-chats.ts
 // It reads STREAM_API_KEY and STREAM_API_SECRET from that file. Against hosted Supabase, also set SUPABASE_URL and
 // SUPABASE_SERVICE_ROLE_KEY; otherwise it uses the local stack that `npm run db:start` runs.
-import { execFileSync } from 'node:child_process';
-
-import { createClient } from '@supabase/supabase-js';
-import { StreamChat } from 'stream-chat';
-
-import type { ChatAdapter, ChatUser } from '../functions/_shared/chat.ts';
+import type { ChatUser } from '../functions/_shared/chat.ts';
 import { chatUserFor } from '../functions/_shared/chat-students.ts';
 import {
   joinSectionChat,
@@ -20,35 +15,12 @@ import {
   sectionChatId,
   toSectionForChat,
 } from '../functions/_shared/section-chat.ts';
+import { nodeChatAdapter, serviceDatabase, streamServerClient, supabaseCredentials } from './support/environment.ts';
 
-const stream = StreamChat.getInstance(required('STREAM_API_KEY'), required('STREAM_API_SECRET'));
+const stream = streamServerClient();
+const chat = nodeChatAdapter(stream);
 const { url, serviceRoleKey } = supabaseCredentials();
-const database = createClient(url, serviceRoleKey, { auth: { persistSession: false, autoRefreshToken: false } });
-
-// The same calls the server functions' Stream adapter makes (functions/_shared/chat.ts), with Node's import.
-const chat: ChatAdapter = {
-  async upsertUser(user) {
-    await stream.upsertUser(user);
-  },
-  async createToken(userId) {
-    return stream.createToken(userId);
-  },
-  async getOrCreateChannel(id, memberIds, data = {}) {
-    const channel = stream.channel('messaging', id, { members: memberIds, created_by_id: memberIds[0], ...data });
-    await channel.create();
-    return channel.cid;
-  },
-  async addMembers(channelId, userIds) {
-    await stream.channel('messaging', channelId).addMembers(userIds);
-  },
-  async removeMembers(channelId, userIds) {
-    await stream.channel('messaging', channelId).removeMembers(userIds);
-  },
-  async blockedUserIds(userId) {
-    const { blocks } = await stream.getBlockedUsers(userId);
-    return blocks.map((block) => block.blocked_user_id);
-  },
-};
+const database = serviceDatabase(url, serviceRoleKey);
 
 // Every enrollment, with its Student and Section, grouped by Section.
 const { data: enrollments, error } = await database
@@ -98,20 +70,3 @@ type EnrollmentRow = {
   sections: Parameters<typeof toSectionForChat>[0];
 };
 
-function required(name: string): string {
-  const value = process.env[name];
-  if (!value) {
-    throw new Error(`Set ${name} (see the comment at the top of this script).`);
-  }
-  return value;
-}
-
-function supabaseCredentials(): { url: string; serviceRoleKey: string } {
-  if (process.env.SUPABASE_URL && process.env.SUPABASE_SERVICE_ROLE_KEY) {
-    return { url: process.env.SUPABASE_URL, serviceRoleKey: process.env.SUPABASE_SERVICE_ROLE_KEY };
-  }
-  const status = JSON.parse(
-    execFileSync('node_modules/.bin/supabase', ['status', '--output', 'json'], { encoding: 'utf8' }),
-  );
-  return { url: status.API_URL, serviceRoleKey: status.SERVICE_ROLE_KEY };
-}
