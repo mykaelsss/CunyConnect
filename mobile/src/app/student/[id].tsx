@@ -1,0 +1,49 @@
+import { useLocalSearchParams } from 'expo-router';
+import { useEffect, useState } from 'react';
+import { ScrollView } from 'react-native';
+
+import { StudentProfile } from '@/components/student-profile';
+import { ThemedText } from '@/components/themed-text';
+import { ThemedView } from '@/components/themed-view';
+import { Spacing } from '@/constants/theme';
+import { errorMessage } from '@/lib/error-message';
+import { getStudent, type Student } from '@/lib/students';
+
+export default function StudentScreen() {
+  const { id } = useLocalSearchParams<{ id: string }>();
+  return <ProfileById key={id} id={id} />;
+}
+
+function ProfileById({ id }: { id: string }) {
+  const [student, setStudent] = useState<Student | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    getStudent(id).then(
+      (result) => {
+        if (active) setStudent(result);
+      },
+      (cause) => {
+        if (active) setError(errorMessage(cause, 'Could not load this profile.'));
+      },
+    );
+    return () => {
+      active = false;
+    };
+  }, [id]);
+
+  return (
+    <ThemedView style={{ flex: 1 }}>
+      <ScrollView
+        contentInsetAdjustmentBehavior="automatic"
+        contentContainerStyle={{ padding: Spacing.three, gap: Spacing.three }}>
+        {student ? (
+          <StudentProfile student={student} />
+        ) : (
+          <ThemedText>{error ?? 'Loading profile…'}</ThemedText>
+        )}
+      </ScrollView>
+    </ThemedView>
+  );
+}

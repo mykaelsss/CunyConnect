@@ -1,5 +1,117 @@
-import { PlaceholderScreen } from '@/components/placeholder-screen';
+import { router, useFocusEffect } from 'expo-router';
+import { useCallback, useRef, useState } from 'react';
+import { FlatList, StyleSheet, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
-export default function CampusFeedTab() {
-  return <PlaceholderScreen title="Campus Feed" summary="Posts from your Home Campus, and any other Campus you switch to, will show up here." />;
+import { Button } from '@/components/button';
+import { PostCard } from '@/components/feed-post';
+import { ThemedText } from '@/components/themed-text';
+import { ThemedView } from '@/components/themed-view';
+import { MaxContentWidth, Spacing } from '@/constants/theme';
+import { useCampuses } from '@/lib/campuses';
+import { errorMessage } from '@/lib/error-message';
+import { loadPosts, POST_PAGE_SIZE, type FeedPost } from '@/lib/feed';
+import { useSignedInStudent } from '@/lib/session';
+
+export default function CampusFeed() {
+  const student = useSignedInStudent();
+  const { state: campuses } = useCampuses();
+  const [posts, setPosts] = useState<FeedPost[]>([]);
+  const [busy, setBusy] = useState(true);
+  const [hasMore, setHasMore] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const request = useRef(0);
+
+  const load = useCallback(
+    async (before?: FeedPost) => {
+      if (!student) return;
+      const current = ++request.current;
+      setBusy(true);
+      setError(null);
+      try {
+        const page = await loadPosts(student, before);
+        if (current !== request.current) return;
+        setPosts((previous) => (before ? [...previous, ...page] : page));
+        setHasMore(page.length === POST_PAGE_SIZE);
+      } catch (cause) {
+        if (current === request.current)
+          setError(errorMessage(cause, 'Could not load the Campus Feed.'));
+      } finally {
+        if (current === request.current) setBusy(false);
+      }
+    },
+    [student],
+  );
+
+  useFocusEffect(
+    useCallback(() => {
+      void load();
+      return () => {
+        request.current++;
+      };
+    }, [load]),
+  );
+
+  function updatePost(updated: FeedPost) {
+    setPosts((previous) => previous.map((post) => (post.id === updated.id ? updated : post)));
+  }
+
+  const campus =
+    campuses.status === 'loaded' &&
+    campuses.campuses.find((item) => item.id === student?.homeCampusId);
+  return (
+    <ThemedView style={styles.screen}>
+      <SafeAreaView style={styles.screen} edges={['top']}>
+        <FlatList
+          data={posts}
+          keyExtractor={(post) => post.id}
+          contentContainerStyle={styles.content}
+          keyboardShouldPersistTaps="handled"
+          automaticallyAdjustKeyboardInsets
+          refreshing={busy}
+          onRefresh={() => load()}
+          ListHeaderComponent={
+            <View style={styles.header}>
+              <ThemedText type="subtitle">Campus Feed</ThemedText>
+              {campus && <ThemedText themeColor="textSecondary">{campus.name}</ThemedText>}
+              <Button label="New Post" onPress={() => router.push('/compose-post')} />
+              {error && (
+                <ThemedText accessibilityRole="alert" themeColor="danger">
+                  {error}
+                </ThemedText>
+              )}
+            </View>
+          }
+          renderItem={({ item }) =>
+            student ? <PostCard post={item} studentId={student.id} onChange={updatePost} /> : null
+          }
+          ListEmptyComponent={
+            <ThemedText>{busy ? 'Loading Posts…' : error ? '' : 'No Posts yet.'}</ThemedText>
+          }
+          ListFooterComponent={
+            hasMore ? (
+              <Button
+                label="Older Posts"
+                variant="secondary"
+                disabled={busy}
+                onPress={() => load(posts[posts.length - 1])}
+              />
+            ) : undefined
+          }
+        />
+      </SafeAreaView>
+    </ThemedView>
+  );
 }
+
+const styles = StyleSheet.create({
+  screen: { flex: 1 },
+  content: {
+    alignSelf: 'center',
+    width: '100%',
+    maxWidth: MaxContentWidth,
+    gap: Spacing.three,
+    padding: Spacing.three,
+  },
+  header: { gap: Spacing.two },
+});
