@@ -1,6 +1,11 @@
 import { defineConfig } from 'vitest/config';
 
 export default defineConfig({
+  resolve: {
+    // Server functions run on Deno, which imports npm packages as `npm:name@version`.
+    // Map those to the same packages in node_modules, so tests can import server function code.
+    alias: [{ find: /^npm:(@?[^@]+)@[^/]+$/, replacement: '$1' }],
+  },
   test: {
     include: ['tests/**/*.test.ts'],
     globalSetup: ['tests/support/global-setup.ts'],
