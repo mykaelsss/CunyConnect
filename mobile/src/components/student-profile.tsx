@@ -1,16 +1,28 @@
-import { StyleSheet, View } from 'react-native';
+import { SymbolView } from 'expo-symbols';
+import { Pressable, StyleSheet, View } from 'react-native';
 
 import { ProfilePhoto } from '@/components/profile-photo';
 import { ThemedText } from '@/components/themed-text';
 import { Spacing } from '@/constants/theme';
+import { useTheme } from '@/hooks/use-theme';
 import { useCampuses } from '@/lib/campuses';
 import { profilePhotoUrl, studentTypeLabel, type Profile } from '@/lib/students';
 
 /**
  * A Student's profile as anyone sees it: photo, name, major and class year, Home Campus, bio and Student Type.
  * Shown on the Profile tab for the signed-in Student, and when they tap another Student, such as a Classmate.
+ * With `onEdit`, as on the signed-in Student's own profile, a pencil on the photo opens Edit profile.
  */
-export function StudentProfile({ profile, homeCampusId }: { profile: Profile; homeCampusId: string }) {
+export function StudentProfile({
+  profile,
+  homeCampusId,
+  onEdit,
+}: {
+  profile: Profile;
+  homeCampusId: string;
+  onEdit?: () => void;
+}) {
+  const theme = useTheme();
   const { state: campuses } = useCampuses();
 
   const campusName = (id: string | null) =>
@@ -28,6 +40,25 @@ export function StudentProfile({ profile, homeCampusId }: { profile: Profile; ho
             size={112}
             accessibilityLabel={`Profile photo of ${profile.name}`}
           />
+          {onEdit && (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Edit profile"
+              hitSlop={8}
+              onPress={onEdit}
+              style={({ pressed }) => [
+                styles.edit,
+                { backgroundColor: theme.accent, borderColor: theme.background },
+                pressed && styles.pressed,
+              ]}>
+              <SymbolView
+                name={{ ios: 'pencil', android: 'edit', web: 'edit' }}
+                size={15}
+                weight="semibold"
+                tintColor={theme.onAccent}
+              />
+            </Pressable>
+          )}
         </View>
         <ThemedText type="subtitle" style={styles.centered}>
           {profile.name}
@@ -63,6 +94,21 @@ const styles = StyleSheet.create({
   },
   photo: {
     marginBottom: Spacing.two,
+  },
+  // Sits on the photo's lower right edge, ringed in the background color so it reads as cut out of the circle.
+  edit: {
+    position: 'absolute',
+    right: -2,
+    bottom: -2,
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    borderWidth: 3,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  pressed: {
+    opacity: 0.8,
   },
   centered: {
     textAlign: 'center',
