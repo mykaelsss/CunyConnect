@@ -3,17 +3,34 @@ import { useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { Button } from '@/components/button';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { MaxContentWidth, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import { canSignInAsTestStudent, signInAsTestStudent } from '@/lib/auth';
 import { useCampuses, type Campus } from '@/lib/campuses';
+import { errorMessage } from '@/lib/error-message';
 
 /** The first screen of the app: a Student picks their Home Campus before signing up. */
 export default function CampusPicker() {
   const theme = useTheme();
   const { state, reload } = useCampuses();
   const [selected, setSelected] = useState<Campus | null>(null);
+  const [signingInAsTest, setSigningInAsTest] = useState(false);
+  const [testSignInError, setTestSignInError] = useState<string | null>(null);
+
+  async function onSignInAsTest() {
+    setTestSignInError(null);
+    setSigningInAsTest(true);
+    try {
+      // Once signed in, the root layout swaps this screen for the app.
+      await signInAsTestStudent();
+    } catch (cause) {
+      setTestSignInError(errorMessage(cause, 'Could not sign in as the test Student.'));
+      setSigningInAsTest(false);
+    }
+  }
 
   return (
     <ThemedView style={styles.screen}>
@@ -59,19 +76,39 @@ export default function CampusPicker() {
           />
         )}
 
-        <Pressable
-          accessibilityRole="button"
-          accessibilityState={{ disabled: !selected }}
-          disabled={!selected}
-          onPress={() => router.replace('/feed')}
-          style={({ pressed }) => [
-            styles.continue,
-            { backgroundColor: theme.accent, opacity: !selected ? 0.4 : pressed ? 0.8 : 1 },
-          ]}>
-          <ThemedText themeColor="onAccent" type="smallBold">
-            {selected ? `Continue with ${selected.name}` : 'Continue'}
-          </ThemedText>
-        </Pressable>
+        <View style={styles.actions}>
+          <Button
+            label={selected ? `Continue with ${selected.name}` : 'Continue'}
+            disabled={!selected}
+            onPress={() =>
+              selected &&
+              router.push({
+                pathname: '/sign-up',
+                params: { campusId: selected.id, campusName: selected.name },
+              })
+            }
+          />
+          <Button
+            label="Already a Student? Sign in"
+            variant="secondary"
+            onPress={() => router.push('/sign-in')}
+          />
+          {canSignInAsTestStudent && (
+            <>
+              <Button
+                label="Sign in as the test Student (dev only)"
+                variant="secondary"
+                onPress={onSignInAsTest}
+                busy={signingInAsTest}
+              />
+              {testSignInError && (
+                <ThemedText type="small" themeColor="danger" accessibilityRole="alert">
+                  {testSignInError}
+                </ThemedText>
+              )}
+            </>
+          )}
+        </View>
       </SafeAreaView>
     </ThemedView>
   );
@@ -148,10 +185,8 @@ const styles = StyleSheet.create({
   rowName: {
     flex: 1,
   },
-  continue: {
-    alignItems: 'center',
-    padding: Spacing.three,
-    borderRadius: 12,
+  actions: {
+    gap: Spacing.one,
     marginTop: Spacing.three,
   },
 });

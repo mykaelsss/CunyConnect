@@ -1,0 +1,121 @@
+import type { Database } from './database.types';
+import { supabase } from './supabase';
+
+export type StudentType = Database['public']['Enums']['student_type'];
+
+/** Every Student Type, in the order the app lists them, with how each reads to a Student. */
+export const studentTypes: { value: StudentType; label: string }[] = [
+  { value: 'freshman', label: 'Freshman' },
+  { value: 'transfer', label: 'Transfer' },
+  { value: 'international', label: 'International' },
+  { value: 'returning_adult', label: 'Returning adult' },
+  { value: 'student_parent', label: 'Student parent' },
+];
+
+/** How a Student Type reads to a Student, such as "Returning adult". */
+export function studentTypeLabel(type: StudentType): string {
+  return studentTypes.find((candidate) => candidate.value === type)?.label ?? type;
+}
+
+/** The parts of a Student's profile they can edit themselves. */
+export type Profile = {
+  name: string;
+  major: string;
+  classYear: number;
+  bio: string;
+  /** Path in the profile-photos bucket, or null for no photo. */
+  photoPath: string | null;
+  studentType: StudentType | null;
+  /** Only for Transfer Students. */
+  transferredFromCampusId: string | null;
+};
+
+export type Student = {
+  id: string;
+  homeCampusId: string;
+  /** Null until the Student has set up their profile after their first sign-in. */
+  profile: Profile | null;
+};
+
+/** A photo picked on the device that has not been uploaded yet. */
+export type PickedPhoto = { uri: string; mimeType: string };
+
+const PROFILE_PHOTOS_BUCKET = 'profile-photos';
+
+export async function getStudent(id: string): Promise<Student> {
+  const { data, error } = await supabase
+    .from('students')
+    .select(
+      'id, home_campus_id, name, major, class_year, bio, photo_path, student_type, transferred_from_campus_id',
+    )
+    .eq('id', id)
+    .single();
+  if (error) {
+    throw error;
+  }
+  return {
+    id: data.id,
+    homeCampusId: data.home_campus_id,
+    // Profile setup saves the name, major and class year together, so the name marks a set-up profile.
+    profile:
+      data.name === null
+        ? null
+        : {
+            name: data.name,
+            major: data.major ?? '',
+            classYear: data.class_year ?? 0,
+            bio: data.bio ?? '',
+            photoPath: data.photo_path,
+            studentType: data.student_type,
+            transferredFromCampusId: data.transferred_from_campus_id,
+          },
+  };
+}
+
+export async function saveProfile(studentId: string, profile: Profile): Promise<void> {
+  const { error } = await supabase
+    .from('students')
+    .update({
+      name: profile.name.trim(),
+      major: profile.major.trim(),
+      class_year: profile.classYear,
+      bio: profile.bio.trim() || null,
+      photo_path: profile.photoPath,
+      student_type: profile.studentType,
+      transferred_from_campus_id:
+        profile.studentType === 'transfer' ? profile.transferredFromCampusId : null,
+    })
+    .eq('id', studentId);
+  if (error) {
+    throw error;
+  }
+}
+
+/**
+ * Uploads a photo picked on the device into the Student's own folder and returns its path,
+ * ready to save on their profile. Each upload gets a new name, so a cached old photo never shows.
+ */
+export async function uploadProfilePhoto(
+  studentId: string,
+  photo: PickedPhoto,
+): Promise<string> {
+  const extension = photo.mimeType.split('/')[1] ?? 'jpg';
+  const path = `${studentId}/${Date.now()}.${extension}`;
+  const body = await (await fetch(photo.uri)).arrayBuffer();
+  const { error } = await supabase.storage
+    .from(PROFILE_PHOTOS_BUCKET)
+    .upload(path, body, { contentType: photo.mimeType });
+  if (error) {
+    throw error;
+  }
+  return path;
+}
+
+/** Removes a photo the Student has replaced. Failing to do so only leaves an unused file behind. */
+export async function removeProfilePhoto(path: string): Promise<void> {
+  await supabase.storage.from(PROFILE_PHOTOS_BUCKET).remove([path]);
+}
+
+export function profilePhotoUrl(path: string): string {
+  return supabase.storage.from(PROFILE_PHOTOS_BUCKET).getPublicUrl(path).data.publicUrl;
+}

@@ -22,15 +22,73 @@ export type Database = {
         };
         Relationships: [];
       };
+      students: {
+        Row: {
+          bio: string | null;
+          class_year: number | null;
+          created_at: string;
+          home_campus_id: string;
+          id: string;
+          major: string | null;
+          name: string | null;
+          photo_path: string | null;
+          student_type: Database['public']['Enums']['student_type'] | null;
+          transferred_from_campus_id: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          bio?: string | null;
+          class_year?: number | null;
+          created_at?: string;
+          home_campus_id: string;
+          id: string;
+          major?: string | null;
+          name?: string | null;
+          photo_path?: string | null;
+          student_type?: Database['public']['Enums']['student_type'] | null;
+          transferred_from_campus_id?: string | null;
+        };
+        Update: {
+          bio?: string | null;
+          class_year?: number | null;
+          created_at?: string;
+          home_campus_id?: string;
+          id?: string;
+          major?: string | null;
+          name?: string | null;
+          photo_path?: string | null;
+          student_type?: Database['public']['Enums']['student_type'] | null;
+          transferred_from_campus_id?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'students_home_campus_id_fkey';
+            columns: ['home_campus_id'];
+            isOneToOne: false;
+            referencedRelation: 'campuses';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'students_transferred_from_campus_id_fkey';
+            columns: ['transferred_from_campus_id'];
+            isOneToOne: false;
+            referencedRelation: 'campuses';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
     };
     Views: {
       [_ in never]: never;
     };
     Functions: {
-      [_ in never]: never;
+      check_new_student_sign_up: { Args: { event: Json }; Returns: Json };
+      has_password: { Args: Record<PropertyKey, never>; Returns: boolean };
+      is_cuny_email: { Args: { email: string }; Returns: boolean };
     };
     Enums: {
-      [_ in never]: never;
+      student_type:
+        'freshman' | 'transfer' | 'international' | 'returning_adult' | 'student_parent';
     };
     CompositeTypes: {
       [_ in never]: never;
@@ -141,6 +199,8 @@ export type CompositeTypes<
 
 export const Constants = {
   public: {
-    Enums: {},
+    Enums: {
+      student_type: ['freshman', 'transfer', 'international', 'returning_adult', 'student_parent'],
+    },
   },
 } as const;
