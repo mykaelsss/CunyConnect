@@ -11,7 +11,11 @@ function olderThan({ created_at, id }: Cursor) {
   return `created_at.lt.${created_at},and(created_at.eq.${created_at},id.lt.${id})`;
 }
 
-export async function loadPosts(student: Student, before?: Cursor) {
+/**
+ * A page of Posts on the Student's Home Campus, newest first, starting after `before` if given.
+ * With `authorId`, only the Posts that Student wrote, as shown on their profile.
+ */
+export async function loadPosts(student: Student, before?: Cursor, authorId?: string) {
   let query = supabase
     .from('posts')
     .select(
@@ -28,6 +32,9 @@ export async function loadPosts(student: Student, before?: Cursor) {
     .limit(POST_PAGE_SIZE);
   if (before) {
     query = query.or(olderThan(before));
+  }
+  if (authorId) {
+    query = query.eq('author_id', authorId);
   }
   const { data } = await query.throwOnError();
   const paths = data.flatMap((post) => (post.photo_path ? [post.photo_path] : []));
