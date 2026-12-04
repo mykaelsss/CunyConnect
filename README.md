@@ -140,6 +140,11 @@ Edits to a function take effect on the next request, but a new function folder o
 | ---------------- | -------------------------------------------------------------------- |
 | `add-section`    | Enrolls the calling Student in a Section on their Home Campus.       |
 | `remove-section` | Takes the calling Student out of a Section.                          |
+| `get-chat-token` | Saves the calling Student's profile on Stream and returns their Stream token. |
+| `start-direct-message` | Opens (creating if needed) the Direct Message with another Student on the same Home Campus. |
+
+The chat functions' logic lives in a `handler.ts` beside each `index.ts`, with Stream behind the adapter in `functions/_shared/chat.ts`, so `supabase/tests/direct-messages.test.ts` tests it with the in-memory fake instead of a real Stream account.
+Set `APP_SUPABASE_URL` in `supabase/functions/.env` (see `.env.example`) so profile photos show up on chat avatars locally.
 
 Section enrollment only changes through these functions, so Section Chat membership on Stream can follow it (see [ADR 0001](docs/adr/0001-chat-on-stream-membership-in-supabase.md)).
 

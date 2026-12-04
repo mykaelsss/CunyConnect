@@ -2,21 +2,16 @@
 // knowing which Student is calling, and a database client with the service role.
 import { createClient, type SupabaseClient } from 'npm:@supabase/supabase-js@2';
 
+// Kept in their own file, with no Deno imports, so handlers that use them can be tested with Vitest.
+import { ServerFunctionError, uuidField } from './validation.ts';
+
+export { ServerFunctionError, uuidField };
+
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
   'Access-Control-Allow-Methods': 'POST, OPTIONS',
 };
-
-/** A failure to report to the app: an HTTP status and a message the app can show the Student as-is. */
-export class ServerFunctionError extends Error {
-  constructor(
-    readonly status: number,
-    message: string,
-  ) {
-    super(message);
-  }
-}
 
 /** The service role client bypasses row-level security, so each server function does its own checks. */
 export const database: SupabaseClient = createClient(
@@ -50,15 +45,6 @@ export function serveForStudent(
       return jsonResponse(500, { error: 'Something went wrong. Please try again.' });
     }
   });
-}
-
-/** Reads a uuid field from a request body, or refuses the request. */
-export function uuidField(body: Record<string, unknown>, field: string): string {
-  const value = body[field];
-  if (typeof value !== 'string' || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value)) {
-    throw new ServerFunctionError(400, `${field} must be an id.`);
-  }
-  return value;
 }
 
 async function callingStudentId(request: Request): Promise<string> {
