@@ -27,13 +27,16 @@ export function PostCard({
   post,
   studentId,
   onChange,
+  draft,
+  setDraft,
 }: {
   post: FeedPost;
   studentId: string;
-  onChange: (post: FeedPost) => void;
+  onChange: (id: string, update: (current: FeedPost) => FeedPost) => void;
+  draft: string;
+  setDraft: (text: string) => void;
 }) {
   const theme = useTheme();
-  const [draft, setDraft] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -51,23 +54,44 @@ export function PostCard({
   }
 
   async function like() {
-    await setLiked(post.id, studentId, !post.liked);
-    onChange({ ...post, liked: !post.liked, likeCount: post.likeCount + (post.liked ? -1 : 1) });
+    const liked = !post.liked;
+    await setLiked(post.id, studentId, liked);
+    onChange(post.id, (current) =>
+      current.liked === liked
+        ? current
+        : {
+            ...current,
+            liked,
+            likeCount: current.likeCount + (liked ? 1 : -1),
+          },
+    );
   }
 
   async function moreComments() {
-    const next = await loadComments(post.id, post.comments[post.comments.length - 1]);
-    onChange({
-      ...post,
-      comments: [...post.comments, ...next],
-      hasMoreComments: next.length === COMMENT_PAGE_SIZE,
-    });
+    const cursor = post.comments[post.comments.length - 1];
+    const next = await loadComments(post.id, cursor);
+    onChange(post.id, (current) =>
+      current.comments[current.comments.length - 1]?.id !== cursor.id
+        ? current
+        : {
+            ...current,
+            comments: [...current.comments, ...next],
+            hasMoreComments: next.length === COMMENT_PAGE_SIZE,
+          },
+    );
   }
 
   async function comment() {
     const added = await addComment(post.id, draft);
     setDraft('');
-    onChange({ ...post, comments: [added, ...post.comments] });
+    onChange(post.id, (current) =>
+      current.comments.some((item) => item.id === added.id)
+        ? current
+        : {
+            ...current,
+            comments: [added, ...current.comments],
+          },
+    );
   }
 
   return (

@@ -21,6 +21,7 @@ export default function CampusFeed() {
   const [hasMore, setHasMore] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const request = useRef(0);
+  const [drafts, setDrafts] = useState<Record<string, string>>({});
 
   const load = useCallback(
     async (before?: FeedPost) => {
@@ -52,8 +53,11 @@ export default function CampusFeed() {
     }, [load]),
   );
 
-  function updatePost(updated: FeedPost) {
-    setPosts((previous) => previous.map((post) => (post.id === updated.id ? updated : post)));
+  function updatePost(id: string, update: (current: FeedPost) => FeedPost) {
+    // A read already in flight may contain the state before this interaction.
+    request.current++;
+    setBusy(false);
+    setPosts((previous) => previous.map((post) => (post.id === id ? update(post) : post)));
   }
 
   const campus =
@@ -83,7 +87,15 @@ export default function CampusFeed() {
             </View>
           }
           renderItem={({ item }) =>
-            student ? <PostCard post={item} studentId={student.id} onChange={updatePost} /> : null
+            student ? (
+              <PostCard
+                post={item}
+                studentId={student.id}
+                onChange={updatePost}
+                draft={drafts[item.id] ?? ''}
+                setDraft={(text) => setDrafts((previous) => ({ ...previous, [item.id]: text }))}
+              />
+            ) : null
           }
           ListEmptyComponent={
             <ThemedText>{busy ? 'Loading Posts…' : error ? '' : 'No Posts yet.'}</ThemedText>

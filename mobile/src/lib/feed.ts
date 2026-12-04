@@ -7,6 +7,10 @@ export const COMMENT_PAGE_SIZE = 10;
 const commentFields = 'id, body, created_at, author:students(id, name)';
 type Cursor = { created_at: string; id: string };
 
+function olderThan({ created_at, id }: Cursor) {
+  return `created_at.lt.${created_at},and(created_at.eq.${created_at},id.lt.${id})`;
+}
+
 export async function loadPosts(student: Student, before?: Cursor) {
   let query = supabase
     .from('posts')
@@ -23,9 +27,7 @@ export async function loadPosts(student: Student, before?: Cursor) {
     .limit(COMMENT_PAGE_SIZE, { referencedTable: 'comments' })
     .limit(POST_PAGE_SIZE);
   if (before) {
-    query = query.or(
-      `created_at.lt.${before.created_at},and(created_at.eq.${before.created_at},id.lt.${before.id})`,
-    );
+    query = query.or(olderThan(before));
   }
   const { data } = await query.throwOnError();
   const paths = data.flatMap((post) => (post.photo_path ? [post.photo_path] : []));
@@ -89,9 +91,7 @@ export async function loadComments(postId: string, before: Cursor) {
     .from('comments')
     .select(commentFields)
     .eq('post_id', postId)
-    .or(
-      `created_at.lt.${before.created_at},and(created_at.eq.${before.created_at},id.lt.${before.id})`,
-    )
+    .or(olderThan(before))
     .order('created_at', { ascending: false })
     .order('id', { ascending: false })
     .limit(COMMENT_PAGE_SIZE)
