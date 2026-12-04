@@ -45,7 +45,11 @@ export default function AddSection() {
 
   return (
     <ThemedView style={styles.screen}>
-      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+      {/* On iOS 26 the header is see-through glass laid over the screen, so start the content below it. */}
+      <ScrollView
+        contentContainerStyle={styles.content}
+        contentInsetAdjustmentBehavior="automatic"
+        keyboardShouldPersistTaps="handled">
         <View style={styles.group}>
           <ThemedText type="smallBold">Term</ThemedText>
           {terms.status === 'loading' && <ActivityIndicator />}

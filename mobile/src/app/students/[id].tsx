@@ -19,7 +19,8 @@ export default function StudentProfileScreen() {
   return (
     <ThemedView style={styles.screen}>
       <Stack.Screen options={{ title: name ?? 'Profile' }} />
-      <ScrollView contentContainerStyle={styles.content}>
+      {/* On iOS 26 the header is see-through glass laid over the screen, so start the content below it. */}
+      <ScrollView contentContainerStyle={styles.content} contentInsetAdjustmentBehavior="automatic">
         {state.status === 'loading' && <ActivityIndicator />}
         {state.status === 'error' && (
           <View style={styles.error}>
