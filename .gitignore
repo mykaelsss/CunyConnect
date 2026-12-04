@@ -1,7 +1,0 @@
-# Env files hold keys and are never committed. Commit a .env.example next to each one instead.
-.env
-.env.*
-!.env.example
-
-node_modules/
-.DS_Store
