@@ -1,4 +1,5 @@
-import { Stack, useLocalSearchParams } from 'expo-router';
+import { router, Stack, useLocalSearchParams } from 'expo-router';
+import { useState } from 'react';
 import { ActivityIndicator, ScrollView, StyleSheet, View } from 'react-native';
 
 import { Button } from '@/components/button';
@@ -7,7 +8,10 @@ import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { MaxContentWidth, Spacing } from '@/constants/theme';
 import { useAsyncData } from '@/hooks/use-async-data';
-import { getStudent } from '@/lib/students';
+import { startDirectMessage } from '@/lib/direct-messages';
+import { errorMessage } from '@/lib/error-message';
+import { useSignedInStudent } from '@/lib/session';
+import { getStudent, type Student } from '@/lib/students';
 
 /** Another Student's profile, opened by tapping them, such as in a Section's list of Classmates. */
 export default function StudentProfileScreen() {
@@ -32,12 +36,53 @@ export default function StudentProfileScreen() {
         )}
         {state.status === 'loaded' &&
           (state.data.profile ? (
-            <StudentProfile profile={state.data.profile} homeCampusId={state.data.homeCampusId} />
+            <>
+              <StudentProfile profile={state.data.profile} homeCampusId={state.data.homeCampusId} />
+              <MessageButton student={state.data} />
+            </>
           ) : (
             <ThemedText themeColor="textSecondary">This Student has not set up their profile yet.</ThemedText>
           ))}
       </ScrollView>
     </ThemedView>
+  );
+}
+
+/**
+ * Starts (or reopens) a Direct Message with this Student and opens it.
+ * Only shown for another Student on your Home Campus; the server function refuses anyone else anyway.
+ */
+function MessageButton({ student }: { student: Student }) {
+  const me = useSignedInStudent();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  if (!me || me.id === student.id || me.homeCampusId !== student.homeCampusId) {
+    return null;
+  }
+
+  const onPress = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      const cid = await startDirectMessage(student.id);
+      router.push({ pathname: '/chat/[cid]', params: { cid } });
+    } catch (cause) {
+      setError(errorMessage(cause, 'Could not open a Direct Message.'));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <View style={styles.error}>
+      <Button label="Message" onPress={onPress} busy={busy} />
+      {error && (
+        <ThemedText themeColor="danger" accessibilityRole="alert">
+          {error}
+        </ThemedText>
+      )}
+    </View>
   );
 }
 

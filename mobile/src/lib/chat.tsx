@@ -6,6 +6,7 @@ import { Chat, OverlayProvider, useCreateChatClient } from 'stream-chat-expo';
 import { useTheme } from '@/hooks/use-theme';
 
 import { useSignedInStudent } from './session';
+import { profilePhotoUrl } from './students';
 import { supabase } from './supabase';
 
 const streamApiKey = process.env.EXPO_PUBLIC_STREAM_API_KEY;
@@ -45,6 +46,7 @@ export function ChatProvider({ children }: { children: ReactNode }) {
             key={student.id}
             studentId={student.id}
             name={student.profile.name}
+            image={student.profile.photoPath ? profilePhotoUrl(student.profile.photoPath) : undefined}
             onClient={setClient}
           />
         )}
@@ -58,17 +60,20 @@ export function ChatProvider({ children }: { children: ReactNode }) {
 function StreamConnection({
   studentId,
   name,
+  image,
   onClient,
 }: {
   studentId: string;
   name: string;
+  image?: string;
   onClient: (client: StreamChat | null) => void;
 }) {
   // Connects with connectUser when mounted, disconnects when unmounted (sign-out).
   const client = useCreateChatClient({
     apiKey: streamApiKey!,
     tokenOrProvider: fetchChatToken, // a function, so Stream can ask again when the token expires
-    userData: { id: studentId, name },
+    // Get Chat Token also saves the name and photo on Stream; sending them here keeps connecting from clearing them.
+    userData: { id: studentId, name, image },
   });
 
   useEffect(() => {

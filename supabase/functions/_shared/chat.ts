@@ -1,21 +1,60 @@
-import { StreamChat } from "npm:stream-chat@8";  // Deno imports npm packages with the "npm:" prefix
+// The chat adapter: the only door from our server functions into Stream (see docs/adr/0001).
+// Like wrapping a payment gateway in a Rails service object, so specs can swap in a fake.
+// This file has no Deno or npm imports, so Vitest can load it; the real Stream adapter is in stream-chat.ts.
 
-type ChatUser = { id: string; name:string}; // defines shape of ChatUser
+/** A Student as Stream knows them. Stream calls these "users"; the extra fields show up on avatars and in search. */
+export type ChatUser = {
+  id: string; // the Student's id, same as auth.users.id in Supabase
+  name: string;
+  image?: string; // URL of their profile photo
+  home_campus_id?: string;
+};
+
+/**
+ * Extra fields a channel is created with: the name the Chats tab shows, and who Stream records as its creator
+ * (the first member when left out). The creator becomes the channel's owner, who can change its members.
+ */
+export type ChannelData = { name?: string; created_by_id?: string };
 
 export interface ChatAdapter {
-    upsertUser(user: ChatUser): Promise<void>; // if user exists, update it. if not, create user in Stream
-    createToken(userId: string): Promise<string>; // takes a user's id and resolves to their signed chat token
-    getOrCreateChannel(channelId: string, memberIDs: string[]): Promise<void>; // finds a chat room by id, or makes it with those members if it doesn't exist.
-    addMembers(channelId: string, userIds: string[]): Promise<void>; // adds users to a room. This is "join a class chat."
-    removeMembers(channelId: string, userIds: string[]): Promise<void>; // takes users out of a room. This is "drop a class."
+  upsertUser(user: ChatUser): Promise<void>; // if user exists, update it. if not, create user in Stream
+  createToken(userId: string): Promise<string>; // takes a user's id and resolves to their signed chat token
+  getOrCreateChannel(channelId: string, memberIds: string[], data?: ChannelData): Promise<string>; // finds a chat room by id, or makes it with those members (and name); resolves to its cid ("messaging:<id>")
+  addMembers(channelId: string, userIds: string[]): Promise<void>; // adds users to a room. This is "join a class chat."
+  removeMembers(channelId: string, userIds: string[]): Promise<void>; // takes users out of a room. This is "drop a class."
+  blockedUserIds(userId: string): Promise<string[]>; // who this user has blocked from the chat UI's "Block User" action
 }
 
-export function createFakeChatAdapter(): ChatAdapter {
+/** The fake also lets tests look inside, like checking a test double's recorded calls in RSpec. */
+export type FakeChatAdapter = ChatAdapter & {
+  users: Map<string, ChatUser>;
+  channels: Map<string, Set<string>>;
+  /** Stands in for a Student tapping "Block User" in the app. */
+  block(blockerId: string, blockedId: string): void;
+  membersOf(channelId: string): string[] | undefined; // sorted; undefined = the channel was never created
+  channelData(channelId: string): ChannelData | undefined;
+  user(userId: string): ChatUser | undefined;
+};
+
+export function createFakeChatAdapter(): FakeChatAdapter {
   // In-memory "database": like two tiny Mongo collections that vanish when tests end
   const users = new Map<string, ChatUser>();        // key: userId, value: the user
   const channels = new Map<string, Set<string>>();  // key: channelId, value: set of member ids
+  const blocks = new Map<string, Set<string>>();    // key: blocker's id, value: ids they blocked
+  const channelDataById = new Map<string, ChannelData>(); // key: channelId, value: what it was created with
 
   return {
+    users,
+    channels,
+
+    block(blockerId, blockedId) {
+      blocks.set(blockerId, (blocks.get(blockerId) ?? new Set<string>()).add(blockedId));
+    },
+
+    async blockedUserIds(userId) {
+      return [...(blocks.get(userId) ?? [])];
+    },
+
     // Save the user. Map.set overwrites an existing key, so this is an upsert.
     async upsertUser(user) {
       users.set(user.id, user);
@@ -27,10 +66,12 @@ export function createFakeChatAdapter(): ChatAdapter {
     },
 
     // If the room doesn't exist yet, create it with these members. If it does, leave it alone.
-    async getOrCreateChannel(id, memberIds) {
+    async getOrCreateChannel(id, memberIds, data = {}) {
       if (!channels.has(id)) {
         channels.set(id, new Set(memberIds));  // a Set ignores duplicates automatically
+        channelDataById.set(id, data);
       }
+      return `messaging:${id}`;
     },
 
     // Look up the room (or create an empty one), then add each user to it.
@@ -45,18 +86,12 @@ export function createFakeChatAdapter(): ChatAdapter {
       const members = channels.get(channelId);
       userIds.forEach((uid) => members?.delete(uid));
     },
-  };
-}
 
-export function createStreamChatAdapter(apiKey: string, apiSecret: string): ChatAdapter {
-  const client = StreamChat.getInstance(apiKey, apiSecret); // server client: the secret lets it sign tokens
-  return {
-    async upsertUser(user) { await client.upsertUser(user); },
-    async createToken(userId) { return client.createToken(userId); },
-    async getOrCreateChannel(id, memberIds) {
-      await client.channel("messaging", id, { members: memberIds, created_by_id: memberIds[0] }).create();
+    membersOf(channelId) {
+      const members = channels.get(channelId);
+      return members && [...members].sort();
     },
-    async addMembers(channelId, userIds) { await client.channel("messaging", channelId).addMembers(userIds); },
-    async removeMembers(channelId, userIds) { await client.channel("messaging", channelId).removeMembers(userIds); },
+    channelData: (channelId) => channelDataById.get(channelId),
+    user: (userId) => users.get(userId),
   };
 }

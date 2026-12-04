@@ -384,6 +384,16 @@ export type Database = {
       has_password: { Args: Record<PropertyKey, never>; Returns: boolean };
       is_cuny_email: { Args: { email: string }; Returns: boolean };
       is_enrolled_in: { Args: { section_id: string }; Returns: boolean };
+      search_students: {
+        Args: { query: string };
+        Returns: {
+          class_year: number;
+          id: string;
+          major: string;
+          name: string;
+          photo_path: string;
+        }[];
+      };
     };
     Enums: {
       student_type:
