@@ -10,7 +10,16 @@ import { profilePhotoUrl } from '@/lib/students';
 import { ThemedText } from '@/components/themed-text';
 import { useTheme } from '@/hooks/use-theme';
 import { errorMessage } from '@/lib/error-message';
-import { addComment, COMMENT_PAGE_SIZE, loadComments, setLiked, type FeedPost } from '@/lib/feed';
+import { confirmDestructive } from '@/lib/confirm';
+import {
+  addComment,
+  COMMENT_PAGE_SIZE,
+  deleteComment,
+  deletePost,
+  loadComments,
+  setLiked,
+  type FeedPost,
+} from '@/lib/feed';
 
 function timestamp(value: string) {
   const date = new Date(value);
@@ -29,16 +38,39 @@ function openAuthor(id: string) {
   router.push({ pathname: '/student/[id]', params: { id } });
 }
 
+/** The "…" button that opens the menu with Delete, on a Post or comment the Student may delete. */
+function MoreButton({ label, disabled, onPress }: { label: string; disabled: boolean; onPress: () => void }) {
+  const theme = useTheme();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={{ disabled }}
+      disabled={disabled}
+      onPress={onPress}
+      style={({ pressed }) => [styles.more, pressed && styles.pressed]}>
+      <SymbolView
+        name={{ ios: 'ellipsis', android: 'more_horiz', web: 'more_horiz' }}
+        size={17}
+        tintColor={theme.textSecondary}
+      />
+    </Pressable>
+  );
+}
+
 export function PostCard({
   post,
   studentId,
   onChange,
+  onDelete,
   draft,
   setDraft,
 }: {
   post: FeedPost;
   studentId: string;
   onChange: (id: string, update: (current: FeedPost) => FeedPost) => void;
+  /** Called once this Post has been deleted. */
+  onDelete: (id: string) => void;
   draft: string;
   setDraft: (text: string) => void;
 }) {
@@ -47,6 +79,7 @@ export function PostCard({
   const [busy, setBusy] = useState(false);
 
   const [showComments, setShowComments] = useState(Boolean(draft));
+  const isAuthor = post.author.id === studentId;
   const authorName = post.author.name ?? 'Student';
   const initials = authorName
     .trim()
@@ -97,6 +130,32 @@ export function PostCard({
     );
   }
 
+  async function removePost() {
+    const confirmed = await confirmDestructive(
+      'Delete this Post?',
+      'Its likes and comments will be deleted too. You can’t undo this.',
+      'Delete Post',
+    );
+    if (!confirmed) return;
+    await deletePost(post);
+    onDelete(post.id);
+  }
+
+  async function removeComment(commentId: string) {
+    const confirmed = await confirmDestructive('Delete this comment?', 'You can’t undo this.', 'Delete comment');
+    if (!confirmed) return;
+    await deleteComment(commentId);
+    onChange(post.id, (current) =>
+      current.comments.some((item) => item.id === commentId)
+        ? {
+            ...current,
+            comments: current.comments.filter((item) => item.id !== commentId),
+            commentCount: current.commentCount - 1,
+          }
+        : current,
+    );
+  }
+
   async function comment() {
     const added = await addComment(post.id, draft);
     setDraft('');
@@ -138,6 +197,13 @@ export function PostCard({
           accessibilityLabel={new Date(post.created_at).toLocaleString()}>
           {timestamp(post.created_at)}
         </ThemedText>
+        {isAuthor && (
+          <MoreButton
+            label="More options for this Post"
+            disabled={busy}
+            onPress={() => act(removePost)}
+          />
+        )}
       </View>
       <ThemedText style={styles.body}>{post.body}</ThemedText>
       {post.photoUrl && <PostPhoto uri={post.photoUrl} ratio={post.photoRatio} />}
@@ -188,13 +254,22 @@ export function PostCard({
         <View style={[styles.thread, { borderColor: theme.backgroundSelected }]}>
           {post.comments.map((item) => (
             <View key={item.id} style={styles.reply}>
-              <ThemedText
-                accessibilityRole="link"
-                type="smallBold"
-                onPress={() => openAuthor(item.author.id)}>
-                {item.author.name ?? 'Student'}
-              </ThemedText>
-              <ThemedText>{item.body}</ThemedText>
+              <View style={styles.replyText}>
+                <ThemedText
+                  accessibilityRole="link"
+                  type="smallBold"
+                  onPress={() => openAuthor(item.author.id)}>
+                  {item.author.name ?? 'Student'}
+                </ThemedText>
+                <ThemedText>{item.body}</ThemedText>
+              </View>
+              {(isAuthor || item.author.id === studentId) && (
+                <MoreButton
+                  label={`More options for the comment by ${item.author.name ?? 'Student'}`}
+                  disabled={busy}
+                  onPress={() => act(() => removeComment(item.id))}
+                />
+              )}
             </View>
           ))}
           {post.hasMoreComments && (
@@ -262,7 +337,9 @@ const styles = StyleSheet.create({
   action: { minHeight: 44, minWidth: 44, flexDirection: 'row', alignItems: 'center', gap: 7 },
   pressed: { opacity: 0.65 },
   thread: { gap: 12, borderLeftWidth: 2, marginVertical: 8, paddingLeft: 12 },
-  reply: { gap: 2 },
+  reply: { flexDirection: 'row', alignItems: 'flex-start', gap: 4 },
+  replyText: { flex: 1, gap: 2 },
+  more: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', marginRight: -12 },
   composer: { flexDirection: 'row', alignItems: 'flex-end', borderRadius: 14 },
   input: {
     flex: 1,
