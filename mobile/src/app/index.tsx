@@ -1,4 +1,5 @@
 import { router } from 'expo-router';
+import { SymbolView } from 'expo-symbols';
 import { useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -6,7 +7,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Button } from '@/components/button';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
-import { MaxContentWidth, Spacing } from '@/constants/theme';
+import { Fonts, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { canSignInAsTestStudent, signInAsTestStudent } from '@/lib/auth';
 import { useCampuses, type Campus } from '@/lib/campuses';
@@ -24,7 +25,6 @@ export default function CampusPicker() {
     setTestSignInError(null);
     setSigningInAsTest(true);
     try {
-      // Once signed in, the root layout swaps this screen for the app.
       await signInAsTestStudent();
     } catch (cause) {
       setTestSignInError(errorMessage(cause, 'Could not sign in as the test Student.'));
@@ -34,81 +34,79 @@ export default function CampusPicker() {
 
   return (
     <ThemedView style={styles.screen}>
-      <SafeAreaView style={styles.content}>
-        <View style={styles.header}>
-          <ThemedText type="subtitle">Pick your Home Campus</ThemedText>
-          <ThemedText themeColor="textSecondary">
-            Your Sections, Posts and Direct Messages live on your Home Campus. You can still browse
-            every other Campus.
-          </ThemedText>
-        </View>
-
-        {state.status === 'loading' && (
-          <View style={styles.centered}>
-            <ActivityIndicator color={theme.textSecondary} />
-          </View>
-        )}
-
-        {state.status === 'error' && (
-          <View style={styles.centered}>
-            <ThemedText themeColor="danger">Could not load Campuses.</ThemedText>
-            <ThemedText type="small" themeColor="textSecondary">
-              {state.message}
-            </ThemedText>
-            <Pressable accessibilityRole="button" onPress={reload} style={styles.retry}>
-              <ThemedText themeColor="accent">Try again</ThemedText>
-            </Pressable>
-          </View>
-        )}
-
-        {state.status === 'loaded' && (
-          <FlatList
-            data={state.campuses}
-            keyExtractor={(campus) => campus.id}
-            contentContainerStyle={styles.list}
-            renderItem={({ item }) => (
-              <CampusRow
-                campus={item}
-                selected={item.id === selected?.id}
-                onPress={() => setSelected(item)}
-              />
-            )}
-          />
-        )}
-
-        <View style={styles.actions}>
-          <Button
-            label={selected ? `Continue with ${selected.name}` : 'Continue'}
-            disabled={!selected}
-            onPress={() =>
-              selected &&
-              router.push({
-                pathname: '/sign-up',
-                params: { campusId: selected.id, campusName: selected.name },
-              })
-            }
-          />
-          <Button
-            label="Already a Student? Sign in"
-            variant="secondary"
-            onPress={() => router.push('/sign-in')}
-          />
-          {canSignInAsTestStudent && (
-            <>
-              <Button
-                label="Sign in as the test Student (dev only)"
-                variant="secondary"
-                onPress={onSignInAsTest}
-                busy={signingInAsTest}
-              />
-              {testSignInError && (
-                <ThemedText type="small" themeColor="danger" accessibilityRole="alert">
-                  {testSignInError}
+      <SafeAreaView style={styles.safe}>
+        <FlatList
+          data={state.status === 'loaded' ? state.campuses : []}
+          keyExtractor={(campus) => campus.id}
+          contentContainerStyle={styles.content}
+          ListHeaderComponent={
+            <View style={styles.heading}>
+              <ThemedText style={styles.title}>Pick your{'\n'}campus.</ThemedText>
+              <ThemedText themeColor="textSecondary" style={styles.subtitle}>
+                Your Sections, feed, and classmates all live here.
+              </ThemedText>
+            </View>
+          }
+          ListEmptyComponent={
+            state.status === 'loading' ? (
+              <View style={styles.centered}>
+                <ActivityIndicator color={theme.textSecondary} />
+              </View>
+            ) : state.status === 'error' ? (
+              <View style={styles.centered}>
+                <ThemedText themeColor="danger">Could not load campuses.</ThemedText>
+                <ThemedText type="small" themeColor="textSecondary">
+                  {state.message}
                 </ThemedText>
-              )}
-            </>
+                <Pressable accessibilityRole="button" onPress={reload} style={styles.retry}>
+                  <ThemedText themeColor="accent">Try again</ThemedText>
+                </Pressable>
+              </View>
+            ) : undefined
+          }
+          renderItem={({ item }) => (
+            <CampusRow
+              campus={item}
+              selected={item.id === selected?.id}
+              onPress={() => setSelected(item)}
+            />
           )}
-        </View>
+          ListFooterComponent={
+            <View style={styles.footer}>
+              <Button
+                label={selected ? `Continue with ${selected.name}` : 'Continue'}
+                disabled={!selected}
+                onPress={() =>
+                  selected &&
+                  router.push({
+                    pathname: '/sign-up',
+                    params: { campusId: selected.id, campusName: selected.name },
+                  })
+                }
+              />
+              <Button
+                label="Already a Student? Sign in"
+                variant="secondary"
+                onPress={() => router.push('/sign-in')}
+              />
+              {canSignInAsTestStudent && (
+                <>
+                  <Button
+                    label="Sign in as the test Student (dev only)"
+                    variant="secondary"
+                    onPress={onSignInAsTest}
+                    busy={signingInAsTest}
+                  />
+                  {testSignInError && (
+                    <ThemedText type="small" themeColor="danger" accessibilityRole="alert">
+                      {testSignInError}
+                    </ThemedText>
+                  )}
+                </>
+              )}
+            </View>
+          }
+        />
       </SafeAreaView>
     </ThemedView>
   );
@@ -132,15 +130,27 @@ function CampusRow({
       style={({ pressed }) => [
         styles.row,
         {
-          backgroundColor: selected ? theme.backgroundSelected : theme.backgroundElement,
-          borderColor: selected ? theme.accent : 'transparent',
-          opacity: pressed ? 0.8 : 1,
+          backgroundColor: selected ? '#EDF2FF' : theme.backgroundElement,
+          borderLeftColor: selected ? '#223D82' : 'transparent',
+          opacity: pressed ? 0.75 : 1,
         },
       ]}>
-      <ThemedText style={styles.rowName}>{campus.name}</ThemedText>
-      <ThemedText type="smallBold" themeColor="textSecondary">
-        {campus.shortCode}
-      </ThemedText>
+      <View style={styles.rowText}>
+        <ThemedText
+          style={[styles.campusName, selected && styles.campusNameSelected]}>
+          {campus.name}
+        </ThemedText>
+        <ThemedText type="small" themeColor="textSecondary">
+          {campus.shortCode}
+        </ThemedText>
+      </View>
+      {selected && (
+        <SymbolView
+          name={{ ios: 'checkmark', android: 'check', web: 'check' }}
+          size={15}
+          tintColor="#223D82"
+        />
+      )}
     </Pressable>
   );
 }
@@ -149,44 +159,66 @@ const styles = StyleSheet.create({
   screen: {
     flex: 1,
   },
-  content: {
+  safe: {
     flex: 1,
-    width: '100%',
-    maxWidth: MaxContentWidth,
-    alignSelf: 'center',
+  },
+  content: {
     paddingHorizontal: Spacing.three,
     paddingBottom: Spacing.three,
+    maxWidth: 600,
+    width: '100%',
+    alignSelf: 'center',
   },
-  header: {
+  heading: {
+    paddingTop: Spacing.five,
+    paddingBottom: Spacing.four,
     gap: Spacing.two,
-    paddingTop: Spacing.four,
-    paddingBottom: Spacing.three,
+  },
+  title: {
+    fontFamily: Fonts.serif,
+    fontSize: 42,
+    lineHeight: 50,
+    fontWeight: '600',
+    letterSpacing: -1,
+  },
+  subtitle: {
+    fontSize: 16,
+    lineHeight: 24,
   },
   centered: {
-    flex: 1,
+    paddingVertical: Spacing.five,
     alignItems: 'center',
-    justifyContent: 'center',
     gap: Spacing.two,
   },
   retry: {
     padding: Spacing.two,
   },
-  list: {
-    gap: Spacing.two,
-  },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.three,
-    padding: Spacing.three,
+    paddingVertical: Spacing.three,
+    paddingRight: Spacing.three,
+    paddingLeft: 14,
     borderRadius: 12,
-    borderWidth: 2,
+    borderLeftWidth: 3,
+    marginBottom: Spacing.two,
   },
-  rowName: {
+  rowText: {
     flex: 1,
+    gap: 2,
   },
-  actions: {
+  campusName: {
+    fontSize: 17,
+    lineHeight: 24,
+    fontWeight: '500',
+  },
+  campusNameSelected: {
+    color: '#223D82',
+    fontWeight: '600',
+  },
+  footer: {
+    marginTop: Spacing.four,
     gap: Spacing.one,
-    marginTop: Spacing.three,
   },
 });

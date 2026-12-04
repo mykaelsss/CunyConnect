@@ -22,6 +22,46 @@ export type Database = {
         };
         Relationships: [];
       };
+      comments: {
+        Row: {
+          author_id: string;
+          body: string;
+          created_at: string;
+          id: string;
+          post_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          author_id?: string;
+          body: string;
+          created_at?: string;
+          id?: string;
+          post_id: string;
+        };
+        Update: {
+          author_id?: string;
+          body?: string;
+          created_at?: string;
+          id?: string;
+          post_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'comments_author_id_fkey';
+            columns: ['author_id'];
+            isOneToOne: false;
+            referencedRelation: 'students';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'comments_post_id_fkey';
+            columns: ['post_id'];
+            isOneToOne: false;
+            referencedRelation: 'posts';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
       courses: {
         Row: {
           campus_id: string;
@@ -89,6 +129,80 @@ export type Database = {
             isOneToOne: false;
             referencedRelation: 'students';
             referencedColumns: ['id', 'home_campus_id'];
+          },
+        ];
+      };
+      likes: {
+        Row: {
+          post_id: string;
+          student_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          post_id: string;
+          student_id?: string;
+        };
+        Update: {
+          post_id?: string;
+          student_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'likes_post_id_fkey';
+            columns: ['post_id'];
+            isOneToOne: false;
+            referencedRelation: 'posts';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'likes_student_id_fkey';
+            columns: ['student_id'];
+            isOneToOne: false;
+            referencedRelation: 'students';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      posts: {
+        Row: {
+          author_id: string;
+          body: string;
+          campus_id: string;
+          created_at: string;
+          id: string;
+          photo_path: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          author_id?: string;
+          body: string;
+          campus_id: string;
+          created_at?: string;
+          id?: string;
+          photo_path?: string | null;
+        };
+        Update: {
+          author_id?: string;
+          body?: string;
+          campus_id?: string;
+          created_at?: string;
+          id?: string;
+          photo_path?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'posts_author_id_campus_id_fkey';
+            columns: ['author_id', 'campus_id'];
+            isOneToOne: false;
+            referencedRelation: 'students';
+            referencedColumns: ['id', 'home_campus_id'];
+          },
+          {
+            foreignKeyName: 'posts_campus_id_fkey';
+            columns: ['campus_id'];
+            isOneToOne: false;
+            referencedRelation: 'campuses';
+            referencedColumns: ['id'];
           },
         ];
       };

@@ -46,7 +46,9 @@ export function StudentProfile({ profile, homeCampusId }: { profile: Profile; ho
 
       {studentType && (
         <ThemedText themeColor="textSecondary">
-          {transferredFrom ? `${studentType} Student from ${transferredFrom}` : `${studentType} Student`}
+          {transferredFrom
+            ? `${studentType} Student from ${transferredFrom}`
+            : `${studentType} Student`}
         </ThemedText>
       )}
     </>
