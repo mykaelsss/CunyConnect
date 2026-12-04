@@ -1,5 +1,5 @@
-import { router } from 'expo-router';
-import { useEffect, useMemo } from 'react';
+import { router, useFocusEffect } from 'expo-router';
+import { useCallback, useEffect, useMemo, useRef } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ChannelPaginator } from 'stream-chat';
@@ -58,6 +58,19 @@ function MyChannels() {
       paginator.dispose();
     };
   }, [client, paginator]);
+
+  // Coming back to this tab reloads the list, so a Section Chat joined from My Sections shows up without a pull to refresh.
+  // Stream's added-to-channel event alone does not reliably add it.
+  const firstFocus = useRef(true);
+  useFocusEffect(
+    useCallback(() => {
+      if (firstFocus.current) {
+        firstFocus.current = false;
+        return;
+      }
+      void paginator.reload();
+    }, [paginator]),
+  );
 
   return (
     <ChannelList

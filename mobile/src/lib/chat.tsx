@@ -1,8 +1,11 @@
-import { createContext, use, useEffect, useState, type ReactNode } from 'react';
+import { createContext, use, useCallback, useEffect, useState, type ReactNode } from 'react';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
-import type { StreamChat } from 'stream-chat';
-import { Chat, OverlayProvider, useCreateChatClient } from 'stream-chat-expo';
+import { StreamChat } from 'stream-chat';
+import { Chat, netInfoStatusReporter, OverlayProvider } from 'stream-chat-expo';
 
+import { Button } from '@/components/button';
+import { ThemedText } from '@/components/themed-text';
+import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 
 import { useSignedInStudent } from './session';
@@ -25,8 +28,13 @@ async function fetchChatToken(): Promise<string> {
   return data.token;
 }
 
-/** The connected Stream client, or null while signed out or still connecting. */
-const ChatClientContext = createContext<StreamChat | null>(null);
+/**
+ * The chat connection for the screens: the connected Stream client (null while signed out or still connecting),
+ * whether connecting failed, and a way to try again.
+ */
+type ChatConnection = { client: StreamChat | null; failed: boolean; retry: () => void };
+
+const ChatConnectionContext = createContext<ChatConnection>({ client: null, failed: false, retry: () => {} });
 
 /**
  * Connects to Stream once per signed-in Student and disconnects on sign-out.
@@ -35,59 +43,122 @@ const ChatClientContext = createContext<StreamChat | null>(null);
 export function ChatProvider({ children }: { children: ReactNode }) {
   const student = useSignedInStudent();
   const [client, setClient] = useState<StreamChat | null>(null);
+  const [failed, setFailed] = useState(false);
+  // Bumping this remounts StreamConnection, which connects again.
+  const [attempt, setAttempt] = useState(0);
+  const retry = useCallback(() => {
+    setFailed(false);
+    setAttempt((n) => n + 1);
+  }, []);
   const theme = useTheme();
 
   return (
     <OverlayProvider value={{ style: { semantics: { accentPrimary: theme.accent } } }}>
-      <ChatClientContext value={student ? client : null}>
+      <ChatConnectionContext value={{ client: student ? client : null, failed: !!student && failed, retry }}>
         {student?.profile && (
-          // key: a different Student means a fresh connection.
+          // key: a different Student, or a retry, means a fresh connection.
           <StreamConnection
-            key={student.id}
+            key={`${student.id}:${attempt}`}
             studentId={student.id}
             name={student.profile.name}
             image={student.profile.photoPath ? profilePhotoUrl(student.profile.photoPath) : undefined}
             onClient={setClient}
+            onFailed={setFailed}
           />
         )}
         {children}
-      </ChatClientContext>
+      </ChatConnectionContext>
     </OverlayProvider>
   );
 }
 
-/** Renders nothing. It only owns the connection, so connecting never re-mounts the screens. */
+/**
+ * Renders nothing. It only owns the connection, so connecting never re-mounts the screens.
+ * Like Stream's useCreateChatClient, but it reports a failed connect (such as get-chat-token refusing a stale session)
+ * instead of leaving the screens on a spinner forever.
+ */
 function StreamConnection({
   studentId,
   name,
   image,
   onClient,
+  onFailed,
 }: {
   studentId: string;
   name: string;
   image?: string;
   onClient: (client: StreamChat | null) => void;
+  onFailed: (failed: boolean) => void;
 }) {
-  // Connects with connectUser when mounted, disconnects when unmounted (sign-out).
-  const client = useCreateChatClient({
-    apiKey: streamApiKey!,
-    tokenOrProvider: fetchChatToken, // a function, so Stream can ask again when the token expires
-    // Get Chat Token also saves the name and photo on Stream; sending them here keeps connecting from clearing them.
-    userData: { id: studentId, name, image },
-  });
+  // Only the first name and photo are used: Get Chat Token keeps them current on Stream after that.
+  const [userData] = useState({ id: studentId, name, image });
 
   useEffect(() => {
-    onClient(client);
-    return () => onClient(null);
-  }, [client, onClient]);
+    // The network reporter from construction, as useCreateChatClient does, so a refused token is not mistaken for being offline.
+    const client = new StreamChat(streamApiKey!, {
+      client: { networkConnection: { statusReporter: netInfoStatusReporter } },
+    });
+    let cancelled = false;
+    let connected = false;
+    // A function, so Stream can ask again when the token expires. Stream keeps retrying a failed first connect
+    // instead of rejecting connectUser, so a refused token is reported from here, like a Rails rescue_from.
+    const tokenProvider = async () => {
+      try {
+        return await fetchChatToken();
+      } catch (error) {
+        if (!cancelled && !connected) {
+          console.warn('Could not get a chat token:', error);
+          onFailed(true);
+        }
+        throw error;
+      }
+    };
+    // Sending the name and photo here keeps connecting from clearing the ones Get Chat Token saved.
+    const connecting = client.connectUser(userData, tokenProvider).then(
+      () => {
+        connected = true;
+        if (!cancelled) {
+          onFailed(false);
+          onClient(client);
+        }
+      },
+      () => {
+        if (!cancelled) {
+          onFailed(true);
+        }
+      },
+    );
+
+    return () => {
+      cancelled = true;
+      onClient(null);
+      // A connect that is still retrying is stopped now; a finished one disconnects once it settles.
+      if (connected) {
+        void client.disconnectUser();
+      } else {
+        void client.disconnectUser().catch(() => {});
+        void connecting.then(() => client.disconnectUser());
+      }
+    };
+  }, [userData, onClient, onFailed]);
 
   return null;
 }
 
 /** Wrap a chat screen in this: it shows a spinner until Stream is connected, then provides Stream's Chat context. */
 export function WithChat({ children }: { children: ReactNode }) {
-  const client = use(ChatClientContext);
+  const { client, failed, retry } = use(ChatConnectionContext);
   const theme = useTheme();
+  if (failed) {
+    return (
+      <View style={[styles.centered, styles.failed, { backgroundColor: theme.background }]}>
+        <ThemedText themeColor="textSecondary" style={styles.failedText}>
+          Could not connect to chat. Check your connection and try again.
+        </ThemedText>
+        <Button label="Try again" onPress={retry} />
+      </View>
+    );
+  }
   if (!client) {
     return (
       <View style={[styles.centered, { backgroundColor: theme.background }]}>
@@ -100,4 +171,6 @@ export function WithChat({ children }: { children: ReactNode }) {
 
 const styles = StyleSheet.create({
   centered: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  failed: { gap: Spacing.three, paddingHorizontal: Spacing.four },
+  failedText: { textAlign: 'center' },
 });
