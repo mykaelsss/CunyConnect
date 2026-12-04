@@ -18,8 +18,8 @@ Students can also describe their Student Type (freshman, transfer, international
 
 ## Stack
 
-- **Mobile app:** React Native.
-- **Backend:** [Supabase](https://supabase.com) for Students, Campuses, Courses, Sections, Posts and everything else outside of chat.
+- **Mobile app:** [Expo](https://expo.dev) (React Native, TypeScript, Expo Router), in [`mobile/`](mobile/).
+- **Backend:** [Supabase](https://supabase.com) for Students, Campuses, Courses, Sections, Posts and everything else outside of chat, in [`supabase/`](supabase/) (migrations, seed data, server functions and tests).
 - **Chat:** [Stream Chat](https://getstream.io/chat/) for Section Chats and Direct Messages.
 
 Supabase is the source of truth for Section enrollment.
@@ -29,8 +29,60 @@ See [ADR 0001](docs/adr/0001-chat-on-stream-membership-in-supabase.md) for the r
 ## Status
 
 Early development.
-The domain model and first architecture decision are in place, and the app itself is not yet scaffolded.
-Setup instructions will be added here once there is code to run.
+The app opens to a Campus picker backed by local Supabase, with placeholder tabs for Campus Feed, Chats, My Sections and Profile.
+
+## Getting started
+
+### Prerequisites
+
+- [Node.js](https://nodejs.org) (LTS) and npm.
+- [Docker](https://www.docker.com/products/docker-desktop/), running, for local Supabase.
+- The iOS simulator (Xcode) or the [Expo Go](https://expo.dev/go) app on a phone.
+
+The Supabase CLI is a dev dependency of `supabase/`, so there is nothing else to install globally.
+
+### One-time setup
+
+```sh
+cd supabase && npm install && npm run db:start
+cd ../mobile && npm install && cp .env.example .env
+```
+
+`npm run db:start` starts local Supabase in Docker, applies the migrations and loads `supabase/seed.sql`.
+Copy the publishable key from its output (or from `npx supabase status` in `supabase/`) into `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY` in `mobile/.env`.
+On a real phone, also change `EXPO_PUBLIC_SUPABASE_URL` to your computer's LAN IP address, since `127.0.0.1` would point at the phone itself.
+
+Server function secrets (the Stream API secret, and later the Claude API key) go in `supabase/functions/.env`, copied from `supabase/functions/.env.example`.
+Every `.env` file is gitignored; only the `.env.example` files are committed.
+
+### Run the app
+
+```sh
+cd mobile && npm start
+```
+
+Press `i` to open the iOS simulator, or scan the QR code with Expo Go on a phone.
+Local Supabase must be running (`npm run db:start` in `supabase/`).
+
+### Run the tests
+
+```sh
+cd supabase && npm test
+```
+
+This starts local Supabase if needed, applies any new migrations, and runs the tests in `supabase/tests/`.
+Each test signs in as a Student from `seed.sql` and calls the backend the same way the app does.
+
+### Other commands
+
+| Where       | Command             | What it does                                                         |
+| ----------- | ------------------- | -------------------------------------------------------------------- |
+| `supabase/` | `npm run db:reset`  | Rebuilds the local database from the migrations and `seed.sql`.     |
+| `supabase/` | `npm run db:stop`   | Stops local Supabase.                                                |
+| `supabase/` | `npm run gen:types` | Regenerates `mobile/src/lib/database.types.ts` from the local schema. |
+| `supabase/` | `npm run typecheck` | Typechecks the tests.                                                |
+| `mobile/`   | `npm run typecheck` | Typechecks the app.                                                  |
+| `mobile/`   | `npm run lint`      | Lints the app.                                                       |
 
 ## Project docs
 
