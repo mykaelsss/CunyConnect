@@ -1,10 +1,10 @@
-import { Image } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
 import { router } from 'expo-router';
 import { useState } from 'react';
 
 import { AuthScreen } from '@/components/auth-screen';
 import { Button } from '@/components/button';
+import { PostPhoto } from '@/components/post-photo';
 import { TextField } from '@/components/text-field';
 import { errorMessage } from '@/lib/error-message';
 import { publishPost } from '@/lib/feed';
@@ -26,7 +26,14 @@ export default function ComposePost() {
         quality: 0.8,
       });
       const asset = result.assets?.[0];
-      if (asset) setPhoto({ uri: asset.uri, mimeType: asset.mimeType ?? 'image/jpeg' });
+      if (asset) {
+        setPhoto({
+          uri: asset.uri,
+          mimeType: asset.mimeType ?? 'image/jpeg',
+          width: asset.width,
+          height: asset.height,
+        });
+      }
     } catch (cause) {
       setError(errorMessage(cause, 'Could not open your photos.'));
     }
@@ -59,7 +66,13 @@ export default function ComposePost() {
             onChangeText={setBody}
             editable={!busy}
           />
-          {photo && <Image source={photo.uri} style={{ height: 180 }} contentFit="contain" />}
+          {photo && (
+            <PostPhoto
+              uri={photo.uri}
+              ratio={photo.width / photo.height}
+              label="Photo you picked"
+            />
+          )}
           <Button
             variant="secondary"
             disabled={busy}

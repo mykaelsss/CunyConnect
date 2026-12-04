@@ -1,10 +1,10 @@
-import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
 import { useState } from 'react';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 
 import { Button } from '@/components/button';
+import { PostPhoto } from '@/components/post-photo';
 import { ProfilePhoto } from '@/components/profile-photo';
 import { profilePhotoUrl } from '@/lib/students';
 import { ThemedText } from '@/components/themed-text';
@@ -206,14 +206,7 @@ export function PostCard({
         )}
       </View>
       <ThemedText style={styles.body}>{post.body}</ThemedText>
-      {post.photoUrl && (
-        <Image
-          accessibilityLabel="Post photo"
-          source={post.photoUrl}
-          style={[styles.photo, { backgroundColor: theme.backgroundElement }]}
-          contentFit="contain"
-        />
-      )}
+      {post.photoUrl && <PostPhoto uri={post.photoUrl} ratio={post.photoRatio} />}
       <View style={styles.actions}>
         <Pressable
           accessibilityRole="button"
@@ -340,7 +333,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   body: { fontSize: 17, lineHeight: 25, fontWeight: '400', marginVertical: 7 },
-  photo: { width: '100%', height: 240, borderRadius: 12, marginVertical: 6 },
   actions: { flexDirection: 'row', flexWrap: 'wrap', gap: 22 },
   action: { minHeight: 44, minWidth: 44, flexDirection: 'row', alignItems: 'center', gap: 7 },
   pressed: { opacity: 0.65 },

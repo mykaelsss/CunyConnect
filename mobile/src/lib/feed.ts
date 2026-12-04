@@ -22,7 +22,7 @@ export async function loadPosts(
   let query = supabase
     .from('posts')
     .select(
-      `id, body, photo_path, created_at, author:students!posts_author_id_campus_id_fkey(id, name, photo_path),
+      `id, body, photo_path, photo_width, photo_height, created_at, author:students!posts_author_id_campus_id_fkey(id, name, photo_path),
       likes(count), mine:likes(student_id), commentTotal:comments(count), replies:comments(${commentFields})`,
     )
     .eq('campus_id', student.homeCampusId)
@@ -52,6 +52,9 @@ export async function loadPosts(
   return data.map((post) => ({
     ...post,
     photoUrl: post.photo_path ? urls.get(post.photo_path) : undefined,
+    // Older Posts have no saved size; their photo is measured once it loads.
+    photoRatio:
+      post.photo_width && post.photo_height ? post.photo_width / post.photo_height : undefined,
     commentCount: post.commentTotal[0].count,
     likeCount: post.likes[0].count,
     liked: post.mine.length > 0,
@@ -74,6 +77,8 @@ export async function publishPost(student: Student, body: string, photo: PickedP
     campus_id: student.homeCampusId,
     body: body.trim(),
     photo_path: path,
+    photo_width: photo?.width ?? null,
+    photo_height: photo?.height ?? null,
   });
   if (result.error) {
     // Only discard the upload when Postgres definitively rejected the insert.
