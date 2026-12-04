@@ -148,6 +148,18 @@ Set `APP_SUPABASE_URL` in `supabase/functions/.env` (see `.env.example`) so prof
 
 Section enrollment only changes through these functions, so Section Chat membership on Stream can follow it (see [ADR 0001](docs/adr/0001-chat-on-stream-membership-in-supabase.md)).
 
+### Demo chats
+
+To open the demo on chats with history instead of empty screens, run this from `supabase/` after `npm run db:start` (it is safe to re-run):
+
+```sh
+npm run seed:demo-chats
+```
+
+It creates eight fictional Students on Hunter and BMCC, enrolls them and the two seeded sign-in Students in three Fall 2026 Sections per Campus, and fills those Section Chats and a few Direct Messages with messages from the last couple of days.
+Sign in as `test.student@hunter.cuny.edu` (Hunter) or `other.student@stu.bmcc.cuny.edu` (BMCC), password `cuny-connect-local`.
+The content is in `supabase/scripts/demo-chats/content.ts`. Against hosted Supabase, also set `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` and a `DEMO_STUDENT_PASSWORD` of your own.
+
 ## Project docs
 
 | Path                             | What it holds                                                          |

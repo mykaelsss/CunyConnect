@@ -3,11 +3,12 @@
 
 /** A failure to report to the app: an HTTP status and a message the app can show the Student as-is. */
 export class ServerFunctionError extends Error {
-  constructor(
-    readonly status: number,
-    message: string,
-  ) {
+  // A plain field rather than a `readonly status` constructor parameter, so Node scripts can load this file as-is.
+  readonly status: number;
+
+  constructor(status: number, message: string) {
     super(message);
+    this.status = status;
   }
 }
 
