@@ -33,7 +33,8 @@ A Student picks their Home Campus, signs up with a 6-digit code emailed to their
 After that they sign in with their email and password, or have a code emailed to them instead.
 A forgotten password is reset with an emailed code.
 In My Sections they find their Home Campus's Courses by subject and number, add the Sections they are enrolled in for Fall 2026 or Spring 2027, and see their Classmates in each.
-The Campus Feed and Chats tabs are still placeholders.
+Students can post photos and text, like Posts, and comment in their Home Campus Feed.
+The Chats tab is still a placeholder.
 
 ## Getting started
 

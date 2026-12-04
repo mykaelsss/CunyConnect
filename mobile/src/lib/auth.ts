@@ -1,6 +1,6 @@
 import { isAuthApiError } from '@supabase/supabase-js';
 
-import { isLocalSupabase, supabase } from './supabase';
+import { supabase } from './supabase';
 
 /** The shortest password the server accepts (minimum_password_length in supabase/config.jsonc). */
 export const PASSWORD_MIN_LENGTH = 8;
@@ -89,18 +89,18 @@ export async function signInWithPassword(email: string, password: string) {
 
 /**
  * Whether to offer signing in as the test Student from supabase/seed.sql, to try the app without signing up.
- * Only in development builds talking to local Supabase.
- * __DEV__ is false in release builds, so the button never shows there and the bundler drops the password from them.
+ * Only in development builds. __DEV__ is false in release builds, so the button never shows there
+ * and the bundler drops the password from them.
  */
-export const canSignInAsTestStudent = __DEV__ && isLocalSupabase;
+export const canSignInAsTestStudent = __DEV__;
 
-/** Signs in as Test Student (test.student@hunter.cuny.edu), who has a profile on Hunter College. */
+/** Signs in as Test Student (other.student@stu.bmcc.cuny.edu), who has a profile on BMCC. */
 export async function signInAsTestStudent() {
-  if (!__DEV__ || !isLocalSupabase) {
-    throw new Error('The test Student only exists in local Supabase.');
+  if (!__DEV__) {
+    throw new Error('Test sign-in is only available in development builds.');
   }
-  // The password every seeded Student has (see supabase/seed.sql).
-  await signInWithPassword('test.student@hunter.cuny.edu', 'cuny-connect-local');
+  // The password every seeded Student has (see supabase/seed.sql and the prod seed).
+  await signInWithPassword('other.student@stu.bmcc.cuny.edu', 'cuny-connect-local');
 }
 
 /** Sets the signed-in Student's password, whether they are creating their first one or resetting a forgotten one. */
