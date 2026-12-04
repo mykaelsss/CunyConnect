@@ -1,6 +1,13 @@
 import { defineConfig } from 'vitest/config';
 
 export default defineConfig({
+  resolve: {
+    alias: {
+      // Server functions run on Deno, which imports npm packages as "npm:name@version".
+      // Node doesn't understand that prefix, so point it at the same package in node_modules.
+      'npm:stream-chat@8': 'stream-chat',
+    },
+  },
   test: {
     include: ['tests/**/*.test.ts'],
     globalSetup: ['tests/support/global-setup.ts'],
