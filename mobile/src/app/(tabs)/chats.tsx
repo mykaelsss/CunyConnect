@@ -1,5 +1,64 @@
-import { PlaceholderScreen } from '@/components/placeholder-screen';
+import { router } from 'expo-router';
+import { useEffect, useMemo } from 'react';
+import { StyleSheet } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { ChannelPaginator } from 'stream-chat';
+import { ChannelList, useChatContext } from 'stream-chat-expo';
+
+import { ThemedText } from '@/components/themed-text';
+import { ThemedView } from '@/components/themed-view';
+import { Spacing } from '@/constants/theme';
+import { WithChat } from '@/lib/chat';
 
 export default function ChatsTab() {
-  return <PlaceholderScreen title="Chats" summary="Your Section Chats and Direct Messages will show up here in one list." />;
+  return (
+    <ThemedView style={styles.screen}>
+      <SafeAreaView style={styles.screen} edges={['top']}>
+        <ThemedText type="subtitle" style={styles.title}>
+          Chats
+        </ThemedText>
+        <WithChat>
+          <MyChannels />
+        </WithChat>
+      </SafeAreaView>
+    </ThemedView>
+  );
 }
+
+/** Every channel the signed-in Student is a member of, newest message first, with unread counts. */
+function MyChannels() {
+  const { client } = useChatContext();
+
+  // Like a Mongo query: channels where my id is in members, sorted by last_message_at desc.
+  const paginator = useMemo(
+    () =>
+      new ChannelPaginator({
+        client,
+        id: 'my-chats',
+        filters: { members: { $in: [client.userID!] } },
+        sort: [{ field: 'last_message_at', direction: -1 }],
+      }),
+    [client],
+  );
+
+  // Registering the list is what makes it update live when messages arrive.
+  useEffect(() => {
+    client.channelManager.insertPaginator({ paginator });
+    return () => {
+      client.channelManager.removePaginator(paginator);
+      paginator.dispose();
+    };
+  }, [client, paginator]);
+
+  return (
+    <ChannelList
+      paginator={paginator}
+      onSelect={(channel) => router.push({ pathname: '/chat/[cid]', params: { cid: channel.cid } })}
+    />
+  );
+}
+
+const styles = StyleSheet.create({
+  screen: { flex: 1 },
+  title: { paddingHorizontal: Spacing.three, paddingVertical: Spacing.two },
+});

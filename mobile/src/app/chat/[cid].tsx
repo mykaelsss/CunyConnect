@@ -1,0 +1,62 @@
+import { router, useLocalSearchParams } from 'expo-router';
+import { useMemo } from 'react';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { Channel, MessageComposer, MessageList, useChatContext } from 'stream-chat-expo';
+
+import { ThemedText } from '@/components/themed-text';
+import { ThemedView } from '@/components/themed-view';
+import { Spacing } from '@/constants/theme';
+import { WithChat } from '@/lib/chat';
+
+/** One conversation. The route is /chat/messaging:test-chat, like /chats/:cid in Rails routes. */
+export default function ChatScreen() {
+  const { cid } = useLocalSearchParams<{ cid: string }>();
+  return (
+    <ThemedView style={styles.screen}>
+      <SafeAreaView style={styles.screen} edges={['top', 'bottom']}>
+        <WithChat>
+          <Conversation cid={cid} />
+        </WithChat>
+      </SafeAreaView>
+    </ThemedView>
+  );
+}
+
+function Conversation({ cid }: { cid: string }) {
+  const { client } = useChatContext();
+  // A cid is "type:id", e.g. "messaging:test-chat". client.channel reuses the instance the list already loaded.
+  const channel = useMemo(() => {
+    const [type, id] = cid.split(':');
+    return client.channel(type, id);
+  }, [client, cid]);
+
+  return (
+    <>
+      <View style={styles.header}>
+        <Pressable accessibilityRole="button" onPress={() => router.back()} hitSlop={12}>
+          <ThemedText themeColor="accent">‹ Chats</ThemedText>
+        </Pressable>
+        <ThemedText type="smallBold" numberOfLines={1} style={styles.headerTitle}>
+          {(channel.data as { name?: string } | undefined)?.name ?? 'Chat'}
+        </ThemedText>
+      </View>
+      <Channel channel={channel}>
+        <MessageList />
+        <MessageComposer />
+      </Channel>
+    </>
+  );
+}
+
+const styles = StyleSheet.create({
+  screen: { flex: 1 },
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.three,
+    paddingHorizontal: Spacing.three,
+    paddingVertical: Spacing.two,
+  },
+  headerTitle: { flex: 1 },
+});

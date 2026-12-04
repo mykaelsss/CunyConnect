@@ -1,9 +1,11 @@
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { useEffect } from 'react';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { SessionError } from '@/components/session-error';
 import { useColorScheme } from '@/hooks/use-color-scheme';
+import { ChatProvider } from '@/lib/chat';
 import { SessionProvider, useSession } from '@/lib/session';
 
 // Keep the splash screen up until we know whether a Student is signed in, so the Campus picker never flashes.
@@ -12,11 +14,15 @@ void SplashScreen.preventAutoHideAsync();
 export default function RootLayout() {
   const colorScheme = useColorScheme();
   return (
-    <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
-      <SessionProvider>
-        <RootNavigator />
-      </SessionProvider>
-    </ThemeProvider>
+    <GestureHandlerRootView style={{ flex: 1 }}>
+      <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
+        <SessionProvider>
+          <ChatProvider>
+            <RootNavigator />
+          </ChatProvider>
+        </SessionProvider>
+      </ThemeProvider>
+    </GestureHandlerRootView>
   );
 }
 
@@ -76,6 +82,7 @@ function RootNavigator() {
           name="add-section"
           options={{ presentation: 'modal', headerShown: true, title: 'Add a Section' }}
         />
+        <Stack.Screen name="chat/[cid]" />
         <Stack.Screen
           name="students/[id]"
           // Opens from a tab (such as a Classmate in My Sections); without this the back button reads "(tabs)".
