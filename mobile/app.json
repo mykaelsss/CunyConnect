@@ -36,7 +36,7 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "CUNY Connect uses your photos so you can pick a profile photo.",
+          "photosPermission": "CUNY Connect uses your photos so you can choose a profile photo or attach a photo to a Post.",
           "cameraPermission": false,
           "microphonePermission": false
         }
