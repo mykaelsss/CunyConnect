@@ -114,34 +114,20 @@ describe('Start Direct Message', () => {
   });
 });
 
-describe('Get Chat Token', () => {
-  function request(jwt?: string) {
-    return new Request('http://localhost/get-chat-token', {
-      method: 'POST',
-      headers: jwt ? { Authorization: `Bearer ${jwt}` } : {},
-    });
-  }
+describe("A Student's Stream user (used by Get Chat Token)", () => {
+  // Get Chat Token's session checks are in get-chat-token.test.ts; this checks the profile fields it saves.
   const getUser = async (jwt: string) => (jwt === 'ana-session' ? { id: ana.id } : null);
 
-  it('refuses a caller with no session', async () => {
-    const response = await handleGetChatToken(request(), { ...deps(), getUser });
-
-    expect(response.status).toBe(401);
-  });
-
-  it('refuses a session that Supabase does not recognize', async () => {
-    const response = await handleGetChatToken(request('expired'), { ...deps(), getUser });
-
-    expect(response.status).toBe(401);
-  });
-
-  it("returns a token and upserts the Student's profile in Stream", async () => {
+  it('carries their profile name, photo and Home Campus', async () => {
     const shared = { ...deps(), getUser };
+    const request = new Request('http://localhost/get-chat-token', {
+      method: 'POST',
+      headers: { Authorization: 'Bearer ana-session' },
+    });
 
-    const response = await handleGetChatToken(request('ana-session'), shared);
+    const response = await handleGetChatToken(request, shared);
 
     expect(response.status).toBe(200);
-    expect(await response.json()).toEqual({ token: `fake-token-${ana.id}` });
     expect(shared.chat.users.get(ana.id)).toEqual({
       id: ana.id,
       name: 'Ana Rivera',

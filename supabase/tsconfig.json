@@ -5,8 +5,6 @@
     "moduleResolution": "Bundler",
     "strict": true,
     "noEmit": true,
-    // Server functions run on Deno, which needs the .ts in imports; tests import their handlers.
-    "allowImportingTsExtensions": true,
     "skipLibCheck": true,
     "types": ["node"],
     // Tests import server function modules, which Deno requires to name their .ts files.
