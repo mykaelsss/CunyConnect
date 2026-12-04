@@ -49,6 +49,41 @@ describe('Student profiles', () => {
     expect(data).toEqual(profile);
   });
 
+  it('keeps the Preferred Language its Student picks for Translate, and clears it again', async () => {
+    const student = await signInAsStudent(SEEDED_STUDENT_EMAIL);
+    onTestFinished(async () => {
+      await student.from('students').update({ preferred_language: null }).eq('id', SEEDED_STUDENT_ID);
+    });
+
+    const picked = await student
+      .from('students')
+      .update({ preferred_language: 'Chinese (Simplified)' })
+      .eq('id', SEEDED_STUDENT_ID)
+      .select('preferred_language')
+      .single();
+    const cleared = await student
+      .from('students')
+      .update({ preferred_language: null })
+      .eq('id', SEEDED_STUDENT_ID)
+      .select('preferred_language')
+      .single();
+
+    expect(picked).toMatchObject({ error: null, data: { preferred_language: 'Chinese (Simplified)' } });
+    expect(cleared).toMatchObject({ error: null, data: { preferred_language: null } });
+  });
+
+  it("cannot change another Student's Preferred Language", async () => {
+    const student = await signInAsStudent(SEEDED_STUDENT_EMAIL);
+
+    const { data } = await student
+      .from('students')
+      .update({ preferred_language: 'Korean' })
+      .eq('id', OTHER_SEEDED_STUDENT_ID)
+      .select();
+
+    expect(data).toEqual([]);
+  });
+
   it('cannot be updated by another Student', async () => {
     const student = await signInAsStudent(SEEDED_STUDENT_EMAIL);
 
