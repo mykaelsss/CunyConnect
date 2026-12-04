@@ -4,20 +4,17 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/button';
-import { ProfilePhoto } from '@/components/profile-photo';
+import { StudentProfile } from '@/components/student-profile';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { MaxContentWidth, Spacing } from '@/constants/theme';
 import { signOut } from '@/lib/auth';
-import { useCampuses } from '@/lib/campuses';
 import { errorMessage } from '@/lib/error-message';
 import { useSignedInStudent } from '@/lib/session';
-import { profilePhotoUrl, studentTypeLabel } from '@/lib/students';
 
 /** The signed-in Student's own profile, with ways to edit it and to sign out. */
 export default function ProfileTab() {
   const student = useSignedInStudent();
-  const { state: campuses } = useCampuses();
   const [signingOut, setSigningOut] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -25,12 +22,6 @@ export default function ProfileTab() {
   if (!student || !profile) {
     return null;
   }
-
-  const campusName = (id: string | null) =>
-    campuses.status === 'loaded' ? campuses.campuses.find((campus) => campus.id === id)?.name : undefined;
-  const homeCampus = campusName(student.homeCampusId);
-  const transferredFrom = campusName(profile.transferredFromCampusId);
-  const studentType = profile.studentType && studentTypeLabel(profile.studentType);
 
   async function onSignOut() {
     setError(null);
@@ -47,34 +38,7 @@ export default function ProfileTab() {
     <ThemedView style={styles.screen}>
       <SafeAreaView style={styles.screen} edges={['top']}>
         <ScrollView contentContainerStyle={styles.content}>
-          <View style={styles.identity}>
-            <View style={styles.photo}>
-              <ProfilePhoto
-                uri={profile.photoPath ? profilePhotoUrl(profile.photoPath) : null}
-                size={112}
-                accessibilityLabel={`Profile photo of ${profile.name}`}
-              />
-            </View>
-            <ThemedText type="subtitle" style={styles.centered}>
-              {profile.name}
-            </ThemedText>
-            <ThemedText themeColor="textSecondary" style={styles.centered}>
-              {profile.major} · Class of {profile.classYear}
-            </ThemedText>
-            {homeCampus && (
-              <ThemedText type="smallBold" themeColor="textSecondary" style={styles.centered}>
-                {homeCampus}
-              </ThemedText>
-            )}
-          </View>
-
-          {profile.bio !== '' && <ThemedText>{profile.bio}</ThemedText>}
-
-          {studentType && (
-            <ThemedText themeColor="textSecondary">
-              {transferredFrom ? `${studentType} Student from ${transferredFrom}` : `${studentType} Student`}
-            </ThemedText>
-          )}
+          <StudentProfile profile={profile} homeCampusId={student.homeCampusId} />
 
           {error && (
             <ThemedText themeColor="danger" accessibilityRole="alert">
@@ -103,17 +67,6 @@ const styles = StyleSheet.create({
     alignSelf: 'center',
     gap: Spacing.four,
     padding: Spacing.three,
-  },
-  identity: {
-    alignItems: 'center',
-    gap: Spacing.one,
-    paddingTop: Spacing.four,
-  },
-  photo: {
-    marginBottom: Spacing.two,
-  },
-  centered: {
-    textAlign: 'center',
   },
   actions: {
     gap: Spacing.one,

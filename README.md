@@ -128,6 +128,19 @@ The Campuses, Terms and subjects it scrapes, and how many Courses per subject it
 Global Search refuses subjects with too many Sections in one search (Biology, for example); the scraper stops with an error naming the subject, so pick another.
 A scrape can change the seeded Sections, so check `npm test` afterwards: one test names a specific Section from Global Search.
 
+### Server functions
+
+Server functions live in `supabase/functions/`, one folder per function, and run on Supabase's Deno edge runtime.
+Local Supabase serves them as soon as it starts, at `http://127.0.0.1:54321/functions/v1/<name>`; the app calls them with `supabase.functions.invoke`.
+Edits to a function take effect on the next request, but a new function folder only appears after `npm run db:stop && npm run db:start`.
+
+| Function         | What it does                                                         |
+| ---------------- | -------------------------------------------------------------------- |
+| `add-section`    | Enrolls the calling Student in a Section on their Home Campus.       |
+| `remove-section` | Takes the calling Student out of a Section.                          |
+
+Section enrollment only changes through these functions, so Section Chat membership on Stream can follow it (see [ADR 0001](docs/adr/0001-chat-on-stream-membership-in-supabase.md)).
+
 ## Project docs
 
 | Path                             | What it holds                                                          |

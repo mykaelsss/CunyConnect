@@ -1,0 +1,57 @@
+import { Stack, useLocalSearchParams } from 'expo-router';
+import { ActivityIndicator, ScrollView, StyleSheet, View } from 'react-native';
+
+import { Button } from '@/components/button';
+import { StudentProfile } from '@/components/student-profile';
+import { ThemedText } from '@/components/themed-text';
+import { ThemedView } from '@/components/themed-view';
+import { MaxContentWidth, Spacing } from '@/constants/theme';
+import { useAsyncData } from '@/hooks/use-async-data';
+import { getStudent } from '@/lib/students';
+
+/** Another Student's profile, opened by tapping them, such as in a Section's list of Classmates. */
+export default function StudentProfileScreen() {
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const { state, reload } = useAsyncData(() => getStudent(id), [id], 'Could not load this profile.');
+
+  const name = state.status === 'loaded' ? state.data.profile?.name : undefined;
+
+  return (
+    <ThemedView style={styles.screen}>
+      <Stack.Screen options={{ title: name ?? 'Profile' }} />
+      <ScrollView contentContainerStyle={styles.content}>
+        {state.status === 'loading' && <ActivityIndicator />}
+        {state.status === 'error' && (
+          <View style={styles.error}>
+            <ThemedText themeColor="danger" accessibilityRole="alert">
+              {state.message}
+            </ThemedText>
+            <Button label="Try again" variant="secondary" onPress={reload} />
+          </View>
+        )}
+        {state.status === 'loaded' &&
+          (state.data.profile ? (
+            <StudentProfile profile={state.data.profile} homeCampusId={state.data.homeCampusId} />
+          ) : (
+            <ThemedText themeColor="textSecondary">This Student has not set up their profile yet.</ThemedText>
+          ))}
+      </ScrollView>
+    </ThemedView>
+  );
+}
+
+const styles = StyleSheet.create({
+  screen: {
+    flex: 1,
+  },
+  content: {
+    width: '100%',
+    maxWidth: MaxContentWidth,
+    alignSelf: 'center',
+    gap: Spacing.four,
+    padding: Spacing.three,
+  },
+  error: {
+    gap: Spacing.two,
+  },
+});

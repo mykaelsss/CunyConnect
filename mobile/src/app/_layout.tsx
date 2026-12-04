@@ -72,6 +72,15 @@ function RootNavigator() {
           // Settings opens from the Profile tab; without this the back button reads "(tabs)".
           options={{ headerShown: true, title: 'Settings', headerBackTitle: 'Profile' }}
         />
+        <Stack.Screen
+          name="add-section"
+          options={{ presentation: 'modal', headerShown: true, title: 'Add a Section' }}
+        />
+        <Stack.Screen
+          name="students/[id]"
+          // Opens from a tab (such as a Classmate in My Sections); without this the back button reads "(tabs)".
+          options={{ headerShown: true, title: 'Profile', headerBackTitle: 'Back' }}
+        />
       </Stack.Protected>
     </Stack>
   );
