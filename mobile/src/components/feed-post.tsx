@@ -10,13 +10,14 @@ import { profilePhotoUrl } from '@/lib/students';
 import { ThemedText } from '@/components/themed-text';
 import { useTheme } from '@/hooks/use-theme';
 import { errorMessage } from '@/lib/error-message';
-import { confirmDestructive } from '@/lib/confirm';
+import { chooseOption, confirmDestructive } from '@/lib/confirm';
 import {
   addComment,
   COMMENT_PAGE_SIZE,
   deleteComment,
   deletePost,
   loadComments,
+  reportPost,
   setLiked,
   type FeedPost,
 } from '@/lib/feed';
@@ -34,11 +35,14 @@ function timestamp(value: string) {
   });
 }
 
+const REPORT_REASONS = ['Spam or scam', 'Harassment or hate', 'Inappropriate content'];
+const NO_REASON = 'Something else';
+
 function openAuthor(id: string) {
   router.push({ pathname: '/student/[id]', params: { id } });
 }
 
-/** The "…" button that opens the menu with Delete, on a Post or comment the Student may delete. */
+/** The "…" button that opens a Post's or comment's menu: Delete on the Student's own, Report on others' Posts. */
 function MoreButton({ label, disabled, onPress }: { label: string; disabled: boolean; onPress: () => void }) {
   const theme = useTheme();
   return (
@@ -141,6 +145,18 @@ export function PostCard({
     onDelete(post.id);
   }
 
+  async function report() {
+    const reason = await chooseOption(
+      'Report this Post?',
+      `${authorName} won’t be told who reported it.`,
+      [...REPORT_REASONS, NO_REASON],
+      'Report Post',
+    );
+    if (!reason) return;
+    await reportPost(post.id, reason === NO_REASON ? null : reason);
+    onChange(post.id, (current) => ({ ...current, reported: true }));
+  }
+
   async function removeComment(commentId: string) {
     const confirmed = await confirmDestructive('Delete this comment?', 'You can’t undo this.', 'Delete comment');
     if (!confirmed) return;
@@ -197,14 +213,19 @@ export function PostCard({
           accessibilityLabel={new Date(post.created_at).toLocaleString()}>
           {timestamp(post.created_at)}
         </ThemedText>
-        {isAuthor && (
+        {(isAuthor || !post.reported) && (
           <MoreButton
             label="More options for this Post"
             disabled={busy}
-            onPress={() => act(removePost)}
+            onPress={() => act(isAuthor ? removePost : report)}
           />
         )}
       </View>
+      {post.reported && (
+        <ThemedText type="small" themeColor="textSecondary">
+          You reported this Post. Thanks for keeping CUNY Connect safe.
+        </ThemedText>
+      )}
       <ThemedText style={styles.body}>{post.body}</ThemedText>
       {post.photoUrl && <PostPhoto uri={post.photoUrl} ratio={post.photoRatio} />}
       <View style={styles.actions}>
