@@ -67,7 +67,7 @@ export default function CampusPicker() {
             onPress={() =>
               selected &&
               router.push({
-                pathname: '/sign-in',
+                pathname: '/sign-up',
                 params: { campusId: selected.id, campusName: selected.name },
               })
             }

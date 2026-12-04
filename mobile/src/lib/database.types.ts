@@ -83,6 +83,7 @@ export type Database = {
     };
     Functions: {
       check_new_student_sign_up: { Args: { event: Json }; Returns: Json };
+      has_password: { Args: Record<PropertyKey, never>; Returns: boolean };
       is_cuny_email: { Args: { email: string }; Returns: boolean };
     };
     Enums: {

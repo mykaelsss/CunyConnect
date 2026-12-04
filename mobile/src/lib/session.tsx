@@ -1,6 +1,8 @@
 import { createContext, use, useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 
+import { hasPassword } from './auth';
 import { errorMessage } from './error-message';
+import { clearPasswordResetPending, isPasswordResetPending, markPasswordResetPending } from './password-reset';
 import { getStudent, type Student } from './students';
 import { supabase } from './supabase';
 
@@ -9,12 +11,20 @@ export type SessionState =
   | { status: 'signedOut' }
   /** Signed in, but the Student could not be loaded (for example, the backend is unreachable). */
   | { status: 'error'; message: string }
-  | { status: 'signedIn'; student: Student };
+  | { status: 'signedIn'; student: Student; passwordStep: PasswordStep | null };
+
+/**
+ * Why a signed-in Student has to choose a password before going on:
+ * they signed up with a code and have not created one yet, or they verified a code to reset a forgotten one.
+ */
+export type PasswordStep = 'create' | 'reset';
 
 type SessionContextValue = {
   state: SessionState;
   /** Loads the signed-in Student again, after their profile changes or a failed load. */
   reloadStudent: () => Promise<void>;
+  /** Call once the Student has saved the password their password step asked for. */
+  passwordChosen: () => Promise<void>;
 };
 
 const SessionContext = createContext<SessionContextValue | null>(null);
@@ -30,14 +40,15 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
   const load = useCallback(async (id: string | null) => {
     if (id === null) {
+      clearPasswordResetPending();
       setState({ status: 'signedOut' });
       return;
     }
     try {
-      const student = await getStudent(id);
+      const [student, hasChosenPassword] = await Promise.all([getStudent(id), hasPassword()]);
       // Ignore a load that finished after the Student signed out or someone else signed in.
       if (studentId.current === id) {
-        setState({ status: 'signedIn', student });
+        setState({ status: 'signedIn', student, passwordStep: passwordStepFor(id, hasChosenPassword) });
       }
     } catch (error) {
       if (studentId.current === id) {
@@ -50,8 +61,12 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
-    const { data } = supabase.auth.onAuthStateChange((_event, session) => {
+    const { data } = supabase.auth.onAuthStateChange((event, session) => {
       const id = session?.user.id ?? null;
+      // Verifying a password reset code signs the Student in with this event instead of SIGNED_IN.
+      if (event === 'PASSWORD_RECOVERY' && id !== null) {
+        markPasswordResetPending(id);
+      }
       // Token refreshes keep the same Student, so only react when who is signed in changes.
       if (id === studentId.current) {
         return;
@@ -68,7 +83,21 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     }
   }, [load]);
 
-  return <SessionContext value={{ state, reloadStudent }}>{children}</SessionContext>;
+  const passwordChosen = useCallback(async () => {
+    clearPasswordResetPending();
+    await reloadStudent();
+  }, [reloadStudent]);
+
+  return (
+    <SessionContext value={{ state, reloadStudent, passwordChosen }}>{children}</SessionContext>
+  );
+}
+
+function passwordStepFor(studentId: string, hasChosenPassword: boolean): PasswordStep | null {
+  if (isPasswordResetPending(studentId)) {
+    return 'reset';
+  }
+  return hasChosenPassword ? null : 'create';
 }
 
 export function useSession(): SessionContextValue {

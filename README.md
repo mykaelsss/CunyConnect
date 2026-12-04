@@ -29,7 +29,9 @@ See [ADR 0001](docs/adr/0001-chat-on-stream-membership-in-supabase.md) for the r
 ## Status
 
 Early development.
-A Student picks their Home Campus, signs up with a 6-digit code emailed to their CUNY address, and sets up a profile they can edit later from the Profile tab.
+A Student picks their Home Campus, signs up with a 6-digit code emailed to their CUNY address, creates a password, and sets up a profile they can edit later from the Profile tab.
+After that they sign in with their email and password, or have a code emailed to them instead.
+A forgotten password is reset with an emailed code.
 The Campus Feed, Chats and My Sections tabs are still placeholders.
 
 ## Getting started
@@ -66,18 +68,23 @@ Press `i` to open the iOS simulator, or scan the QR code with Expo Go on a phone
 Local Supabase must be running (`npm run db:start` in `supabase/`).
 
 Local Supabase sends no real email.
-Sign-in codes land in Mailpit at http://127.0.0.1:54324, for any address ending in `cuny.edu`.
-The seeded Students are `test.student@hunter.cuny.edu` and `other.student@stu.bmcc.cuny.edu`.
+Sign-up, sign-in and password reset codes land in Mailpit at http://127.0.0.1:54324, for any address ending in `cuny.edu`.
+The seeded Students are `test.student@hunter.cuny.edu` and `other.student@stu.bmcc.cuny.edu`, and both have the password `cuny-connect-local`.
 
 ### Hosted Supabase
 
-Sign-up depends on Auth settings that `supabase/config.jsonc` applies locally but a hosted project needs set by hand in the Supabase dashboard:
+Signing up and signing in depend on Auth settings that `supabase/config.jsonc` applies locally but a hosted project needs set by hand in the Supabase dashboard:
 
 - **Authentication > Hooks:** add a Before User Created hook that calls the Postgres function `public.check_new_student_sign_up`.
   It rejects emails outside `cuny.edu` and sign-ups without a valid Home Campus.
 - **Authentication > Sign In / Providers > Email:** turn on Confirm email, so a new Student only exists once they enter their code.
+  Set the minimum password length to 8.
 - **Authentication > Emails:** set both the Confirm signup and Magic Link templates to the contents of `supabase/templates/sign-in-code.html`, with the subject `{{ .Token }} is your CUNY Connect code`.
+  Set the Reset Password template to the contents of `supabase/templates/password-reset-code.html`, with the subject `{{ .Token }} is your CUNY Connect password reset code`.
   The default templates send a link, and the app only accepts the 6-digit code.
+
+The migrations need no dashboard step.
+They include the trigger that records when a Student has chosen a password, which is how the app knows to ask a new Student to create one.
 
 ### Run the tests
 
@@ -86,7 +93,7 @@ cd supabase && npm test
 ```
 
 This starts local Supabase if needed, applies any new migrations, and runs the tests in `supabase/tests/`.
-Each test signs in as a Student from `seed.sql` and calls the backend the same way the app does.
+Each test signs in as a Student from `seed.sql`, or signs up a new one with an emailed code, and calls the backend the same way the app does.
 
 ### Other commands
 

@@ -26,9 +26,10 @@ select
   'authenticated',
   'authenticated',
   seeded.email,
-  '',
+  -- Every seeded Student's password is cuny-connect-local (SEEDED_STUDENT_PASSWORD in the tests).
+  extensions.crypt('cuny-connect-local', extensions.gen_salt('bf')),
   now(),
-  '{"provider": "email", "providers": ["email"]}',
+  '{"provider": "email", "providers": ["email"], "has_password": true}',
   jsonb_build_object('home_campus_id', campuses.id),
   now(),
   now(),

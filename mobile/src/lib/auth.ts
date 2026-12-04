@@ -2,27 +2,71 @@ import { isAuthApiError } from '@supabase/supabase-js';
 
 import { supabase } from './supabase';
 
+/** The shortest password the server accepts (minimum_password_length in supabase/config.jsonc). */
+export const PASSWORD_MIN_LENGTH = 8;
+
 /**
- * Emails a 6-digit sign-in code.
+ * Why a Student asks for a 6-digit code by email:
+ * to sign up (proving they own a CUNY inbox), to sign in without their password, or to reset a forgotten one.
+ */
+export type CodeRequest =
+  | { purpose: 'signUp'; email: string; homeCampusId: string }
+  | { purpose: 'signIn'; email: string }
+  | { purpose: 'resetPassword'; email: string };
+
+/**
+ * Emails a 6-digit code.
  *
+ * Signing up with an email that already has an account just signs that Student in, since the code proves the inbox is theirs.
  * A new Student's Home Campus travels with the request and is stored on them once they verify the code.
- * A returning Student already has one, so the Campus is ignored for them.
  * The server rejects emails outside cuny.edu, and new Students without a Home Campus,
  * with a message written for the Student, so that message is shown as is.
+ * A reset request for an email with no account sends nothing and reports no error, so nobody can probe for accounts that way.
  */
-export async function sendSignInCode(email: string, homeCampusId: string | undefined) {
-  const { error } = await supabase.auth.signInWithOtp({
-    email: email.trim(),
-    options: { shouldCreateUser: true, data: homeCampusId ? { home_campus_id: homeCampusId } : {} },
-  });
-  if (error) {
-    throw new Error(error.message);
+export async function sendCode(request: CodeRequest) {
+  const email = request.email.trim();
+  switch (request.purpose) {
+    case 'signUp': {
+      const { error } = await supabase.auth.signInWithOtp({
+        email,
+        options: { shouldCreateUser: true, data: { home_campus_id: request.homeCampusId } },
+      });
+      if (error) {
+        throw new Error(error.message);
+      }
+      return;
+    }
+    case 'signIn': {
+      const { error } = await supabase.auth.signInWithOtp({ email, options: { shouldCreateUser: false } });
+      if (error) {
+        throw new Error(
+          isAuthApiError(error) && error.code === 'otp_disabled'
+            ? 'No Student has signed up with that email yet. Go back and sign up first.'
+            : error.message,
+        );
+      }
+      return;
+    }
+    case 'resetPassword': {
+      const { error } = await supabase.auth.resetPasswordForEmail(email);
+      if (error) {
+        throw new Error(error.message);
+      }
+      return;
+    }
   }
 }
 
-/** Signs in with the code from the email. On success the session listener takes the Student onwards. */
-export async function verifySignInCode(email: string, code: string) {
-  const { error } = await supabase.auth.verifyOtp({ email: email.trim(), token: code, type: 'email' });
+/**
+ * Checks the code from the email. On success the Student is signed in and the session takes them onwards:
+ * to create a password if they have none, to choose a new one if they are resetting it, or into the app.
+ */
+export async function verifyCode(request: CodeRequest, code: string) {
+  const { error } = await supabase.auth.verifyOtp({
+    email: request.email.trim(),
+    token: code,
+    type: request.purpose === 'resetPassword' ? 'recovery' : 'email',
+  });
   if (error) {
     throw new Error(
       isAuthApiError(error) && error.code === 'otp_expired'
@@ -30,6 +74,37 @@ export async function verifySignInCode(email: string, code: string) {
         : error.message,
     );
   }
+}
+
+export async function signInWithPassword(email: string, password: string) {
+  const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
+  if (error) {
+    throw new Error(
+      isAuthApiError(error) && error.code === 'invalid_credentials'
+        ? 'That email and password do not match. Check them, or sign in with a code instead.'
+        : error.message,
+    );
+  }
+}
+
+/** Sets the signed-in Student's password, whether they are creating their first one or resetting a forgotten one. */
+export async function setPassword(password: string) {
+  const { error } = await supabase.auth.updateUser({ password });
+  if (error) {
+    throw new Error(error.message);
+  }
+}
+
+/**
+ * Whether the signed-in Student has chosen a password.
+ * A new Student signs up with a code and has none until they create one.
+ */
+export async function hasPassword(): Promise<boolean> {
+  const { data, error } = await supabase.rpc('has_password');
+  if (error) {
+    throw error;
+  }
+  return data;
 }
 
 export async function signOut() {

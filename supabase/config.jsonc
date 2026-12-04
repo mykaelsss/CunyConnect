@@ -209,7 +209,8 @@
     // Allow/disallow testing manual linking of accounts
     "enable_manual_linking": false,
     // Passwords shorter than this value will be rejected as weak. Minimum 6, recommended 8 or more.
-    "minimum_password_length": 6,
+    // Students need at least 8 characters; length matters more than which kinds of characters (NIST SP 800-63B).
+    "minimum_password_length": 8,
     // Passwords that do not meet the following requirements will be rejected as weak. Supported values
     // are: `letters_digits`, `lower_upper_letters_digits`, `lower_upper_letters_digits_symbols`
     "password_requirements": "",
@@ -284,8 +285,9 @@
       //   "sender_name": "Admin"
       // },
 
-      // Students sign in with a 6-digit code, not a link. A new Student gets the confirmation email
-      // and a returning one gets the magic link email, so both show the code.
+      // Every email carries a 6-digit code to type into the app, never a link.
+      // A new Student confirms their email with the confirmation email, a returning one who signs in
+      // with a code gets the magic link email, and a Student who forgot their password gets the recovery email.
       // Hosted projects set these under Authentication > Emails.
       "template": {
         "confirmation": {
@@ -295,6 +297,10 @@
         "magic_link": {
           "subject": "{{ .Token }} is your CUNY Connect code",
           "content_path": "./supabase/templates/sign-in-code.html"
+        },
+        "recovery": {
+          "subject": "{{ .Token }} is your CUNY Connect password reset code",
+          "content_path": "./supabase/templates/password-reset-code.html"
         }
       },
 

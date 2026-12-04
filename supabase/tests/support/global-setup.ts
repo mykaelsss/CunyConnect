@@ -30,7 +30,6 @@ export default function setup(project: TestProject) {
   const local: LocalSupabase = {
     url: required(status, 'API_URL'),
     publishableKey: required(status, 'PUBLISHABLE_KEY'),
-    serviceRoleKey: required(status, 'SERVICE_ROLE_KEY'),
     mailpitUrl: required(status, 'MAILPIT_URL'),
   };
   project.provide('localSupabase', local);

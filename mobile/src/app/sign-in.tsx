@@ -1,94 +1,88 @@
-import { router, useLocalSearchParams } from 'expo-router';
+import { router } from 'expo-router';
 import { useState } from 'react';
-import { KeyboardAvoidingView, Platform, StyleSheet, View } from 'react-native';
 
+import { AuthScreen } from '@/components/auth-screen';
 import { Button } from '@/components/button';
-import { TextField } from '@/components/text-field';
-import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
-import { MaxContentWidth, Spacing } from '@/constants/theme';
-import { sendSignInCode } from '@/lib/auth';
+import { EmailField } from '@/components/email-field';
+import { PasswordField } from '@/components/password-field';
+import { sendCode, signInWithPassword } from '@/lib/auth';
 import { errorMessage } from '@/lib/error-message';
 
 /**
- * A Student enters their CUNY email to get a 6-digit code.
- * A new Student arrives here from the Campus picker with their Home Campus;
- * a returning Student can come straight here, since they already have one.
+ * A returning Student signs in with their CUNY email and password,
+ * or has a 6-digit code emailed to them instead, or starts resetting a forgotten password.
  */
 export default function SignIn() {
-  const { campusId, campusName } = useLocalSearchParams<{ campusId?: string; campusName?: string }>();
   const [email, setEmail] = useState('');
-  const [sending, setSending] = useState(false);
+  const [password, setPassword] = useState('');
+  const [busy, setBusy] = useState<'password' | 'code' | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  async function send() {
+  async function signIn() {
     setError(null);
-    setSending(true);
+    setBusy('password');
     try {
-      await sendSignInCode(email, campusId);
-      router.push({ pathname: '/verify', params: { email: email.trim(), campusId } });
+      // On success the session takes the Student into the app, so there is nowhere to navigate.
+      await signInWithPassword(email, password);
     } catch (cause) {
-      setError(errorMessage(cause, 'Could not send your code.'));
-    } finally {
-      setSending(false);
+      setError(errorMessage(cause, 'Could not sign you in.'));
+      setBusy(null);
     }
   }
 
+  async function signInWithCode() {
+    setError(null);
+    setBusy('code');
+    try {
+      await sendCode({ purpose: 'signIn', email });
+      router.push({ pathname: '/verify', params: { purpose: 'signIn', email: email.trim() } });
+    } catch (cause) {
+      setError(errorMessage(cause, 'Could not send your code.'));
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  const hasEmail = email.trim() !== '';
+
   return (
-    <ThemedView style={styles.screen}>
-      <KeyboardAvoidingView
-        style={styles.content}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <View style={styles.header}>
-          <ThemedText type="subtitle">Your CUNY email</ThemedText>
-          <ThemedText themeColor="textSecondary">
-            {campusName
-              ? `Signing up for ${campusName}. We will email you a 6-digit code.`
-              : 'We will email you a 6-digit code.'}
-          </ThemedText>
-        </View>
-
-        <TextField
-          label="Email"
-          value={email}
-          onChangeText={setEmail}
-          placeholder="first.last00@login.cuny.edu"
-          autoCapitalize="none"
-          autoCorrect={false}
-          autoComplete="email"
-          keyboardType="email-address"
-          textContentType="emailAddress"
-          returnKeyType="send"
-          onSubmitEditing={send}
-          autoFocus
-        />
-
-        {error && (
-          <ThemedText themeColor="danger" accessibilityRole="alert">
-            {error}
-          </ThemedText>
-        )}
-
-        <Button label="Send code" onPress={send} busy={sending} disabled={!email.trim()} />
-      </KeyboardAvoidingView>
-    </ThemedView>
+    <AuthScreen
+      title="Welcome back"
+      subtitle="Sign in with your CUNY email and password."
+      error={error}
+      fields={
+        <>
+          <EmailField
+            value={email}
+            onChangeText={setEmail}
+            returnKeyType="next"
+            autoFocus
+          />
+          <PasswordField value={password} onChangeText={setPassword} returnKeyType="go" onSubmitEditing={signIn} />
+        </>
+      }
+      actions={
+        <>
+          <Button
+            label="Sign in"
+            onPress={signIn}
+            busy={busy === 'password'}
+            disabled={!hasEmail || password === '' || busy !== null}
+          />
+          <Button
+            label="Email me a code instead"
+            variant="secondary"
+            onPress={signInWithCode}
+            busy={busy === 'code'}
+            disabled={!hasEmail || busy !== null}
+          />
+          <Button
+            label="Forgot password?"
+            variant="secondary"
+            onPress={() => router.push({ pathname: '/forgot-password', params: { email: email.trim() } })}
+          />
+        </>
+      }
+    />
   );
 }
-
-const styles = StyleSheet.create({
-  screen: {
-    flex: 1,
-  },
-  content: {
-    flex: 1,
-    width: '100%',
-    maxWidth: MaxContentWidth,
-    alignSelf: 'center',
-    gap: Spacing.four,
-    padding: Spacing.three,
-  },
-  header: {
-    gap: Spacing.two,
-    paddingTop: Spacing.three,
-  },
-});

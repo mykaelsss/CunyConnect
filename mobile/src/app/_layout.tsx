@@ -21,8 +21,9 @@ export default function RootLayout() {
 }
 
 /**
- * Which screens exist depends on where the Student is in sign-up.
- * When that changes (they verify their code, finish their profile or sign out),
+ * Which screens exist depends on how far along the Student is:
+ * signed out, choosing a password, setting up their profile, or in the app.
+ * When that changes (they verify a code, sign in, save a password, finish their profile or sign out),
  * Expo Router moves them to the first screen they are now allowed on.
  */
 function RootNavigator() {
@@ -42,19 +43,25 @@ function RootNavigator() {
   }
 
   const signedIn = state.status === 'signedIn';
+  const choosingPassword = signedIn && state.passwordStep !== null;
   const hasProfile = signedIn && state.student.profile !== null;
 
   return (
     <Stack screenOptions={{ headerShown: false }}>
       <Stack.Protected guard={!signedIn}>
         <Stack.Screen name="index" />
+        <Stack.Screen name="sign-up" options={{ headerShown: true, title: 'Sign up' }} />
         <Stack.Screen name="sign-in" options={{ headerShown: true, title: 'Sign in' }} />
+        <Stack.Screen name="forgot-password" options={{ headerShown: true, title: 'Forgot password' }} />
         <Stack.Screen name="verify" options={{ headerShown: true, title: 'Enter your code' }} />
       </Stack.Protected>
-      <Stack.Protected guard={signedIn && !hasProfile}>
+      <Stack.Protected guard={choosingPassword}>
+        <Stack.Screen name="choose-password" options={{ headerShown: true, title: 'Password' }} />
+      </Stack.Protected>
+      <Stack.Protected guard={signedIn && !choosingPassword && !hasProfile}>
         <Stack.Screen name="profile-setup" />
       </Stack.Protected>
-      <Stack.Protected guard={hasProfile}>
+      <Stack.Protected guard={hasProfile && !choosingPassword}>
         <Stack.Screen name="(tabs)" />
         <Stack.Screen
           name="edit-profile"
