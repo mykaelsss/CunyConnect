@@ -148,17 +148,27 @@ Set `APP_SUPABASE_URL` in `supabase/functions/.env` (see `.env.example`) so prof
 
 Section enrollment only changes through these functions, so Section Chat membership on Stream can follow it (see [ADR 0001](docs/adr/0001-chat-on-stream-membership-in-supabase.md)).
 
-### Demo chats
+### Demo data
 
-To open the demo on chats with history instead of empty screens, run this from `supabase/` after `npm run db:start` (it is safe to re-run):
+To open the demo on a busy app instead of empty screens, run this from `supabase/` after `npm run db:start` (it is safe to re-run):
 
 ```sh
-npm run seed:demo-chats
+npm run seed:demo
 ```
 
-It creates eight fictional Students on Hunter and BMCC, enrolls them and the two seeded sign-in Students in three Fall 2026 Sections per Campus, and fills those Section Chats and a few Direct Messages with messages from the last couple of days.
-Sign in as `test.student@hunter.cuny.edu` (Hunter) or `other.student@stu.bmcc.cuny.edu` (BMCC), password `cuny-connect-local`.
-The content is in `supabase/scripts/demo-chats/content.ts`. Against hosted Supabase, also set `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` and a `DEMO_STUDENT_PASSWORD` of your own.
+It creates 30 fictional Students across Hunter and BMCC (names, majors, Student Types, profile photos from randomuser.me), enrolls them in Fall 2026 and Spring 2027 Sections, fills those Section Chats and a few Direct Messages with messages, and puts about 20 Posts with comments and likes on the two Campus Feeds.
+`npm run seed:demo-chats` still works and runs the same thing.
+
+**Presenter sign-in.** Every demo Student signs in with a password, so no code is emailed:
+
+| Who | Email | Shows |
+| --- | --- | --- |
+| Camila Reyes, the demo Transfer Student (BMCC → Hunter) | `demo.camila.reyes@hunter.cuny.edu` | Spring 2027 Hunter Sections with Classmates, their Section Chats, a Direct Message with Marcus, the Hunter Feed |
+| Test Student (Hunter) | `test.student@hunter.cuny.edu` | Fall 2026 Section Chats, Direct Messages, the Hunter Feed |
+| Other Student (BMCC) | `other.student@stu.bmcc.cuny.edu` | The BMCC side |
+
+The password is `cuny-connect-local`. Against hosted Supabase, also set `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` and a `DEMO_STUDENT_PASSWORD` of your own, and that is the password instead.
+The content is in `supabase/scripts/demo-chats/content.ts` (Students, Sections, messages) and `feed.ts` (Posts).
 
 ## Project docs
 

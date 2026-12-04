@@ -7,6 +7,7 @@ import {
   SIGN_IN_STUDENTS,
   type StudentKey,
 } from '../scripts/demo-chats/content.ts';
+import { POSTS } from '../scripts/demo-chats/feed.ts';
 
 // Unit tests: no database or Stream. They check that the demo content obeys the app's rules,
 // so scripts/seed-demo-chats.ts doesn't fail halfway through a demo setup.
@@ -61,6 +62,58 @@ describe('demo chat content', () => {
         expect(student.studentType).toBe('transfer');
         expect(student.transferredFrom).not.toBe(student.campus);
       }
+    }
+  });
+});
+
+describe('demo Students', () => {
+  it('has about 30 Students across both Campuses, each with a photo', () => {
+    const all = Object.values(DEMO_STUDENTS);
+    expect(all.length).toBeGreaterThanOrEqual(28);
+    expect(all.filter((student) => student.campus === 'HTR').length).toBeGreaterThanOrEqual(12);
+    expect(all.filter((student) => student.campus === 'BMCC').length).toBeGreaterThanOrEqual(12);
+    expect(new Set(all.map((student) => student.photo)).size).toBe(all.length);
+    expect(new Set(all.map((student) => student.email)).size).toBe(all.length);
+  });
+
+  it('enrolls the demo Transfer Student in Spring 2027 Hunter Sections that have Classmates', () => {
+    expect(DEMO_STUDENTS.camila).toMatchObject({ campus: 'HTR', studentType: 'transfer', transferredFrom: 'BMCC' });
+    const spring = SECTION_CHATS.filter(({ members }) => members.includes('camila'));
+    expect(spring.length).toBeGreaterThanOrEqual(3);
+    for (const { section, members } of spring) {
+      expect(section).toMatchObject({ campus: 'HTR', term: 'Spring 2027' });
+      expect(members.length).toBeGreaterThan(1);
+    }
+  });
+});
+
+describe('demo Campus Feed content', () => {
+  it('gives every Post and comment its own id', () => {
+    const ids = POSTS.map((post) => post.id);
+    expect(new Set(ids).size).toBe(ids.length);
+  });
+
+  it('only has Students comment on and like Posts from their own Home Campus, after the Post', () => {
+    for (const post of POSTS) {
+      const campus = students[post.from].campus;
+      for (const comment of post.comments) {
+        expect(students[comment.from].campus, `${comment.from} on ${post.id}`).toBe(campus);
+        expect(comment.minutesAgo).toBeLessThan(post.minutesAgo);
+      }
+      for (const key of post.likedBy) {
+        expect(students[key].campus, `${key} likes ${post.id}`).toBe(campus);
+      }
+      expect(new Set(post.likedBy).size).toBe(post.likedBy.length);
+      const ages = post.comments.map((comment) => comment.minutesAgo);
+      expect(ages).toEqual([...ages].sort((a, b) => b - a));
+    }
+  });
+
+  it('fills both Campus Feeds over the last couple of days', () => {
+    for (const campus of ['HTR', 'BMCC'] as const) {
+      const posts = POSTS.filter((post) => students[post.from].campus === campus);
+      expect(posts.length).toBeGreaterThanOrEqual(8);
+      expect(Math.max(...posts.map((post) => post.minutesAgo))).toBeGreaterThan(24 * 60);
     }
   });
 });
