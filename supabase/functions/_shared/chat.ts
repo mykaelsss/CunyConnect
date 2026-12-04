@@ -1,4 +1,4 @@
-import { StreamChat } from "npm:stream-chat";   // Deno imports npm packages with the "npm:" prefix
+import { StreamChat } from "npm:stream-chat@8";  // Deno imports npm packages with the "npm:" prefix
 
 type ChatUser = { id: string; name:string}; // defines shape of ChatUser
 
