@@ -63,7 +63,12 @@ export function ProfileForm({
     });
     const asset = result.assets?.[0];
     if (!result.canceled && asset) {
-      setPickedPhoto({ uri: asset.uri, mimeType: asset.mimeType ?? 'image/jpeg' });
+      setPickedPhoto({
+        uri: asset.uri,
+        mimeType: asset.mimeType ?? 'image/jpeg',
+        width: asset.width,
+        height: asset.height,
+      });
     }
   }
 

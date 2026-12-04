@@ -170,7 +170,9 @@ export type Database = {
           campus_id: string;
           created_at: string;
           id: string;
+          photo_height: number | null;
           photo_path: string | null;
+          photo_width: number | null;
         };
         ComputedFields: never;
         Insert: {
@@ -179,7 +181,9 @@ export type Database = {
           campus_id: string;
           created_at?: string;
           id?: string;
+          photo_height?: number | null;
           photo_path?: string | null;
+          photo_width?: number | null;
         };
         Update: {
           author_id?: string;
@@ -187,7 +191,9 @@ export type Database = {
           campus_id?: string;
           created_at?: string;
           id?: string;
+          photo_height?: number | null;
           photo_path?: string | null;
+          photo_width?: number | null;
         };
         Relationships: [
           {
