@@ -31,6 +31,7 @@ export default function setup(project: TestProject) {
     url: required(status, 'API_URL'),
     publishableKey: required(status, 'PUBLISHABLE_KEY'),
     mailpitUrl: required(status, 'MAILPIT_URL'),
+    serviceRoleKey: required(status, 'SERVICE_ROLE_KEY'),
   };
   project.provide('localSupabase', local);
 }
