@@ -38,7 +38,8 @@ export type Student = {
 };
 
 /** A photo picked on the device that has not been uploaded yet. */
-export type PickedPhoto = { uri: string; mimeType: string };
+/** A photo the Student picked from their library, with its size in pixels. */
+export type PickedPhoto = { uri: string; mimeType: string; width: number; height: number };
 
 const PROFILE_PHOTOS_BUCKET = 'profile-photos';
 

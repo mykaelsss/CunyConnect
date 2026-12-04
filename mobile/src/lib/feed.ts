@@ -11,11 +11,18 @@ function olderThan({ created_at, id }: Cursor) {
   return `created_at.lt.${created_at},and(created_at.eq.${created_at},id.lt.${id})`;
 }
 
-export async function loadPosts(student: Student, before?: Cursor) {
+/**
+ * A page of Posts on the Student's Home Campus, newest first, starting after `before` if given.
+ * With `authorId`, only the Posts that Student wrote, as shown on their profile.
+ */
+export async function loadPosts(
+  student: Student,
+  { before, authorId }: { before?: Cursor; authorId?: string } = {},
+) {
   let query = supabase
     .from('posts')
     .select(
-      `id, body, photo_path, created_at, author:students!posts_author_id_campus_id_fkey(id, name, photo_path),
+      `id, body, photo_path, photo_width, photo_height, created_at, author:students!posts_author_id_campus_id_fkey(id, name, photo_path),
       likes(count), mine:likes(student_id), commentTotal:comments(count), replies:comments(${commentFields})`,
     )
     .eq('campus_id', student.homeCampusId)
@@ -28,6 +35,9 @@ export async function loadPosts(student: Student, before?: Cursor) {
     .limit(POST_PAGE_SIZE);
   if (before) {
     query = query.or(olderThan(before));
+  }
+  if (authorId) {
+    query = query.eq('author_id', authorId);
   }
   const { data } = await query.throwOnError();
   const paths = data.flatMap((post) => (post.photo_path ? [post.photo_path] : []));
@@ -42,6 +52,9 @@ export async function loadPosts(student: Student, before?: Cursor) {
   return data.map((post) => ({
     ...post,
     photoUrl: post.photo_path ? urls.get(post.photo_path) : undefined,
+    // Older Posts have no saved size; their photo is measured once it loads.
+    photoRatio:
+      post.photo_width && post.photo_height ? post.photo_width / post.photo_height : undefined,
     commentCount: post.commentTotal[0].count,
     likeCount: post.likes[0].count,
     liked: post.mine.length > 0,
@@ -64,11 +77,31 @@ export async function publishPost(student: Student, body: string, photo: PickedP
     campus_id: student.homeCampusId,
     body: body.trim(),
     photo_path: path,
+    photo_width: photo?.width ?? null,
+    photo_height: photo?.height ?? null,
   });
   if (result.error) {
     // Only discard the upload when Postgres definitively rejected the insert.
     if (path && result.status >= 400 && result.status < 500) await photos.remove([path]);
     throw result.error;
+  }
+}
+
+/** Deletes the signed-in Student's own Post, with its likes and comments, then its photo. */
+export async function deletePost(post: Pick<FeedPost, 'id' | 'photo_path'>) {
+  const { data } = await supabase.from('posts').delete().eq('id', post.id).select('id').throwOnError();
+  if (data.length === 0) {
+    throw new Error('You can only delete your own Posts.');
+  }
+  // The Post is gone either way; a photo left behind is only wasted storage.
+  if (post.photo_path) await photos.remove([post.photo_path]);
+}
+
+/** Deletes a comment the signed-in Student wrote, or one on a Post they wrote. */
+export async function deleteComment(commentId: string) {
+  const { data } = await supabase.from('comments').delete().eq('id', commentId).select('id').throwOnError();
+  if (data.length === 0) {
+    throw new Error('You can only delete your own comments and comments on your Posts.');
   }
 }
 
