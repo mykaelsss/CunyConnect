@@ -1,5 +1,6 @@
 import 'expo-sqlite/localStorage/install';
 import { createClient } from '@supabase/supabase-js';
+import Constants from 'expo-constants';
 import { AppState, Platform } from 'react-native';
 
 import type { Database } from './database.types';
@@ -13,7 +14,22 @@ if (!supabaseUrl || !supabasePublishableKey) {
   );
 }
 
-export const supabase = createClient<Database>(supabaseUrl, supabasePublishableKey, {
+/**
+ * Points a local Supabase URL (127.0.0.1 or localhost) at the computer the app was loaded from.
+ * On a phone or emulator, 127.0.0.1 is the device itself, but local Supabase runs on the same computer as the dev server,
+ * so it is reachable at the same address the app downloaded its code from.
+ * Other URLs, release builds and the web (which runs on the computer) are left as they are.
+ */
+function reachableFromDevice(url: string): string {
+  // Only present during development with the Expo CLI, as "host:port".
+  const devServerHost = Constants.expoConfig?.hostUri?.replace(/:\d+$/, '');
+  if (!__DEV__ || Platform.OS === 'web' || !devServerHost) {
+    return url;
+  }
+  return url.replace(/^(https?:\/\/)(127\.0\.0\.1|localhost)(?=[:/]|$)/, `$1${devServerHost}`);
+}
+
+export const supabase = createClient<Database>(reachableFromDevice(supabaseUrl), supabasePublishableKey, {
   auth: {
     // Keeps the Student signed in across app launches.
     // expo-sqlite provides localStorage on phones; static web rendering has none, so it is only set where it exists.

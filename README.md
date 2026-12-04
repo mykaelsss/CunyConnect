@@ -53,7 +53,9 @@ cd ../mobile && npm install && cp .env.example .env
 
 `npm run db:start` starts local Supabase in Docker, applies the migrations and loads `supabase/seed.sql`.
 Copy the publishable key from its output (or from `npx supabase status` in `supabase/`) into `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY` in `mobile/.env`.
-On a real phone, also change `EXPO_PUBLIC_SUPABASE_URL` to your computer's LAN IP address, since `127.0.0.1` would point at the phone itself.
+Leave `EXPO_PUBLIC_SUPABASE_URL` as `127.0.0.1`, even on a real phone.
+In development the app swaps it for the address of the computer running the dev server, since `127.0.0.1` on a phone is the phone itself.
+The phone needs to be on the same network as your computer, and tunnel mode (`npx expo start --tunnel`) does not reach local Supabase.
 
 Server function secrets (the Stream API secret, and later the Claude API key) go in `supabase/functions/.env`, copied from `supabase/functions/.env.example`.
 Every `.env` file is gitignored; only the `.env.example` files are committed.
