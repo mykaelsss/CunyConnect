@@ -25,7 +25,7 @@ export function usePosts({ authorId, fallbackError }: { authorId?: string; fallb
       setBusy(true);
       setError(null);
       try {
-        const page = await loadPosts(student, before, authorId);
+        const page = await loadPosts(student, { before, authorId });
         if (current !== request.current) return;
         setPosts((previous) => (before ? [...previous, ...page] : page));
         setHasMore(page.length === POST_PAGE_SIZE);
@@ -54,11 +54,29 @@ export function usePosts({ authorId, fallbackError }: { authorId?: string; fallb
     setPosts((previous) => previous.map((post) => (post.id === id ? update(post) : post)));
   }, []);
 
+  const removePost = useCallback((id: string) => {
+    request.current++;
+    setBusy(false);
+    setPosts((previous) => previous.filter((post) => post.id !== id));
+  }, []);
+
   const loadOlder = useCallback(() => load(posts[posts.length - 1]), [load, posts]);
 
   const draftFor = (id: string) => drafts[id] ?? '';
   const setDraftFor = (id: string) => (text: string) =>
     setDrafts((previous) => ({ ...previous, [id]: text }));
 
-  return { student, posts, busy, hasMore, error, reload: load, loadOlder, updatePost, draftFor, setDraftFor };
+  return {
+    student,
+    posts,
+    busy,
+    hasMore,
+    error,
+    reload: load,
+    loadOlder,
+    updatePost,
+    removePost,
+    draftFor,
+    setDraftFor,
+  };
 }

@@ -4,7 +4,7 @@ import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/button';
-import { PostCard } from '@/components/feed-post';
+import { PostGrid } from '@/components/post-grid';
 import { StudentProfile } from '@/components/student-profile';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
@@ -19,7 +19,7 @@ import { useSignedInStudent } from '@/lib/session';
 export default function ProfileTab() {
   const student = useSignedInStudent();
   const theme = useTheme();
-  const { posts, busy, hasMore, error: postsError, reload, loadOlder, updatePost, draftFor, setDraftFor } =
+  const { posts, busy, hasMore, error: postsError, reload, loadOlder } =
     usePosts({ authorId: student?.id, fallbackError: 'Could not load your Posts.' });
   const [signingOut, setSigningOut] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -76,16 +76,7 @@ export default function ProfileTab() {
               </View>
             )}
 
-            {posts.map((post) => (
-              <PostCard
-                key={post.id}
-                post={post}
-                studentId={student.id}
-                onChange={updatePost}
-                draft={draftFor(post.id)}
-                setDraft={setDraftFor(post.id)}
-              />
-            ))}
+            {posts.length > 0 && <PostGrid posts={posts} />}
 
             {posts.length === 0 && !postsError && (
               <View style={styles.postsMessage}>
@@ -129,6 +120,7 @@ const styles = StyleSheet.create({
   posts: {
     borderTopWidth: StyleSheet.hairlineWidth,
     paddingTop: Spacing.four,
+    gap: Spacing.three,
   },
   // The same serif voice as the Campus Feed title, one size down.
   postsTitle: {
@@ -140,6 +132,5 @@ const styles = StyleSheet.create({
   },
   postsMessage: {
     gap: Spacing.three,
-    paddingTop: Spacing.three,
   },
 });

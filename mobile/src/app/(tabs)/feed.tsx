@@ -13,7 +13,7 @@ import { useCampuses } from '@/lib/campuses';
 
 export default function CampusFeed() {
   const { state: campuses } = useCampuses();
-  const { student, posts, busy, hasMore, error, reload, loadOlder, updatePost, draftFor, setDraftFor } =
+  const { student, posts, busy, hasMore, error, reload, loadOlder, updatePost, removePost, draftFor, setDraftFor } =
     usePosts({ fallbackError: 'Could not load the Campus Feed.' });
 
   const campus =
@@ -80,6 +80,7 @@ export default function CampusFeed() {
                 post={item}
                 studentId={student.id}
                 onChange={updatePost}
+                onDelete={removePost}
                 draft={draftFor(item.id)}
                 setDraft={setDraftFor(item.id)}
               />

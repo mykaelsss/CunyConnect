@@ -65,6 +65,7 @@ function RootNavigator() {
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="compose-post" options={{ presentation: 'modal', headerShown: true, title: 'Campus Feed' }} />
         <Stack.Screen name="student/[id]" options={{ headerShown: true, title: 'Student profile' }} />
+        <Stack.Screen name="post/[id]" options={{ headerShown: true, title: 'Post', headerBackTitle: 'Back' }} />
         <Stack.Screen
           name="edit-profile"
           options={{ presentation: 'modal', headerShown: true, title: 'Edit profile' }}
