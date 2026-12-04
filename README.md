@@ -72,6 +72,8 @@ Local Supabase must be running (`npm run db:start` in `supabase/`).
 Local Supabase sends no real email.
 Sign-up, sign-in and password reset codes land in Mailpit at http://127.0.0.1:54324, for any address ending in `cuny.edu`.
 The seeded Students are `test.student@hunter.cuny.edu` and `other.student@stu.bmcc.cuny.edu`, and both have the password `cuny-connect-local`.
+To skip signing in, tap "Sign in as the test Student (dev only)" on the first screen.
+It only appears in development builds that use local Supabase.
 
 ### Hosted Supabase
 

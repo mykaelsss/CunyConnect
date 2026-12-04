@@ -14,6 +14,11 @@ if (!supabaseUrl || !supabasePublishableKey) {
   );
 }
 
+const LOCAL_SUPABASE_URL = /^(https?:\/\/)(127\.0\.0\.1|localhost)(?=[:/]|$)/;
+
+/** Whether the app talks to local Supabase in Docker, which has the seeded test Students, rather than a hosted project. */
+export const isLocalSupabase = LOCAL_SUPABASE_URL.test(supabaseUrl);
+
 /**
  * Points a local Supabase URL (127.0.0.1 or localhost) at the computer the app was loaded from.
  * On a phone or emulator, 127.0.0.1 is the device itself, but local Supabase runs on the same computer as the dev server,
@@ -26,7 +31,7 @@ function reachableFromDevice(url: string): string {
   if (!__DEV__ || Platform.OS === 'web' || !devServerHost) {
     return url;
   }
-  return url.replace(/^(https?:\/\/)(127\.0\.0\.1|localhost)(?=[:/]|$)/, `$1${devServerHost}`);
+  return url.replace(LOCAL_SUPABASE_URL, `$1${devServerHost}`);
 }
 
 export const supabase = createClient<Database>(reachableFromDevice(supabaseUrl), supabasePublishableKey, {

@@ -8,13 +8,29 @@ import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { MaxContentWidth, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import { canSignInAsTestStudent, signInAsTestStudent } from '@/lib/auth';
 import { useCampuses, type Campus } from '@/lib/campuses';
+import { errorMessage } from '@/lib/error-message';
 
 /** The first screen of the app: a Student picks their Home Campus before signing up. */
 export default function CampusPicker() {
   const theme = useTheme();
   const { state, reload } = useCampuses();
   const [selected, setSelected] = useState<Campus | null>(null);
+  const [signingInAsTest, setSigningInAsTest] = useState(false);
+  const [testSignInError, setTestSignInError] = useState<string | null>(null);
+
+  async function onSignInAsTest() {
+    setTestSignInError(null);
+    setSigningInAsTest(true);
+    try {
+      // Once signed in, the root layout swaps this screen for the app.
+      await signInAsTestStudent();
+    } catch (cause) {
+      setTestSignInError(errorMessage(cause, 'Could not sign in as the test Student.'));
+      setSigningInAsTest(false);
+    }
+  }
 
   return (
     <ThemedView style={styles.screen}>
@@ -77,6 +93,21 @@ export default function CampusPicker() {
             variant="secondary"
             onPress={() => router.push('/sign-in')}
           />
+          {canSignInAsTestStudent && (
+            <>
+              <Button
+                label="Sign in as the test Student (dev only)"
+                variant="secondary"
+                onPress={onSignInAsTest}
+                busy={signingInAsTest}
+              />
+              {testSignInError && (
+                <ThemedText type="small" themeColor="danger" accessibilityRole="alert">
+                  {testSignInError}
+                </ThemedText>
+              )}
+            </>
+          )}
         </View>
       </SafeAreaView>
     </ThemedView>
