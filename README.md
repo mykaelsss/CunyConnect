@@ -32,7 +32,8 @@ Early development.
 A Student picks their Home Campus, signs up with a 6-digit code emailed to their CUNY address, creates a password, and sets up a profile they can edit later from the Profile tab.
 After that they sign in with their email and password, or have a code emailed to them instead.
 A forgotten password is reset with an emailed code.
-The Campus Feed, Chats and My Sections tabs are still placeholders.
+In My Sections they find their Home Campus's Courses by subject and number, add the Sections they are enrolled in for Fall 2026 or Spring 2027, and see their Classmates in each.
+The Campus Feed and Chats tabs are still placeholders.
 
 ## Getting started
 
@@ -127,6 +128,19 @@ It takes about a minute, pausing between requests to be gentle with CUNY's serve
 The Campuses, Terms and subjects it scrapes, and how many Courses per subject it keeps, are constants at the top of the file.
 Global Search refuses subjects with too many Sections in one search (Biology, for example); the scraper stops with an error naming the subject, so pick another.
 A scrape can change the seeded Sections, so check `npm test` afterwards: one test names a specific Section from Global Search.
+
+### Server functions
+
+Server functions live in `supabase/functions/`, one folder per function, and run on Supabase's Deno edge runtime.
+Local Supabase serves them as soon as it starts, at `http://127.0.0.1:54321/functions/v1/<name>`; the app calls them with `supabase.functions.invoke`.
+Edits to a function take effect on the next request, but a new function folder only appears after `npm run db:stop && npm run db:start`.
+
+| Function         | What it does                                                         |
+| ---------------- | -------------------------------------------------------------------- |
+| `add-section`    | Enrolls the calling Student in a Section on their Home Campus.       |
+| `remove-section` | Takes the calling Student out of a Section.                          |
+
+Section enrollment only changes through these functions, so Section Chat membership on Stream can follow it (see [ADR 0001](docs/adr/0001-chat-on-stream-membership-in-supabase.md)).
 
 ## Project docs
 
