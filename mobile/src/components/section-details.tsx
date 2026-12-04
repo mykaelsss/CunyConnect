@@ -2,7 +2,17 @@ import { StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
 import { Spacing } from '@/constants/theme';
-import { formatMeeting, instructionModeLabels, type Section } from '@/lib/sections';
+import { courseCode, formatMeeting, instructionModeLabels, type Course, type Section } from '@/lib/sections';
+
+/** A Course's code and title, such as "PSYCH 10000" over "Introduction to Psychology". */
+export function CourseHeading({ course }: { course: Course }) {
+  return (
+    <View>
+      <ThemedText type="smallBold">{courseCode(course)}</ThemedText>
+      <ThemedText>{course.title}</ThemedText>
+    </View>
+  );
+}
 
 /**
  * What a Student needs to recognize the Section they are enrolled in:

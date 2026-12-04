@@ -9,7 +9,6 @@ alter table public.sections add unique (id, campus_id);
 create table public.enrollments (
   student_id uuid not null,
   section_id uuid not null,
-  -- The Campus of both the Student's Home Campus and the Section, so a Student can only enroll at home.
   campus_id uuid not null,
   created_at timestamptz not null default now(),
   primary key (student_id, section_id),
@@ -21,6 +20,8 @@ create index enrollments_section_id_idx on public.enrollments (section_id);
 
 comment on table public.enrollments is
   'A Student in a Section, always on their Home Campus. Changed only by the add-section and remove-section server functions.';
+comment on column public.enrollments.campus_id is
+  'Both the Student''s Home Campus and the Section''s Campus, so a Student can only enroll on their Home Campus.';
 
 -- Whether the signed-in Student is enrolled in a Section.
 -- Security definer, so the enrollments policy can ask it without recursing into itself.

@@ -32,7 +32,8 @@ Early development.
 A Student picks their Home Campus, signs up with a 6-digit code emailed to their CUNY address, creates a password, and sets up a profile they can edit later from the Profile tab.
 After that they sign in with their email and password, or have a code emailed to them instead.
 A forgotten password is reset with an emailed code.
-The Campus Feed, Chats and My Sections tabs are still placeholders.
+In My Sections they find their Home Campus's Courses by subject and number, add the Sections they are enrolled in for Fall 2026 or Spring 2027, and see their Classmates in each.
+The Campus Feed and Chats tabs are still placeholders.
 
 ## Getting started
 

@@ -4,7 +4,7 @@ import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'reac
 
 import { Button } from '@/components/button';
 import { ChoiceChip } from '@/components/choice-chip';
-import { SectionDetails } from '@/components/section-details';
+import { CourseHeading, SectionDetails } from '@/components/section-details';
 import { TextField } from '@/components/text-field';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
@@ -118,8 +118,7 @@ function CourseSearch({ campusId, onChoose }: { campusId: string; onChoose: (cou
               styles.row,
               { backgroundColor: theme.backgroundElement, opacity: pressed ? 0.7 : 1 },
             ]}>
-            <ThemedText type="smallBold">{courseCode(course)}</ThemedText>
-            <ThemedText>{course.title}</ThemedText>
+            <CourseHeading course={course} />
           </Pressable>
         ))}
     </View>
@@ -143,10 +142,7 @@ function SectionPicker({
 
   return (
     <View style={styles.group}>
-      <View>
-        <ThemedText type="smallBold">{courseCode(course)}</ThemedText>
-        <ThemedText>{course.title}</ThemedText>
-      </View>
+      <CourseHeading course={course} />
       <Button label="Choose another Course" variant="secondary" onPress={onChooseAnotherCourse} />
       <ThemedText type="smallBold">Which Section are you in?</ThemedText>
       {sections.status === 'loading' && <ActivityIndicator />}

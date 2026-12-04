@@ -41,13 +41,13 @@ export function serveForStudent(
       const body = await request.json().catch(() => {
         throw new ServerFunctionError(400, 'The request body must be JSON.');
       });
-      return answer(200, await handler(studentId, body));
+      return jsonResponse(200, await handler(studentId, body));
     } catch (error) {
       if (error instanceof ServerFunctionError) {
-        return answer(error.status, { error: error.message });
+        return jsonResponse(error.status, { error: error.message });
       }
       console.error(error);
-      return answer(500, { error: 'Something went wrong. Please try again.' });
+      return jsonResponse(500, { error: 'Something went wrong. Please try again.' });
     }
   });
 }
@@ -70,7 +70,7 @@ async function callingStudentId(request: Request): Promise<string> {
   return data.user.id;
 }
 
-function answer(status: number, body: Record<string, unknown>): Response {
+function jsonResponse(status: number, body: Record<string, unknown>): Response {
   return new Response(JSON.stringify(body), {
     status,
     headers: { ...corsHeaders, 'Content-Type': 'application/json' },

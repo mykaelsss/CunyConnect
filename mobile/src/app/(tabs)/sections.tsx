@@ -5,14 +5,14 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/button';
 import { ProfilePhoto } from '@/components/profile-photo';
-import { SectionDetails } from '@/components/section-details';
+import { CourseHeading, SectionDetails } from '@/components/section-details';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { MaxContentWidth, Spacing } from '@/constants/theme';
 import { useAsyncData } from '@/hooks/use-async-data';
 import { useTheme } from '@/hooks/use-theme';
 import { errorMessage } from '@/lib/error-message';
-import { courseCode, groupByTerm, listMySections, removeSection, type MySection } from '@/lib/sections';
+import { groupByTerm, listMySections, removeSection, type MySection } from '@/lib/sections';
 import { useSignedInStudent } from '@/lib/session';
 import { profilePhotoUrl } from '@/lib/students';
 
@@ -99,10 +99,7 @@ function MySectionCard({ section, onRemoved }: { section: MySection; onRemoved: 
 
   return (
     <View style={[styles.card, { backgroundColor: theme.backgroundElement }]}>
-      <View>
-        <ThemedText type="smallBold">{courseCode(section.course)}</ThemedText>
-        <ThemedText>{section.course.title}</ThemedText>
-      </View>
+      <CourseHeading course={section.course} />
       <SectionDetails section={section} />
 
       <View style={styles.classmates}>
