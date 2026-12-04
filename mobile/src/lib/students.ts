@@ -119,3 +119,33 @@ export async function removeProfilePhoto(path: string): Promise<void> {
 export function profilePhotoUrl(path: string): string {
   return supabase.storage.from(PROFILE_PHOTOS_BUCKET).getPublicUrl(path).data.publicUrl;
 }
+
+/** A Student as they appear in search results. */
+export type StudentSearchResult = {
+  id: string;
+  name: string;
+  major: string | null;
+  classYear: number | null;
+  photoPath: string | null;
+};
+
+/**
+ * Students on the signed-in Student's Home Campus whose name contains the query, excluding themselves.
+ * The database function search_students decides the Home Campus from the session, so the app can't widen it.
+ */
+export async function searchStudents(query: string): Promise<StudentSearchResult[]> {
+  if (query.trim() === '') {
+    return [];
+  }
+  const { data, error } = await supabase.rpc('search_students', { query });
+  if (error) {
+    throw error;
+  }
+  return data.map((row) => ({
+    id: row.id,
+    name: row.name,
+    major: row.major,
+    classYear: row.class_year,
+    photoPath: row.photo_path,
+  }));
+}

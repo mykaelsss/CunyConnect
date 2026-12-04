@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { useEffect, useMemo } from 'react';
-import { StyleSheet } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ChannelPaginator } from 'stream-chat';
 import { ChannelList, useChatContext } from 'stream-chat-expo';
@@ -14,9 +14,18 @@ export default function ChatsTab() {
   return (
     <ThemedView style={styles.screen}>
       <SafeAreaView style={styles.screen} edges={['top']}>
-        <ThemedText type="subtitle" style={styles.title}>
-          Chats
-        </ThemedText>
+        <View style={styles.header}>
+          <ThemedText type="subtitle">Chats</ThemedText>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="New message"
+            onPress={() => router.push('/find-students')}
+            hitSlop={12}>
+            <ThemedText themeColor="accent" type="smallBold">
+              New message
+            </ThemedText>
+          </Pressable>
+        </View>
         <WithChat>
           <MyChannels />
         </WithChat>
@@ -60,5 +69,11 @@ function MyChannels() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  title: { paddingHorizontal: Spacing.three, paddingVertical: Spacing.two },
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: Spacing.three,
+    paddingVertical: Spacing.two,
+  },
 });

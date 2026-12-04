@@ -84,6 +84,11 @@ function RootNavigator() {
         />
         <Stack.Screen name="chat/[cid]" />
         <Stack.Screen
+          name="find-students"
+          // Opens from the Chats tab; without this the back button reads "(tabs)".
+          options={{ headerShown: true, title: 'New message', headerBackTitle: 'Chats' }}
+        />
+        <Stack.Screen
           name="students/[id]"
           // Opens from a tab (such as a Classmate in My Sections); without this the back button reads "(tabs)".
           options={{ headerShown: true, title: 'Profile', headerBackTitle: 'Back' }}
