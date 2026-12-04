@@ -22,156 +22,73 @@ export type Database = {
         };
         Relationships: [];
       };
-      courses: {
+      students: {
         Row: {
-          campus_id: string;
+          bio: string | null;
+          class_year: number | null;
+          created_at: string;
+          home_campus_id: string;
           id: string;
-          number: string;
-          subject: string;
-          title: string;
+          major: string | null;
+          name: string | null;
+          photo_path: string | null;
+          student_type: Database['public']['Enums']['student_type'] | null;
+          transferred_from_campus_id: string | null;
         };
         ComputedFields: never;
         Insert: {
-          campus_id: string;
-          id?: string;
-          number: string;
-          subject: string;
-          title: string;
-        };
-        Update: {
-          campus_id?: string;
-          id?: string;
-          number?: string;
-          subject?: string;
-          title?: string;
-        };
-        Relationships: [
-          {
-            foreignKeyName: 'courses_campus_id_fkey';
-            columns: ['campus_id'];
-            isOneToOne: false;
-            referencedRelation: 'campuses';
-            referencedColumns: ['id'];
-          },
-        ];
-      };
-      section_meetings: {
-        Row: {
-          days: string[];
-          end_time: string;
+          bio?: string | null;
+          class_year?: number | null;
+          created_at?: string;
+          home_campus_id: string;
           id: string;
-          room: string | null;
-          section_id: string;
-          start_time: string;
-        };
-        ComputedFields: never;
-        Insert: {
-          days: string[];
-          end_time: string;
-          id?: string;
-          room?: string | null;
-          section_id: string;
-          start_time: string;
+          major?: string | null;
+          name?: string | null;
+          photo_path?: string | null;
+          student_type?: Database['public']['Enums']['student_type'] | null;
+          transferred_from_campus_id?: string | null;
         };
         Update: {
-          days?: string[];
-          end_time?: string;
+          bio?: string | null;
+          class_year?: number | null;
+          created_at?: string;
+          home_campus_id?: string;
           id?: string;
-          room?: string | null;
-          section_id?: string;
-          start_time?: string;
+          major?: string | null;
+          name?: string | null;
+          photo_path?: string | null;
+          student_type?: Database['public']['Enums']['student_type'] | null;
+          transferred_from_campus_id?: string | null;
         };
         Relationships: [
           {
-            foreignKeyName: 'section_meetings_section_id_fkey';
-            columns: ['section_id'];
-            isOneToOne: false;
-            referencedRelation: 'sections';
-            referencedColumns: ['id'];
-          },
-        ];
-      };
-      sections: {
-        Row: {
-          campus_id: string;
-          class_number: number;
-          course_id: string;
-          id: string;
-          instruction_mode: string;
-          instructor: string | null;
-          section_code: string;
-          term_id: string;
-        };
-        ComputedFields: never;
-        Insert: {
-          campus_id: string;
-          class_number: number;
-          course_id: string;
-          id?: string;
-          instruction_mode: string;
-          instructor?: string | null;
-          section_code: string;
-          term_id: string;
-        };
-        Update: {
-          campus_id?: string;
-          class_number?: number;
-          course_id?: string;
-          id?: string;
-          instruction_mode?: string;
-          instructor?: string | null;
-          section_code?: string;
-          term_id?: string;
-        };
-        Relationships: [
-          {
-            foreignKeyName: 'sections_campus_id_fkey';
-            columns: ['campus_id'];
+            foreignKeyName: 'students_home_campus_id_fkey';
+            columns: ['home_campus_id'];
             isOneToOne: false;
             referencedRelation: 'campuses';
             referencedColumns: ['id'];
           },
           {
-            foreignKeyName: 'sections_course_id_campus_id_fkey';
-            columns: ['course_id', 'campus_id'];
+            foreignKeyName: 'students_transferred_from_campus_id_fkey';
+            columns: ['transferred_from_campus_id'];
             isOneToOne: false;
-            referencedRelation: 'courses';
-            referencedColumns: ['id', 'campus_id'];
-          },
-          {
-            foreignKeyName: 'sections_term_id_fkey';
-            columns: ['term_id'];
-            isOneToOne: false;
-            referencedRelation: 'terms';
+            referencedRelation: 'campuses';
             referencedColumns: ['id'];
           },
         ];
-      };
-      terms: {
-        Row: {
-          id: string;
-          name: string;
-        };
-        ComputedFields: never;
-        Insert: {
-          id?: string;
-          name: string;
-        };
-        Update: {
-          id?: string;
-          name?: string;
-        };
-        Relationships: [];
       };
     };
     Views: {
       [_ in never]: never;
     };
     Functions: {
-      [_ in never]: never;
+      check_new_student_sign_up: { Args: { event: Json }; Returns: Json };
+      has_password: { Args: Record<PropertyKey, never>; Returns: boolean };
+      is_cuny_email: { Args: { email: string }; Returns: boolean };
     };
     Enums: {
-      [_ in never]: never;
+      student_type:
+        'freshman' | 'transfer' | 'international' | 'returning_adult' | 'student_parent';
     };
     CompositeTypes: {
       [_ in never]: never;
@@ -282,6 +199,8 @@ export type CompositeTypes<
 
 export const Constants = {
   public: {
-    Enums: {},
+    Enums: {
+      student_type: ['freshman', 'transfer', 'international', 'returning_adult', 'student_parent'],
+    },
   },
 } as const;
