@@ -10,10 +10,16 @@ export type ChatUser = {
   home_campus_id?: string;
 };
 
+/**
+ * Extra fields a channel is created with: the name the Chats tab shows, and who Stream records as its creator
+ * (the first member when left out). The creator becomes the channel's owner, who can change its members.
+ */
+export type ChannelData = { name?: string; created_by_id?: string };
+
 export interface ChatAdapter {
   upsertUser(user: ChatUser): Promise<void>; // if user exists, update it. if not, create user in Stream
   createToken(userId: string): Promise<string>; // takes a user's id and resolves to their signed chat token
-  getOrCreateChannel(channelId: string, memberIds: string[]): Promise<string>; // finds a chat room by id, or makes it with those members; resolves to its cid ("messaging:<id>")
+  getOrCreateChannel(channelId: string, memberIds: string[], data?: ChannelData): Promise<string>; // finds a chat room by id, or makes it with those members (and name); resolves to its cid ("messaging:<id>")
   addMembers(channelId: string, userIds: string[]): Promise<void>; // adds users to a room. This is "join a class chat."
   removeMembers(channelId: string, userIds: string[]): Promise<void>; // takes users out of a room. This is "drop a class."
   blockedUserIds(userId: string): Promise<string[]>; // who this user has blocked from the chat UI's "Block User" action
@@ -25,6 +31,9 @@ export type FakeChatAdapter = ChatAdapter & {
   channels: Map<string, Set<string>>;
   /** Stands in for a Student tapping "Block User" in the app. */
   block(blockerId: string, blockedId: string): void;
+  membersOf(channelId: string): string[] | undefined; // sorted; undefined = the channel was never created
+  channelData(channelId: string): ChannelData | undefined;
+  user(userId: string): ChatUser | undefined;
 };
 
 export function createFakeChatAdapter(): FakeChatAdapter {
@@ -32,6 +41,7 @@ export function createFakeChatAdapter(): FakeChatAdapter {
   const users = new Map<string, ChatUser>();        // key: userId, value: the user
   const channels = new Map<string, Set<string>>();  // key: channelId, value: set of member ids
   const blocks = new Map<string, Set<string>>();    // key: blocker's id, value: ids they blocked
+  const channelDataById = new Map<string, ChannelData>(); // key: channelId, value: what it was created with
 
   return {
     users,
@@ -56,9 +66,10 @@ export function createFakeChatAdapter(): FakeChatAdapter {
     },
 
     // If the room doesn't exist yet, create it with these members. If it does, leave it alone.
-    async getOrCreateChannel(id, memberIds) {
+    async getOrCreateChannel(id, memberIds, data = {}) {
       if (!channels.has(id)) {
         channels.set(id, new Set(memberIds));  // a Set ignores duplicates automatically
+        channelDataById.set(id, data);
       }
       return `messaging:${id}`;
     },
@@ -75,5 +86,12 @@ export function createFakeChatAdapter(): FakeChatAdapter {
       const members = channels.get(channelId);
       userIds.forEach((uid) => members?.delete(uid));
     },
+
+    membersOf(channelId) {
+      const members = channels.get(channelId);
+      return members && [...members].sort();
+    },
+    channelData: (channelId) => channelDataById.get(channelId),
+    user: (userId) => users.get(userId),
   };
 }

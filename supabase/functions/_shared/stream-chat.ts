@@ -8,8 +8,8 @@ export function createStreamChatAdapter(apiKey: string, apiSecret: string): Chat
   return {
     async upsertUser(user) { await client.upsertUser(user); },
     async createToken(userId) { return client.createToken(userId); },
-    async getOrCreateChannel(id, memberIds) {
-      const channel = client.channel("messaging", id, { members: memberIds, created_by_id: memberIds[0] });
+    async getOrCreateChannel(id, memberIds, data = {}) {
+      const channel = client.channel("messaging", id, { members: memberIds, created_by_id: memberIds[0], ...data });
       await channel.create(); // creates it, or just loads it if that id already exists
       return channel.cid;
     },
