@@ -1,0 +1,23 @@
+{
+  "name": "cuny-connect-supabase",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "db:start": "supabase start",
+    "db:stop": "supabase stop",
+    "db:reset": "supabase db reset",
+    "gen:types": "supabase gen types typescript --local --schema public | prettier --stdin-filepath database.types.ts --single-quote --print-width 100 > ../mobile/src/lib/database.types.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "supabase start && supabase migration up && vitest run",
+    "test:watch": "vitest"
+  },
+  "devDependencies": {
+    "@supabase/supabase-js": "^2.120.0",
+    "@types/node": "^26.6.11",
+    "prettier": "^3.10.2",
+    "supabase": "^3.5.0",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2"
+  }
+}
