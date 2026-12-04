@@ -2,6 +2,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useMemo } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import type { Channel as StreamChannel } from 'stream-chat';
 import { Channel, MessageComposer, MessageList, useChatContext } from 'stream-chat-expo';
 
 import { ThemedText } from '@/components/themed-text';
@@ -38,7 +39,7 @@ function Conversation({ cid }: { cid: string }) {
           <ThemedText themeColor="accent">‹ Chats</ThemedText>
         </Pressable>
         <ThemedText type="smallBold" numberOfLines={1} style={styles.headerTitle}>
-          {(channel.data as { name?: string } | undefined)?.name ?? 'Chat'}
+          {channelTitle(channel, client.userID)}
         </ThemedText>
       </View>
       <Channel channel={channel}>
@@ -47,6 +48,22 @@ function Conversation({ cid }: { cid: string }) {
       </Channel>
     </>
   );
+}
+
+/**
+ * A named channel (such as a Section Chat) shows its name. A Direct Message has no name,
+ * so it shows the other Student's name instead, like the Chats list does.
+ */
+function channelTitle(channel: StreamChannel, myId: string | undefined): string {
+  const name = (channel.data as { name?: string } | undefined)?.name;
+  if (name) {
+    return name;
+  }
+  const others = Object.values(channel.state.members)
+    .filter((member) => member.user_id !== myId)
+    .map((member) => member.user?.name)
+    .filter((memberName): memberName is string => !!memberName);
+  return others.length > 0 ? others.join(', ') : 'Chat';
 }
 
 const styles = StyleSheet.create({

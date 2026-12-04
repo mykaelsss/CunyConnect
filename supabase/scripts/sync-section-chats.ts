@@ -10,14 +10,14 @@ import { execFileSync } from 'node:child_process';
 import { createClient } from '@supabase/supabase-js';
 import { StreamChat } from 'stream-chat';
 
-import type { ChatAdapter } from '../functions/_shared/chat.ts';
+import type { ChatAdapter, ChatUser } from '../functions/_shared/chat.ts';
+import { chatUserFor } from '../functions/_shared/chat-students.ts';
 import {
   joinSectionChat,
   leaveSectionChat,
   SECTION_FOR_CHAT_COLUMNS,
   type SectionForChat,
   sectionChatId,
-  type StudentForChat,
   toSectionForChat,
 } from '../functions/_shared/section-chat.ts';
 
@@ -34,7 +34,9 @@ const chat: ChatAdapter = {
     return stream.createToken(userId);
   },
   async getOrCreateChannel(id, memberIds, data = {}) {
-    await stream.channel('messaging', id, { members: memberIds, created_by_id: memberIds[0], ...data }).create();
+    const channel = stream.channel('messaging', id, { members: memberIds, created_by_id: memberIds[0], ...data });
+    await channel.create();
+    return channel.cid;
   },
   async addMembers(channelId, userIds) {
     await stream.channel('messaging', channelId).addMembers(userIds);
@@ -42,22 +44,32 @@ const chat: ChatAdapter = {
   async removeMembers(channelId, userIds) {
     await stream.channel('messaging', channelId).removeMembers(userIds);
   },
+  async blockedUserIds(userId) {
+    const { blocks } = await stream.getBlockedUsers(userId);
+    return blocks.map((block) => block.blocked_user_id);
+  },
 };
 
 // Every enrollment, with its Student and Section, grouped by Section.
 const { data: enrollments, error } = await database
   .from('enrollments')
-  .select(`section_id, students (id, name), sections (${SECTION_FOR_CHAT_COLUMNS})`);
+  .select(`section_id, students (id, home_campus_id, name, photo_path), sections (${SECTION_FOR_CHAT_COLUMNS})`);
 if (error) {
   throw error;
 }
-const sections = new Map<string, { section: SectionForChat; students: StudentForChat[] }>();
+const sections = new Map<string, { section: SectionForChat; students: ChatUser[] }>();
 for (const enrollment of enrollments as unknown as EnrollmentRow[]) {
   const entry = sections.get(enrollment.section_id) ?? {
     section: toSectionForChat(enrollment.sections),
     students: [],
   };
-  entry.students.push(enrollment.students);
+  const student = enrollment.students;
+  entry.students.push(
+    chatUserFor(
+      { id: student.id, homeCampusId: student.home_campus_id, name: student.name, photoPath: student.photo_path },
+      process.env.APP_SUPABASE_URL ?? url,
+    ),
+  );
   sections.set(enrollment.section_id, entry);
 }
 
@@ -82,7 +94,7 @@ console.log(`Synced ${sections.size} Section Chats.`);
 
 type EnrollmentRow = {
   section_id: string;
-  students: StudentForChat;
+  students: { id: string; home_campus_id: string; name: string | null; photo_path: string | null };
   sections: Parameters<typeof toSectionForChat>[0];
 };
 

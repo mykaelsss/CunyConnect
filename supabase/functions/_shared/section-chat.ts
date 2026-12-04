@@ -1,7 +1,7 @@
 // Section Chats: the group conversation for a Section, whose members are exactly the Students enrolled in it.
 // Supabase's enrollments table is the source of truth; these functions mirror one enrollment change into Stream
 // (see docs/adr/0001). Like a Rails service object: no database access here, so tests can run it with the fake adapter.
-import type { ChatAdapter } from './chat.ts';
+import type { ChatAdapter, ChatUser } from './chat.ts';
 
 /** What a Section Chat needs to know about its Section. */
 export type SectionForChat = {
@@ -12,8 +12,6 @@ export type SectionForChat = {
   courseNumber: string; // 10000
   courseTitle: string; // Introduction to Psychology
 };
-
-export type StudentForChat = { id: string; name: string | null };
 
 /**
  * The Stream user every Section Chat is created by. It owns the channels but is never a member,
@@ -36,12 +34,12 @@ export function sectionChatName({ courseSubject, courseNumber, courseTitle }: Se
 }
 
 /** Puts a Student into their Section's Section Chat, creating the chat the first time anyone joins. Safe to repeat. */
-export async function joinSectionChat(chat: ChatAdapter, section: SectionForChat, student: StudentForChat) {
+export async function joinSectionChat(chat: ChatAdapter, section: SectionForChat, student: ChatUser) {
   const channelId = sectionChatId(section);
   // Stream only accepts members it already knows, so make sure both users exist first.
   await Promise.all([
     chat.upsertUser(SECTION_CHAT_CREATOR),
-    chat.upsertUser({ id: student.id, name: student.name ?? 'CUNY Student' }),
+    chat.upsertUser(student),
   ]);
   await chat.getOrCreateChannel(channelId, [student.id], {
     name: sectionChatName(section),

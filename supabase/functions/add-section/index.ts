@@ -2,7 +2,7 @@
 // Called by the app as `supabase.functions.invoke('add-section', { body: { sectionId } })`.
 // Adding a Section they are already in changes nothing.
 import { joinSectionChat } from '../_shared/section-chat.ts';
-import { chat, loadSectionForChat, loadStudentForChat } from '../_shared/section-chat-server.ts';
+import { chat, loadChatUser, loadSectionForChat } from '../_shared/section-chat-server.ts';
 import { database, ServerFunctionError, serveForStudent, uuidField } from '../_shared/server-function.ts';
 
 serveForStudent(async (studentId, body) => {
@@ -38,7 +38,7 @@ serveForStudent(async (studentId, body) => {
   try {
     const [sectionForChat, studentForChat] = await Promise.all([
       loadSectionForChat(sectionId),
-      loadStudentForChat(studentId),
+      loadChatUser(studentId),
     ]);
     await joinSectionChat(chat, sectionForChat, studentForChat);
   } catch (chatError) {
