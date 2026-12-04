@@ -2,8 +2,14 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useMemo } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import type { Channel as StreamChannel } from 'stream-chat';
-import { Channel, MessageComposer, MessageList, messageActions, useChatContext } from 'stream-chat-expo';
+import {
+  Channel,
+  MessageComposer,
+  MessageList,
+  messageActions,
+  useChannelPreviewDisplayName,
+  useChatContext,
+} from 'stream-chat-expo';
 
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
@@ -35,6 +41,9 @@ function Conversation({ cid }: { cid: string }) {
     const [type, id] = cid.split(':');
     return client.channel(type, id);
   }, [client, cid]);
+  // The same title as the Chats list: a Section Chat's name, or the other Student's name in a Direct Message.
+  // It updates once the channel loads, which matters when the Message button opens a chat the list never loaded.
+  const title = useChannelPreviewDisplayName(channel).trim() || 'Chat';
 
   return (
     <>
@@ -43,7 +52,7 @@ function Conversation({ cid }: { cid: string }) {
           <ThemedText themeColor="accent">‹ Chats</ThemedText>
         </Pressable>
         <ThemedText type="smallBold" numberOfLines={1} style={styles.headerTitle}>
-          {channelTitle(channel, client.userID)}
+          {title}
         </ThemedText>
       </View>
       <Channel channel={channel} messageActions={messageActionsWithTranslate}>
@@ -52,22 +61,6 @@ function Conversation({ cid }: { cid: string }) {
       </Channel>
     </>
   );
-}
-
-/**
- * A named channel (such as a Section Chat) shows its name. A Direct Message has no name,
- * so it shows the other Student's name instead, like the Chats list does.
- */
-function channelTitle(channel: StreamChannel, myId: string | undefined): string {
-  const name = (channel.data as { name?: string } | undefined)?.name;
-  if (name) {
-    return name;
-  }
-  const others = Object.values(channel.state.members)
-    .filter((member) => member.user_id !== myId)
-    .map((member) => member.user?.name)
-    .filter((memberName): memberName is string => !!memberName);
-  return others.length > 0 ? others.join(', ') : 'Chat';
 }
 
 const styles = StyleSheet.create({
