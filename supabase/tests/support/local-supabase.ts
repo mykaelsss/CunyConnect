@@ -7,6 +7,7 @@ export type LocalSupabase = {
   publishableKey: string;
   /** Mailpit, which catches every email local Supabase sends. */
   mailpitUrl: string;
+  serviceRoleKey: string;
 };
 
 declare module 'vitest' {
@@ -34,6 +35,15 @@ const clientOptions = {
 export function signedOutClient(): SupabaseClient {
   const { url, publishableKey } = inject('localSupabase');
   return createClient(url, publishableKey, clientOptions);
+}
+
+/**
+ * A client with the service role key, which bypasses row-level security.
+ * The app never has this key: use it only to act as the seed or a server function would.
+ */
+export function serviceRoleClient(): SupabaseClient {
+  const { url, serviceRoleKey } = inject('localSupabase');
+  return createClient(url, serviceRoleKey, clientOptions);
 }
 
 /**
