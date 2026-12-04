@@ -48,3 +48,7 @@ For example, say "Section" rather than "class", and "Student" rather than "user"
 
 Work is tracked in [GitHub Issues](https://github.com/mykaelsss/CunyConnect/issues).
 New issues are labelled `needs-triage` until a maintainer reviews them.
+
+## License
+
+[MIT](LICENSE)
