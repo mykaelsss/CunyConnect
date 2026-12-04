@@ -1,14 +1,13 @@
-import { Image } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
 import { useState } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { Button } from '@/components/button';
 import { ChoiceChip } from '@/components/choice-chip';
+import { ProfilePhoto } from '@/components/profile-photo';
 import { TextField } from '@/components/text-field';
 import { ThemedText } from '@/components/themed-text';
 import { MaxContentWidth, Spacing } from '@/constants/theme';
-import { useTheme } from '@/hooks/use-theme';
 import { useCampuses } from '@/lib/campuses';
 import { errorMessage } from '@/lib/error-message';
 import {
@@ -40,7 +39,6 @@ export function ProfileForm({
   submitLabel: string;
   onSaved: () => void | Promise<void>;
 }) {
-  const theme = useTheme();
   const initial = student.profile;
   const [name, setName] = useState(initial?.name ?? '');
   const [major, setMajor] = useState(initial?.major ?? '');
@@ -117,11 +115,7 @@ export function ProfileForm({
           accessibilityLabel={photoUri ? 'Change profile photo' : 'Add a profile photo'}
           onPress={pickPhoto}
           style={styles.photoButton}>
-          {photoUri ? (
-            <Image source={photoUri} style={styles.photo} contentFit="cover" />
-          ) : (
-            <View style={[styles.photo, { backgroundColor: theme.backgroundElement }]} />
-          )}
+          <ProfilePhoto uri={photoUri} size={112} />
           <ThemedText themeColor="accent" type="smallBold">
             {photoUri ? 'Change photo' : 'Add a photo'}
           </ThemedText>
@@ -267,11 +261,6 @@ const styles = StyleSheet.create({
   photoButton: {
     alignItems: 'center',
     gap: Spacing.two,
-  },
-  photo: {
-    width: 112,
-    height: 112,
-    borderRadius: 56,
   },
   group: {
     gap: Spacing.two,

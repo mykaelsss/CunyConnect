@@ -1,14 +1,13 @@
-import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/button';
+import { ProfilePhoto } from '@/components/profile-photo';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { MaxContentWidth, Spacing } from '@/constants/theme';
-import { useTheme } from '@/hooks/use-theme';
 import { signOut } from '@/lib/auth';
 import { useCampuses } from '@/lib/campuses';
 import { errorMessage } from '@/lib/error-message';
@@ -17,7 +16,6 @@ import { profilePhotoUrl, studentTypeLabel } from '@/lib/students';
 
 /** The signed-in Student's own profile, with ways to edit it and to sign out. */
 export default function ProfileTab() {
-  const theme = useTheme();
   const student = useSignedInStudent();
   const { state: campuses } = useCampuses();
   const [signingOut, setSigningOut] = useState(false);
@@ -50,16 +48,13 @@ export default function ProfileTab() {
       <SafeAreaView style={styles.screen} edges={['top']}>
         <ScrollView contentContainerStyle={styles.content}>
           <View style={styles.identity}>
-            {profile.photoPath ? (
-              <Image
-                source={profilePhotoUrl(profile.photoPath)}
-                style={styles.photo}
-                contentFit="cover"
+            <View style={styles.photo}>
+              <ProfilePhoto
+                uri={profile.photoPath ? profilePhotoUrl(profile.photoPath) : null}
+                size={112}
                 accessibilityLabel={`Profile photo of ${profile.name}`}
               />
-            ) : (
-              <View style={[styles.photo, { backgroundColor: theme.backgroundElement }]} />
-            )}
+            </View>
             <ThemedText type="subtitle" style={styles.centered}>
               {profile.name}
             </ThemedText>
@@ -114,9 +109,6 @@ const styles = StyleSheet.create({
     paddingTop: Spacing.four,
   },
   photo: {
-    width: 112,
-    height: 112,
-    borderRadius: 56,
     marginBottom: Spacing.two,
   },
   centered: {
