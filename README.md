@@ -80,9 +80,27 @@ Each test signs in as a Student from `seed.sql` and calls the backend the same w
 | `supabase/` | `npm run db:reset`  | Rebuilds the local database from the migrations and `seed.sql`.     |
 | `supabase/` | `npm run db:stop`   | Stops local Supabase.                                                |
 | `supabase/` | `npm run gen:types` | Regenerates `mobile/src/lib/database.types.ts` from the local schema. |
+| `supabase/` | `npm run seed:scrape` | Re-scrapes Courses and Sections from CUNY Global Class Search into `supabase/seeds/global-search.sql`. |
 | `supabase/` | `npm run typecheck` | Typechecks the tests.                                                |
 | `mobile/`   | `npm run typecheck` | Typechecks the app.                                                  |
 | `mobile/`   | `npm run lint`      | Lints the app.                                                       |
+
+### Course and Section data
+
+Real Courses and Sections for Hunter and BMCC, for Fall 2026 and Spring 2027, come from the public [CUNY Global Class Search](https://globalsearch.cuny.edu/CFGlobalSearchTool/search.jsp).
+They live in `supabase/seeds/global-search.sql`, which `npm run db:reset` loads after `supabase/seed.sql`, so there is nothing to do by hand.
+
+To refresh them, for example when Global Search publishes changes:
+
+```sh
+cd supabase && npm run seed:scrape && npm run db:reset
+```
+
+The scraper is `supabase/scripts/scrape-global-search.ts` and needs Node.js 22.18 or later, which runs TypeScript directly.
+It takes about a minute, pausing between requests to be gentle with CUNY's servers.
+The Campuses, Terms and subjects it scrapes, and how many Courses per subject it keeps, are constants at the top of the file.
+Global Search refuses subjects with too many Sections in one search (Biology, for example); the scraper stops with an error naming the subject, so pick another.
+A scrape can change the seeded Sections, so check `npm test` afterwards: one test names a specific Section from Global Search.
 
 ## Project docs
 

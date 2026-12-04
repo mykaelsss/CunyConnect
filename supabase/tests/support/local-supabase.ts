@@ -28,6 +28,15 @@ export function signedOutClient(): SupabaseClient {
 }
 
 /**
+ * A client with the service role key, which bypasses row-level security.
+ * The app never has this key: use it only to act as the seed or a server function would.
+ */
+export function serviceRoleClient(): SupabaseClient {
+  const { url, serviceRoleKey } = inject('localSupabase');
+  return createClient(url, serviceRoleKey, clientOptions);
+}
+
+/**
  * Signs in as an existing Student and returns a client acting as them.
  *
  * The 6-digit email code is minted with the admin API instead of read from an inbox,
@@ -35,8 +44,7 @@ export function signedOutClient(): SupabaseClient {
  * so everything after sign-in goes through the backend exactly as the app's requests do.
  */
 export async function signInAsStudent(email: string): Promise<SupabaseClient> {
-  const { url, serviceRoleKey } = inject('localSupabase');
-  const admin = createClient(url, serviceRoleKey, clientOptions);
+  const admin = serviceRoleClient();
 
   // generateLink silently creates a user for an unknown email, so check the Student was seeded first.
   const { data: existing, error: listError } = await admin.auth.admin.listUsers({ perPage: 1000 });
