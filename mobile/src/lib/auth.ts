@@ -94,13 +94,13 @@ export async function signInWithPassword(email: string, password: string) {
  */
 export const canSignInAsTestStudent = __DEV__ && isLocalSupabase;
 
-/** Signs in as Test Student (test.student@hunter.cuny.edu), who has a profile on Hunter College. */
+/** Signs in as Test Student (other.student@stu.bmcc.cuny.edu), who has a profile on BMCC. */
 export async function signInAsTestStudent() {
   if (!__DEV__ || !isLocalSupabase) {
     throw new Error('The test Student only exists in local Supabase.');
   }
   // The password every seeded Student has (see supabase/seed.sql).
-  await signInWithPassword('test.student@hunter.cuny.edu', 'cuny-connect-local');
+  await signInWithPassword('other.student@stu.bmcc.cuny.edu', 'cuny-connect-local');
 }
 
 /** Sets the signed-in Student's password, whether they are creating their first one or resetting a forgotten one. */
