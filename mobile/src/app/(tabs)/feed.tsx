@@ -66,7 +66,7 @@ export default function CampusFeed() {
     campuses.campuses.find((item) => item.id === student?.homeCampusId);
   return (
     <ThemedView style={styles.screen}>
-      <SafeAreaView style={styles.screen} edges={['top']}>
+      <SafeAreaView style={styles.screen} edges={['top', 'bottom']}>
         <FlatList
           data={posts}
           keyExtractor={(post) => post.id}
