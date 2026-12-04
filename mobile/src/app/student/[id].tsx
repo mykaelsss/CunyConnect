@@ -38,8 +38,8 @@ function ProfileById({ id }: { id: string }) {
       <ScrollView
         contentInsetAdjustmentBehavior="automatic"
         contentContainerStyle={{ padding: Spacing.three, gap: Spacing.three }}>
-        {student ? (
-          <StudentProfile student={student} />
+        {student?.profile ? (
+          <StudentProfile profile={student.profile} homeCampusId={student.homeCampusId} />
         ) : (
           <ThemedText>{error ?? 'Loading profile…'}</ThemedText>
         )}

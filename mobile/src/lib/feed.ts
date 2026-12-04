@@ -15,16 +15,16 @@ export async function loadPosts(student: Student, before?: Cursor) {
   let query = supabase
     .from('posts')
     .select(
-      `id, body, photo_path, created_at, author:students!posts_author_id_campus_id_fkey(id, name),
-      likes(count), mine:likes(student_id), comments(${commentFields})`,
+      `id, body, photo_path, created_at, author:students!posts_author_id_campus_id_fkey(id, name, photo_path),
+      likes(count), mine:likes(student_id), commentTotal:comments(count), replies:comments(${commentFields})`,
     )
     .eq('campus_id', student.homeCampusId)
     .eq('mine.student_id', student.id)
     .order('created_at', { ascending: false })
     .order('id', { ascending: false })
-    .order('created_at', { referencedTable: 'comments', ascending: false })
-    .order('id', { referencedTable: 'comments', ascending: false })
-    .limit(COMMENT_PAGE_SIZE, { referencedTable: 'comments' })
+    .order('created_at', { referencedTable: 'replies', ascending: false })
+    .order('id', { referencedTable: 'replies', ascending: false })
+    .limit(COMMENT_PAGE_SIZE, { referencedTable: 'replies' })
     .limit(POST_PAGE_SIZE);
   if (before) {
     query = query.or(olderThan(before));
@@ -42,9 +42,11 @@ export async function loadPosts(student: Student, before?: Cursor) {
   return data.map((post) => ({
     ...post,
     photoUrl: post.photo_path ? urls.get(post.photo_path) : undefined,
+    commentCount: post.commentTotal[0].count,
     likeCount: post.likes[0].count,
     liked: post.mine.length > 0,
-    hasMoreComments: post.comments.length === COMMENT_PAGE_SIZE,
+    comments: post.replies,
+    hasMoreComments: post.replies.length < post.commentTotal[0].count,
   }));
 }
 

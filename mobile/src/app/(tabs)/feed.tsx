@@ -1,13 +1,14 @@
 import { router, useFocusEffect } from 'expo-router';
+import { SymbolView } from 'expo-symbols';
 import { useCallback, useRef, useState } from 'react';
-import { FlatList, StyleSheet, View } from 'react-native';
+import { FlatList, Pressable, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/button';
 import { PostCard } from '@/components/feed-post';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
-import { MaxContentWidth, Spacing } from '@/constants/theme';
+import { Fonts, Spacing } from '@/constants/theme';
 import { useCampuses } from '@/lib/campuses';
 import { errorMessage } from '@/lib/error-message';
 import { loadPosts, POST_PAGE_SIZE, type FeedPost } from '@/lib/feed';
@@ -76,11 +77,43 @@ export default function CampusFeed() {
           onRefresh={() => load()}
           ListHeaderComponent={
             <View style={styles.header}>
-              <ThemedText type="subtitle">Campus Feed</ThemedText>
-              {campus && <ThemedText themeColor="textSecondary">{campus.name}</ThemedText>}
-              <Button label="New Post" onPress={() => router.push('/compose-post')} />
+              {campus && (
+                <View style={styles.campus}>
+                  <SymbolView
+                    name={{
+                      ios: 'building.columns',
+                      android: 'account_balance',
+                      web: 'account_balance',
+                    }}
+                    size={16}
+                    tintColor="#CEDAFF"
+                  />
+                  <ThemedText type="smallBold" style={styles.campusName}>
+                    {campus.name}
+                  </ThemedText>
+                </View>
+              )}
+              <View style={styles.titleRow}>
+                <ThemedText accessibilityRole="header" style={styles.title}>
+                  Campus Feed
+                </ThemedText>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="New post"
+                  onPress={() => router.push('/compose-post')}
+                  style={({ pressed }) => [styles.compose, pressed && styles.pressed]}>
+                  <SymbolView
+                    name={{ ios: 'square.and.pencil', android: 'edit_square', web: 'edit_square' }}
+                    size={17}
+                    tintColor="#182E6B"
+                  />
+                  <ThemedText type="smallBold" style={styles.composeLabel}>
+                    New post
+                  </ThemedText>
+                </Pressable>
+              </View>
               {error && (
-                <ThemedText accessibilityRole="alert" themeColor="danger">
+                <ThemedText accessibilityRole="alert" style={styles.campusName}>
                   {error}
                 </ThemedText>
               )}
@@ -121,9 +154,44 @@ const styles = StyleSheet.create({
   content: {
     alignSelf: 'center',
     width: '100%',
-    maxWidth: MaxContentWidth,
-    gap: Spacing.three,
-    padding: Spacing.three,
+    maxWidth: 680,
+    paddingHorizontal: 20,
+    paddingBottom: Spacing.five,
   },
-  header: { gap: Spacing.two },
+  header: {
+    backgroundColor: '#223D82',
+    borderRadius: 18,
+    padding: 18,
+    marginTop: Spacing.two,
+    marginBottom: Spacing.two,
+    gap: 12,
+  },
+  campus: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  campusName: { color: '#E0E8FF', flexShrink: 1 },
+  titleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  title: {
+    color: '#FFFFFF',
+    fontFamily: Fonts.serif,
+    fontSize: 32,
+    lineHeight: 43,
+    fontWeight: '600',
+    letterSpacing: -1.2,
+  },
+  compose: {
+    minHeight: 44,
+    backgroundColor: '#EDF2FF',
+    borderRadius: 14,
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 10,
+    gap: 6,
+  },
+  composeLabel: { color: '#182E6B' },
+  pressed: { opacity: 0.8 },
 });
