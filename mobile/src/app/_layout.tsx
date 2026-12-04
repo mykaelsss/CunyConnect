@@ -1,14 +1,66 @@
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
+import * as SplashScreen from 'expo-splash-screen';
+import { useEffect } from 'react';
+
+import { SessionError } from '@/components/session-error';
 import { useColorScheme } from '@/hooks/use-color-scheme';
+import { SessionProvider, useSession } from '@/lib/session';
+
+// Keep the splash screen up until we know whether a Student is signed in, so the Campus picker never flashes.
+void SplashScreen.preventAutoHideAsync();
 
 export default function RootLayout() {
   const colorScheme = useColorScheme();
   return (
     <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
-      <Stack screenOptions={{ headerShown: false }}>
-        <Stack.Screen name="index" />
-        <Stack.Screen name="(tabs)" />
-      </Stack>
+      <SessionProvider>
+        <RootNavigator />
+      </SessionProvider>
     </ThemeProvider>
+  );
+}
+
+/**
+ * Which screens exist depends on where the Student is in sign-up.
+ * When that changes (they verify their code, finish their profile or sign out),
+ * Expo Router moves them to the first screen they are now allowed on.
+ */
+function RootNavigator() {
+  const { state } = useSession();
+
+  useEffect(() => {
+    if (state.status !== 'loading') {
+      void SplashScreen.hideAsync();
+    }
+  }, [state.status]);
+
+  if (state.status === 'loading') {
+    return null;
+  }
+  if (state.status === 'error') {
+    return <SessionError message={state.message} />;
+  }
+
+  const signedIn = state.status === 'signedIn';
+  const hasProfile = signedIn && state.student.profile !== null;
+
+  return (
+    <Stack screenOptions={{ headerShown: false }}>
+      <Stack.Protected guard={!signedIn}>
+        <Stack.Screen name="index" />
+        <Stack.Screen name="sign-in" options={{ headerShown: true, title: 'Sign in' }} />
+        <Stack.Screen name="verify" options={{ headerShown: true, title: 'Enter your code' }} />
+      </Stack.Protected>
+      <Stack.Protected guard={signedIn && !hasProfile}>
+        <Stack.Screen name="profile-setup" />
+      </Stack.Protected>
+      <Stack.Protected guard={hasProfile}>
+        <Stack.Screen name="(tabs)" />
+        <Stack.Screen
+          name="edit-profile"
+          options={{ presentation: 'modal', headerShown: true, title: 'Edit profile' }}
+        />
+      </Stack.Protected>
+    </Stack>
   );
 }

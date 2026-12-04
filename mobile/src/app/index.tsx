@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { Button } from '@/components/button';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { MaxContentWidth, Spacing } from '@/constants/theme';
@@ -59,19 +60,24 @@ export default function CampusPicker() {
           />
         )}
 
-        <Pressable
-          accessibilityRole="button"
-          accessibilityState={{ disabled: !selected }}
-          disabled={!selected}
-          onPress={() => router.replace('/feed')}
-          style={({ pressed }) => [
-            styles.continue,
-            { backgroundColor: theme.accent, opacity: !selected ? 0.4 : pressed ? 0.8 : 1 },
-          ]}>
-          <ThemedText themeColor="onAccent" type="smallBold">
-            {selected ? `Continue with ${selected.name}` : 'Continue'}
-          </ThemedText>
-        </Pressable>
+        <View style={styles.actions}>
+          <Button
+            label={selected ? `Continue with ${selected.name}` : 'Continue'}
+            disabled={!selected}
+            onPress={() =>
+              selected &&
+              router.push({
+                pathname: '/sign-in',
+                params: { campusId: selected.id, campusName: selected.name },
+              })
+            }
+          />
+          <Button
+            label="Already a Student? Sign in"
+            variant="secondary"
+            onPress={() => router.push('/sign-in')}
+          />
+        </View>
       </SafeAreaView>
     </ThemedView>
   );
@@ -148,10 +154,8 @@ const styles = StyleSheet.create({
   rowName: {
     flex: 1,
   },
-  continue: {
-    alignItems: 'center',
-    padding: Spacing.three,
-    borderRadius: 12,
+  actions: {
+    gap: Spacing.one,
     marginTop: Spacing.three,
   },
 });

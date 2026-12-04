@@ -29,7 +29,8 @@ See [ADR 0001](docs/adr/0001-chat-on-stream-membership-in-supabase.md) for the r
 ## Status
 
 Early development.
-The app opens to a Campus picker backed by local Supabase, with placeholder tabs for Campus Feed, Chats, My Sections and Profile.
+A Student picks their Home Campus, signs up with a 6-digit code emailed to their CUNY address, and sets up a profile they can edit later from the Profile tab.
+The Campus Feed, Chats and My Sections tabs are still placeholders.
 
 ## Getting started
 
@@ -63,6 +64,20 @@ cd mobile && npm start
 
 Press `i` to open the iOS simulator, or scan the QR code with Expo Go on a phone.
 Local Supabase must be running (`npm run db:start` in `supabase/`).
+
+Local Supabase sends no real email.
+Sign-in codes land in Mailpit at http://127.0.0.1:54324, for any address ending in `cuny.edu`.
+The seeded Students are `test.student@hunter.cuny.edu` and `other.student@stu.bmcc.cuny.edu`.
+
+### Hosted Supabase
+
+Sign-up depends on Auth settings that `supabase/config.jsonc` applies locally but a hosted project needs set by hand in the Supabase dashboard:
+
+- **Authentication > Hooks:** add a Before User Created hook that calls the Postgres function `public.check_new_student_sign_up`.
+  It rejects emails outside `cuny.edu` and sign-ups without a valid Home Campus.
+- **Authentication > Sign In / Providers > Email:** turn on Confirm email, so a new Student only exists once they enter their code.
+- **Authentication > Emails:** set both the Confirm signup and Magic Link templates to the contents of `supabase/templates/sign-in-code.html`, with the subject `{{ .Token }} is your CUNY Connect code`.
+  The default templates send a link, and the app only accepts the 6-digit code.
 
 ### Run the tests
 
