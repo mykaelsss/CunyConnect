@@ -33,6 +33,8 @@ export type Profile = {
 export type Student = {
   id: string;
   homeCampusId: string;
+  /** The language Translate uses for this Student, such as "Spanish", or null to use the phone's language. */
+  preferredLanguage: string | null;
   /** Null until the Student has set up their profile after their first sign-in. */
   profile: Profile | null;
 };
@@ -47,7 +49,7 @@ export async function getStudent(id: string): Promise<Student> {
   const { data, error } = await supabase
     .from('students')
     .select(
-      'id, home_campus_id, name, major, class_year, bio, photo_path, student_type, transferred_from_campus_id',
+      'id, home_campus_id, preferred_language, name, major, class_year, bio, photo_path, student_type, transferred_from_campus_id',
     )
     .eq('id', id)
     .single();
@@ -57,6 +59,7 @@ export async function getStudent(id: string): Promise<Student> {
   return {
     id: data.id,
     homeCampusId: data.home_campus_id,
+    preferredLanguage: data.preferred_language,
     // Profile setup saves the name, major and class year together, so the name marks a set-up profile.
     profile:
       data.name === null
@@ -86,6 +89,35 @@ export async function saveProfile(studentId: string, profile: Profile): Promise<
       transferred_from_campus_id:
         profile.studentType === 'transfer' ? profile.transferredFromCampusId : null,
     })
+    .eq('id', studentId);
+  if (error) {
+    throw error;
+  }
+}
+
+/**
+ * Languages a Student can pick for Translate, common across CUNY Campuses.
+ * The name itself is saved and handed to Claude, so it reads as plain English.
+ */
+export const preferredLanguages = [
+  'English',
+  'Spanish',
+  'Chinese (Simplified)',
+  'Chinese (Traditional)',
+  'Bengali',
+  'Haitian Creole',
+  'Russian',
+  'Arabic',
+  'Korean',
+  'French',
+  'Urdu',
+] as const;
+
+/** Saves the language Translate uses for this Student; null goes back to the phone's language. */
+export async function savePreferredLanguage(studentId: string, language: string | null): Promise<void> {
+  const { error } = await supabase
+    .from('students')
+    .update({ preferred_language: language })
     .eq('id', studentId);
   if (error) {
     throw error;

@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 
 import { ChoiceChip } from '@/components/choice-chip';
@@ -9,6 +10,9 @@ import {
   useAppearancePreference,
   type AppearancePreference,
 } from '@/lib/appearance';
+import { errorMessage } from '@/lib/error-message';
+import { useSession, useSignedInStudent } from '@/lib/session';
+import { preferredLanguages, savePreferredLanguage } from '@/lib/students';
 
 const appearanceOptions: { value: AppearancePreference; label: string }[] = [
   { value: 'system', label: 'System' },
@@ -16,7 +20,7 @@ const appearanceOptions: { value: AppearancePreference; label: string }[] = [
   { value: 'dark', label: 'Dark' },
 ];
 
-/** Opened from the Profile tab. Settings here belong to this device, not the Student's account. */
+/** Opened from the Profile tab. Appearance belongs to this device; Translate language is saved on the Student's account. */
 export default function Settings() {
   const appearance = useAppearancePreference();
 
@@ -40,8 +44,65 @@ export default function Settings() {
             ))}
           </View>
         </View>
+
+        <TranslateLanguage />
       </ScrollView>
     </ThemedView>
+  );
+}
+
+/** The language Translate turns chat messages into. Each press saves straight away, like the Appearance chips. */
+function TranslateLanguage() {
+  const student = useSignedInStudent();
+  const { reloadStudent } = useSession();
+  // Shown selected at once, before the save finishes, so the chips feel as quick as Appearance.
+  const [selected, setSelected] = useState<string | null>(student?.preferredLanguage ?? null);
+  const [error, setError] = useState<string | null>(null);
+  if (!student) {
+    return null;
+  }
+  const studentId = student.id;
+
+  async function choose(language: string | null) {
+    const previous = selected;
+    setSelected(language);
+    setError(null);
+    try {
+      await savePreferredLanguage(studentId, language);
+      await reloadStudent();
+    } catch (cause) {
+      setSelected(previous);
+      setError(errorMessage(cause, 'Could not save your language.'));
+    }
+  }
+
+  return (
+    <View style={styles.group}>
+      <ThemedText type="smallBold">Translate messages into</ThemedText>
+      <ThemedText type="small" themeColor="textSecondary">
+        Hold a chat message and tap Translate. Phone language uses your phone&apos;s setting.
+      </ThemedText>
+      <View accessibilityRole="radiogroup" style={styles.chips}>
+        <ChoiceChip
+          label="Phone language"
+          selected={selected === null}
+          onPress={() => void choose(null)}
+        />
+        {preferredLanguages.map((language) => (
+          <ChoiceChip
+            key={language}
+            label={language}
+            selected={selected === language}
+            onPress={() => void choose(selected === language ? null : language)}
+          />
+        ))}
+      </View>
+      {error && (
+        <ThemedText type="small" themeColor="danger" accessibilityRole="alert">
+          {error}
+        </ThemedText>
+      )}
+    </View>
   );
 }
 

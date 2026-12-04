@@ -1,7 +1,8 @@
-// Fills the demo with chat history: creates the fictional Students in scripts/demo-chats/content.ts, enrolls them
-// (and the two sign-in Students from seed.sql) in a few Fall 2026 Sections, mirrors those Sections into Section Chats
-// on Stream, and posts the messages and Direct Messages from content.ts. Safe to re-run, like a Rails db:seed that
-// uses find_or_create_by: Students, enrollments, chats and messages that already exist are left as they are.
+// Fills the demo (issue #11): creates the fictional Students in scripts/demo-chats/content.ts with profile photos,
+// enrolls them (and the two sign-in Students from seed.sql) in Fall 2026 and Spring 2027 Sections, mirrors those
+// Sections into Section Chats on Stream, posts the messages and Direct Messages from content.ts, and fills both
+// Campus Feeds with the Posts, comments and likes in feed.ts. Safe to re-run, like a Rails db:seed that uses
+// find_or_create_by: Students, enrollments, chats, messages and Posts that already exist are left as they are.
 //
 // Run from supabase/, after `npm run db:start` (or with SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY for hosted):
 //   node --env-file=functions/.env scripts/seed-demo-chats.ts
@@ -25,6 +26,7 @@ import {
   SIGN_IN_STUDENTS,
   type StudentKey,
 } from './demo-chats/content.ts';
+import { commentId, POSTS } from './demo-chats/feed.ts';
 import { nodeChatAdapter, serviceDatabase, streamServerClient, supabaseCredentials } from './support/environment.ts';
 
 const stream = streamServerClient();
@@ -81,6 +83,7 @@ for (const [key, student] of Object.entries(DEMO_STUDENTS) as [StudentKey, (type
   if (error) {
     throw error;
   }
+  await addProfilePhoto(id, student.photo);
 }
 
 // Stream users for every Student, with name, Home Campus and photo, as Get Chat Token makes them.
@@ -119,7 +122,78 @@ for (const { between, messages } of DIRECT_MESSAGES) {
   console.log(`Direct Message ${between.join(' ↔ ')} (${channelId}): ${sent} new messages`);
 }
 
-console.log('Demo chats are ready. Sign in as test.student@hunter.cuny.edu or other.student@stu.bmcc.cuny.edu.');
+// 4. Campus Feeds: Posts, then comments, then likes. Fixed ids make the inserts skip what is already there.
+const postRows = POSTS.map((post) => ({
+  id: post.id,
+  author_id: studentId(post.from),
+  campus_id: campusIds.get(studentCampus(post.from))!,
+  body: post.text,
+  created_at: minutesAgo(post.minutesAgo),
+}));
+const commentRows = POSTS.flatMap((post, postIndex) =>
+  post.comments.map((comment, index) => ({
+    id: commentId(postIndex + 1, index + 1),
+    post_id: post.id,
+    author_id: studentId(comment.from),
+    body: comment.text,
+    created_at: minutesAgo(comment.minutesAgo),
+  })),
+);
+const likeRows = POSTS.flatMap((post) => post.likedBy.map((key) => ({ post_id: post.id, student_id: studentId(key) })));
+for (const [table, rows, onConflict] of [
+  ['posts', postRows, 'id'],
+  ['comments', commentRows, 'id'],
+  ['likes', likeRows, 'post_id,student_id'],
+] as const) {
+  const { error } = await database.from(table).upsert(rows as never, { onConflict, ignoreDuplicates: true });
+  if (error) {
+    throw error;
+  }
+}
+console.log(`Campus Feeds: ${postRows.length} Posts, ${commentRows.length} comments, ${likeRows.length} likes`);
+
+console.log(`
+Demo data is ready. Every Student's password is ${password === 'cuny-connect-local' ? 'cuny-connect-local' : 'DEMO_STUDENT_PASSWORD'}.
+  Demo Transfer Student (BMCC → Hunter, Spring 2027): ${DEMO_STUDENTS.camila.email}
+  Seeded test Students: test.student@hunter.cuny.edu, other.student@stu.bmcc.cuny.edu`);
+
+function minutesAgo(minutes: number): string {
+  return new Date(Date.now() - minutes * 60_000).toISOString();
+}
+
+function studentCampus(key: StudentKey): 'HTR' | 'BMCC' {
+  return ({ ...SIGN_IN_STUDENTS, ...DEMO_STUDENTS } as Record<StudentKey, { campus: 'HTR' | 'BMCC' }>)[key].campus;
+}
+
+/**
+ * Gives a demo Student a stock portrait from randomuser.me, once: like attaching an Active Storage file in a seed.
+ * Skipped if they already have a photo; if the download fails the Student just keeps their initials.
+ */
+async function addProfilePhoto(id: string, photo: string): Promise<void> {
+  const { data: row } = await database.from('students').select('photo_path').eq('id', id).single();
+  if (row?.photo_path) {
+    return;
+  }
+  try {
+    const response = await fetch(`https://randomuser.me/api/portraits/${photo}.jpg`);
+    if (!response.ok) {
+      throw new Error(`HTTP ${response.status}`);
+    }
+    const path = `${id}/demo.jpg`;
+    const upload = await database.storage
+      .from('profile-photos')
+      .upload(path, await response.arrayBuffer(), { contentType: 'image/jpeg', upsert: true });
+    if (upload.error) {
+      throw upload.error;
+    }
+    const { error } = await database.from('students').update({ photo_path: path }).eq('id', id);
+    if (error) {
+      throw error;
+    }
+  } catch (error) {
+    console.warn(`No profile photo for ${id}: ${error}`);
+  }
+}
 
 function studentId(key: StudentKey): string {
   const id = studentIds.get(key);
@@ -160,7 +234,7 @@ async function postMissingMessages(channelId: string, messages: DemoMessage[]): 
     if (existingIds.has(id)) {
       continue;
     }
-    const createdAt = new Date(Date.now() - message.minutesAgo * 60_000).toISOString();
+    const createdAt = minutesAgo(message.minutesAgo);
     const toSend = { id, text: message.text, user_id: studentId(message.from) };
     if (backdate) {
       try {

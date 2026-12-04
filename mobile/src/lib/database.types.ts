@@ -314,6 +314,7 @@ export type Database = {
           major: string | null;
           name: string | null;
           photo_path: string | null;
+          preferred_language: string | null;
           student_type: Database['public']['Enums']['student_type'] | null;
           transferred_from_campus_id: string | null;
         };
@@ -327,6 +328,7 @@ export type Database = {
           major?: string | null;
           name?: string | null;
           photo_path?: string | null;
+          preferred_language?: string | null;
           student_type?: Database['public']['Enums']['student_type'] | null;
           transferred_from_campus_id?: string | null;
         };
@@ -339,6 +341,7 @@ export type Database = {
           major?: string | null;
           name?: string | null;
           photo_path?: string | null;
+          preferred_language?: string | null;
           student_type?: Database['public']['Enums']['student_type'] | null;
           transferred_from_campus_id?: string | null;
         };
