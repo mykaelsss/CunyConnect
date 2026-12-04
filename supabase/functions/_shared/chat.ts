@@ -1,3 +1,5 @@
+import { StreamChat } from "npm:stream-chat";   // Deno imports npm packages with the "npm:" prefix
+
 type ChatUser = { id: string; name:string}; // defines shape of ChatUser
 
 export interface ChatAdapter {
@@ -43,5 +45,18 @@ export function createFakeChatAdapter(): ChatAdapter {
       const members = channels.get(channelId);
       userIds.forEach((uid) => members?.delete(uid));
     },
+  };
+}
+
+export function createStreamChatAdapter(apiKey: string, apiSecret: string): ChatAdapter {
+  const client = StreamChat.getInstance(apiKey, apiSecret); // server client: the secret lets it sign tokens
+  return {
+    async upsertUser(user) { await client.upsertUser(user); },
+    async createToken(userId) { return client.createToken(userId); },
+    async getOrCreateChannel(id, memberIds) {
+      await client.channel("messaging", id, { members: memberIds, created_by_id: memberIds[0] }).create();
+    },
+    async addMembers(channelId, userIds) { await client.channel("messaging", channelId).addMembers(userIds); },
+    async removeMembers(channelId, userIds) { await client.channel("messaging", channelId).removeMembers(userIds); },
   };
 }
