@@ -1,6 +1,5 @@
-import { router, useFocusEffect } from 'expo-router';
+import { router } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
-import { useCallback, useRef, useState } from 'react';
 import { FlatList, Pressable, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -9,57 +8,13 @@ import { PostCard } from '@/components/feed-post';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Fonts, Spacing } from '@/constants/theme';
+import { usePosts } from '@/hooks/use-posts';
 import { useCampuses } from '@/lib/campuses';
-import { errorMessage } from '@/lib/error-message';
-import { loadPosts, POST_PAGE_SIZE, type FeedPost } from '@/lib/feed';
-import { useSignedInStudent } from '@/lib/session';
 
 export default function CampusFeed() {
-  const student = useSignedInStudent();
   const { state: campuses } = useCampuses();
-  const [posts, setPosts] = useState<FeedPost[]>([]);
-  const [busy, setBusy] = useState(true);
-  const [hasMore, setHasMore] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const request = useRef(0);
-  const [drafts, setDrafts] = useState<Record<string, string>>({});
-
-  const load = useCallback(
-    async (before?: FeedPost) => {
-      if (!student) return;
-      const current = ++request.current;
-      setBusy(true);
-      setError(null);
-      try {
-        const page = await loadPosts(student, before);
-        if (current !== request.current) return;
-        setPosts((previous) => (before ? [...previous, ...page] : page));
-        setHasMore(page.length === POST_PAGE_SIZE);
-      } catch (cause) {
-        if (current === request.current)
-          setError(errorMessage(cause, 'Could not load the Campus Feed.'));
-      } finally {
-        if (current === request.current) setBusy(false);
-      }
-    },
-    [student],
-  );
-
-  useFocusEffect(
-    useCallback(() => {
-      void load();
-      return () => {
-        request.current++;
-      };
-    }, [load]),
-  );
-
-  function updatePost(id: string, update: (current: FeedPost) => FeedPost) {
-    // A read already in flight may contain the state before this interaction.
-    request.current++;
-    setBusy(false);
-    setPosts((previous) => previous.map((post) => (post.id === id ? update(post) : post)));
-  }
+  const { student, posts, busy, hasMore, error, reload, loadOlder, updatePost, removePost, draftFor, setDraftFor } =
+    usePosts({ fallbackError: 'Could not load the Campus Feed.' });
 
   const campus =
     campuses.status === 'loaded' &&
@@ -74,7 +29,7 @@ export default function CampusFeed() {
           keyboardShouldPersistTaps="handled"
           automaticallyAdjustKeyboardInsets
           refreshing={busy}
-          onRefresh={() => load()}
+          onRefresh={() => reload()}
           ListHeaderComponent={
             <View style={styles.header}>
               {campus && (
@@ -125,8 +80,9 @@ export default function CampusFeed() {
                 post={item}
                 studentId={student.id}
                 onChange={updatePost}
-                draft={drafts[item.id] ?? ''}
-                setDraft={(text) => setDrafts((previous) => ({ ...previous, [item.id]: text }))}
+                onDelete={removePost}
+                draft={draftFor(item.id)}
+                setDraft={setDraftFor(item.id)}
               />
             ) : null
           }
@@ -139,7 +95,7 @@ export default function CampusFeed() {
                 label="Older Posts"
                 variant="secondary"
                 disabled={busy}
-                onPress={() => load(posts[posts.length - 1])}
+                onPress={loadOlder}
               />
             ) : undefined
           }

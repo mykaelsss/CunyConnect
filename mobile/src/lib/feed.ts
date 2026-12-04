@@ -11,7 +11,14 @@ function olderThan({ created_at, id }: Cursor) {
   return `created_at.lt.${created_at},and(created_at.eq.${created_at},id.lt.${id})`;
 }
 
-export async function loadPosts(student: Student, before?: Cursor) {
+/**
+ * A page of Posts on the Student's Home Campus, newest first, starting after `before` if given.
+ * With `authorId`, only the Posts that Student wrote, as shown on their profile.
+ */
+export async function loadPosts(
+  student: Student,
+  { before, authorId }: { before?: Cursor; authorId?: string } = {},
+) {
   let query = supabase
     .from('posts')
     .select(
@@ -28,6 +35,9 @@ export async function loadPosts(student: Student, before?: Cursor) {
     .limit(POST_PAGE_SIZE);
   if (before) {
     query = query.or(olderThan(before));
+  }
+  if (authorId) {
+    query = query.eq('author_id', authorId);
   }
   const { data } = await query.throwOnError();
   const paths = data.flatMap((post) => (post.photo_path ? [post.photo_path] : []));
@@ -69,6 +79,24 @@ export async function publishPost(student: Student, body: string, photo: PickedP
     // Only discard the upload when Postgres definitively rejected the insert.
     if (path && result.status >= 400 && result.status < 500) await photos.remove([path]);
     throw result.error;
+  }
+}
+
+/** Deletes the signed-in Student's own Post, with its likes and comments, then its photo. */
+export async function deletePost(post: Pick<FeedPost, 'id' | 'photo_path'>) {
+  const { data } = await supabase.from('posts').delete().eq('id', post.id).select('id').throwOnError();
+  if (data.length === 0) {
+    throw new Error('You can only delete your own Posts.');
+  }
+  // The Post is gone either way; a photo left behind is only wasted storage.
+  if (post.photo_path) await photos.remove([post.photo_path]);
+}
+
+/** Deletes a comment the signed-in Student wrote, or one on a Post they wrote. */
+export async function deleteComment(commentId: string) {
+  const { data } = await supabase.from('comments').delete().eq('id', commentId).select('id').throwOnError();
+  if (data.length === 0) {
+    throw new Error('You can only delete your own comments and comments on your Posts.');
   }
 }
 

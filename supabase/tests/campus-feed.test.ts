@@ -1,3 +1,4 @@
+import type { SupabaseClient } from '@supabase/supabase-js';
 import { expect, it, onTestFinished } from 'vitest';
 
 import {
@@ -96,4 +97,98 @@ it('shows a Post with a photo and zero likes to another signed-in Student', asyn
   if (!url) throw new Error('Post photo has no signed URL');
   const response = await fetch(url);
   expect(Buffer.from(await response.arrayBuffer())).toEqual(png);
+});
+
+/** A Post by the seeded Hunter Student, cleaned up after the test if it still exists. */
+async function postByAuthor(author: SupabaseClient, body: string): Promise<string> {
+  const { data: post } = await author
+    .from('posts')
+    .insert({ campus_id: await campusId('HTR'), body })
+    .select('id')
+    .single()
+    .throwOnError();
+  onTestFinished(async () => {
+    await serviceRoleClient().from('posts').delete().eq('id', post.id).throwOnError();
+  });
+  return post.id;
+}
+
+async function commentOn(student: SupabaseClient, postId: string, body: string): Promise<string> {
+  const { data } = await student
+    .from('comments')
+    .insert({ post_id: postId, body })
+    .select('id')
+    .single()
+    .throwOnError();
+  return data.id;
+}
+
+async function postExists(postId: string): Promise<boolean> {
+  const { data } = await serviceRoleClient().from('posts').select('id').eq('id', postId).throwOnError();
+  return data.length > 0;
+}
+
+async function commentBodies(postId: string): Promise<string[]> {
+  const { data } = await serviceRoleClient()
+    .from('comments')
+    .select('body')
+    .eq('post_id', postId)
+    .order('created_at')
+    .throwOnError();
+  return data.map((comment) => comment.body);
+}
+
+it('lets a Student delete their own Post, along with its comments', async () => {
+  const author = await signInAsStudent(SEEDED_STUDENT_EMAIL);
+  const reader = await signInAsStudent(OTHER_SEEDED_STUDENT_EMAIL);
+  const postId = await postByAuthor(author, 'Selling a calculator');
+  await commentOn(reader, postId, 'How much?');
+
+  const { data: deleted } = await author.from('posts').delete().eq('id', postId).select('id').throwOnError();
+
+  expect(deleted).toEqual([{ id: postId }]);
+  expect(await postExists(postId)).toBe(false);
+  expect(await commentBodies(postId)).toEqual([]);
+});
+
+it('does not let a Student delete another Student’s Post', async () => {
+  const author = await signInAsStudent(SEEDED_STUDENT_EMAIL);
+  const reader = await signInAsStudent(OTHER_SEEDED_STUDENT_EMAIL);
+  const postId = await postByAuthor(author, 'Study group at 5');
+
+  const { data: deleted } = await reader.from('posts').delete().eq('id', postId).select('id').throwOnError();
+
+  expect(deleted).toEqual([]);
+  expect(await postExists(postId)).toBe(true);
+});
+
+it('lets a Student delete their own comment, and the Post’s author delete any comment on it', async () => {
+  const author = await signInAsStudent(SEEDED_STUDENT_EMAIL);
+  const reader = await signInAsStudent(OTHER_SEEDED_STUDENT_EMAIL);
+  const postId = await postByAuthor(author, 'Who has the notes?');
+  const readersFirst = await commentOn(reader, postId, 'Me');
+  const readersSecond = await commentOn(reader, postId, 'Ask the TA');
+  await commentOn(author, postId, 'Thanks');
+
+  await reader.from('comments').delete().eq('id', readersFirst).throwOnError();
+  await author.from('comments').delete().eq('id', readersSecond).throwOnError();
+
+  expect(await commentBodies(postId)).toEqual(['Thanks']);
+});
+
+it('does not let a Student delete someone else’s comment on a Post they did not write', async () => {
+  const author = await signInAsStudent(SEEDED_STUDENT_EMAIL);
+  const reader = await signInAsStudent(OTHER_SEEDED_STUDENT_EMAIL);
+  const postId = await postByAuthor(author, 'Lost my ID card');
+  const authorsComment = await commentOn(author, postId, 'Found it!');
+
+  const { data: deleted } = await reader
+    .from('comments')
+    .delete()
+    .eq('id', authorsComment)
+    .select('id')
+    .throwOnError();
+
+  expect(deleted).toEqual([]);
+  expect(await commentBodies(postId)).toEqual(['Found it!']);
 });
