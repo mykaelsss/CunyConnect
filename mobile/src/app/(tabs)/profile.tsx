@@ -84,6 +84,7 @@ export default function ProfileTab() {
 
           <View style={styles.actions}>
             <Button label="Edit profile" onPress={() => router.push('/edit-profile')} />
+            <Button label="Settings" variant="secondary" onPress={() => router.push('/settings')} />
             <Button label="Sign out" variant="secondary" onPress={onSignOut} busy={signingOut} />
           </View>
         </ScrollView>

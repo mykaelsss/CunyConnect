@@ -67,6 +67,11 @@ function RootNavigator() {
           name="edit-profile"
           options={{ presentation: 'modal', headerShown: true, title: 'Edit profile' }}
         />
+        <Stack.Screen
+          name="settings"
+          // Settings opens from the Profile tab; without this the back button reads "(tabs)".
+          options={{ headerShown: true, title: 'Settings', headerBackTitle: 'Profile' }}
+        />
       </Stack.Protected>
     </Stack>
   );
