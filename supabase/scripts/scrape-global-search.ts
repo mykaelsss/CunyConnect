@@ -12,17 +12,18 @@
 import { writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
+/** Global Search's subject codes to scrape: the same six at every Campus. Biology is too big for one search. */
+const subjects = ['PSYC', 'CMSC', 'MATH', 'ENGL', 'SOCI', 'ECON'];
+
 /** The Campuses to scrape, keyed by the short code `seed.sql` gives them. */
 const campuses = [
   {
     shortCode: 'HTR',
     institution: { id: 'HTR01', name: 'Hunter College' },
-    subjects: ['PSYC', 'CMSC', 'MATH', 'ENGL', 'SOCI', 'ECON'],
   },
   {
     shortCode: 'BMCC',
     institution: { id: 'BMC01', name: 'Borough of Manhattan CC' },
-    subjects: ['PSYC', 'CMSC', 'MATH', 'ENGL', 'SOCI', 'ECON'],
   },
 ];
 
@@ -55,33 +56,37 @@ type ScrapedSection = {
   meetings: Meeting[];
 };
 
-type ScrapedCourse = { subject: string; number: string; title: string; sections: ScrapedSection[] };
+/** A Course is identified within its Campus by catalog subject and number, such as PSYCH 10000. */
+type CourseKey = { subject: string; number: string };
+const sameCourse = (a: CourseKey, b: CourseKey) => a.subject === b.subject && a.number === b.number;
+
+type ScrapedCourse = CourseKey & { title: string; sections: ScrapedSection[] };
 
 type CampusCatalog = {
-  campus: string;
-  courses: { subject: string; number: string; title: string }[];
-  sections: (ScrapedSection & { term: string; subject: string; number: string })[];
+  campusShortCode: string;
+  courses: (CourseKey & { title: string })[];
+  sections: (ScrapedSection & CourseKey & { termName: string })[];
 };
 
 async function main() {
   const catalogs: CampusCatalog[] = [];
   for (const campus of campuses) {
-    const catalog: CampusCatalog = { campus: campus.shortCode, courses: [], sections: [] };
+    const catalog: CampusCatalog = { campusShortCode: campus.shortCode, courses: [], sections: [] };
     for (const term of terms) {
-      for (const subject of campus.subjects) {
+      for (const subject of subjects) {
         const session = await GlobalSearchSession.start(campus.institution, term.label);
         const courses = (await session.searchSubject(subject))
           .filter((course) => course.sections.length > 0)
           .sort((a, b) => a.number.localeCompare(b.number, 'en', { numeric: true }))
           .slice(0, maxCoursesPerSubject);
-        console.log(`${campus.shortCode} ${term.name} ${subject}: ${describe(courses)}`);
+        console.log(`${campus.shortCode} ${term.name} ${subject}: ${summarize(courses)}`);
 
         for (const course of courses) {
-          if (!catalog.courses.some((c) => c.subject === course.subject && c.number === course.number)) {
+          if (!catalog.courses.some((c) => sameCourse(c, course))) {
             catalog.courses.push({ subject: course.subject, number: course.number, title: course.title });
           }
           for (const section of course.sections) {
-            catalog.sections.push({ ...section, term: term.name, subject: course.subject, number: course.number });
+            catalog.sections.push({ ...section, termName: term.name, subject: course.subject, number: course.number });
           }
         }
       }
@@ -93,7 +98,7 @@ async function main() {
   console.log(`Wrote ${outputPath}`);
 }
 
-function describe(courses: ScrapedCourse[]): string {
+function summarize(courses: ScrapedCourse[]): string {
   const sections = courses.reduce((n, course) => n + course.sections.length, 0);
   return `${courses.length} Courses, ${sections} Sections`;
 }
@@ -199,7 +204,7 @@ function optionValue(html: string, selectName: string, label: string): string {
 function parseResults(html: string): ScrapedCourse[] {
   const courses: ScrapedCourse[] = [];
   for (const block of html.split(/<a id='imageDivLink\d+'/).slice(1)) {
-    const heading = text(block.match(/<\/a>([\s\S]*?)<\/span>/)?.[1] ?? '');
+    const heading = htmlToText(block.match(/<\/a>([\s\S]*?)<\/span>/)?.[1] ?? '');
     const match = heading.match(/^(\S+) (\S+) - (.+)$/);
     if (!match) {
       throw new Error(`Unexpected Course heading: "${heading}"`);
@@ -207,7 +212,7 @@ function parseResults(html: string): ScrapedCourse[] {
     const [, subject, number, title] = match;
     const sections = block.split('<tr>').slice(1).filter((row) => row.includes('data-label="Class"')).map(parseSection);
 
-    const existing = courses.find((c) => c.subject === subject && c.number === number);
+    const existing = courses.find((c) => sameCourse(c, { subject, number }));
     if (existing) {
       existing.sections.push(...sections);
     } else {
@@ -225,7 +230,7 @@ function parseSection(row: string): ScrapedSection {
     }
     return html;
   };
-  const lines = (label: string) => cell(label).split(/<br\s*\/?>/i).map(text);
+  const lines = (label: string) => cell(label).split(/<br\s*\/?>/i).map(htmlToText);
 
   const rooms = lines('Room');
   const meetings = lines('DaysAndTimes').flatMap((daysAndTimes, i): Meeting[] => {
@@ -237,7 +242,8 @@ function parseSection(row: string): ScrapedSection {
     if (!match) {
       throw new Error(`Unexpected meeting days and times: "${daysAndTimes}"`);
     }
-    const room = rooms[i] ?? rooms[0];
+    // One room line applies to every meeting; otherwise rooms line up with meetings.
+    const room = rooms.length === 1 ? rooms[0] : rooms[i];
     return [
       {
         days: match[1].match(/../g) as Weekday[],
@@ -253,10 +259,10 @@ function parseSection(row: string): ScrapedSection {
   ];
 
   return {
-    classNumber: Number(text(cell('Class'))),
-    sectionCode: text(cell('Section')).split(' ')[0],
+    classNumber: Number(htmlToText(cell('Class'))),
+    sectionCode: htmlToText(cell('Section')).split(' ')[0],
     instructor: instructors.length > 0 ? instructors.join(', ') : null,
-    instructionMode: toInstructionMode(text(cell('Instruction Mode'))),
+    instructionMode: toInstructionMode(htmlToText(cell('Instruction Mode'))),
     meetings,
   };
 }
@@ -276,7 +282,7 @@ function to24Hour(time: string): string {
 }
 
 /** Strips tags, decodes the entities Global Search uses and collapses whitespace. */
-function text(html: string): string {
+function htmlToText(html: string): string {
   return html
     .replace(/<[^>]*>/g, ' ')
     .replace(/&nbsp;/g, ' ')
@@ -290,23 +296,23 @@ function text(html: string): string {
 }
 
 function toSeedSql(catalogs: CampusCatalog[]): string {
-  const out = [
+  const lines = [
     '-- Courses and Sections from CUNY Global Class Search (https://globalsearch.cuny.edu).',
-    `-- Generated by scripts/scrape-global-search.ts on ${new Date().toISOString().slice(0, 10)}. Do not edit by hand:`,
+    '-- Generated by scripts/scrape-global-search.ts. Do not edit by hand:',
     '-- re-run `npm run seed:scrape` in supabase/ instead.',
     '-- Loaded after seed.sql, which creates the Campuses and Terms referenced here by short code and name.',
     '',
   ];
 
-  for (const { campus, courses, sections } of catalogs) {
-    out.push(
+  for (const { campusShortCode: campus, courses, sections } of catalogs) {
+    lines.push(
       `-- ${campus}: ${courses.length} Courses, ${sections.length} Sections`,
       'insert into public.courses (campus_id, subject, number, title)',
       'select campuses.id, v.subject, v.number, v.title',
       'from (values',
-      courses.map((c) => `  (${sql(c.subject)}, ${sql(c.number)}, ${sql(c.title)})`).join(',\n'),
+      courses.map((c) => `  (${sqlLiteral(c.subject)}, ${sqlLiteral(c.number)}, ${sqlLiteral(c.title)})`).join(',\n'),
       ') as v (subject, number, title)',
-      `join public.campuses on campuses.short_code = ${sql(campus)};`,
+      `join public.campuses on campuses.short_code = ${sqlLiteral(campus)};`,
       '',
       'insert into public.sections (course_id, campus_id, term_id, class_number, section_code, instructor, instruction_mode)',
       'select courses.id, courses.campus_id, terms.id, v.class_number, v.section_code, v.instructor, v.instruction_mode',
@@ -314,12 +320,12 @@ function toSeedSql(catalogs: CampusCatalog[]): string {
       sections
         .map(
           (s) =>
-            `  (${sql(s.term)}, ${sql(s.subject)}, ${sql(s.number)}, ${s.classNumber}, ` +
-            `${sql(s.sectionCode)}, ${sql(s.instructor)}, ${sql(s.instructionMode)})`,
+            `  (${sqlLiteral(s.termName)}, ${sqlLiteral(s.subject)}, ${sqlLiteral(s.number)}, ${s.classNumber}, ` +
+            `${sqlLiteral(s.sectionCode)}, ${sqlLiteral(s.instructor)}, ${sqlLiteral(s.instructionMode)})`,
         )
         .join(',\n'),
       ') as v (term, subject, number, class_number, section_code, instructor, instruction_mode)',
-      `join public.campuses on campuses.short_code = ${sql(campus)}`,
+      `join public.campuses on campuses.short_code = ${sqlLiteral(campus)}`,
       'join public.courses on courses.campus_id = campuses.id and courses.subject = v.subject and courses.number = v.number',
       'join public.terms on terms.name = v.term;',
       '',
@@ -330,24 +336,24 @@ function toSeedSql(catalogs: CampusCatalog[]): string {
         .flatMap((s) =>
           s.meetings.map(
             (m) =>
-              `  (${sql(s.term)}, ${s.classNumber}, array[${m.days.map(sql).join(', ')}], ` +
-              `${sql(m.startTime)}, ${sql(m.endTime)}, ${sql(m.room)})`,
+              `  (${sqlLiteral(s.termName)}, ${s.classNumber}, array[${m.days.map(sqlLiteral).join(', ')}], ` +
+              `${sqlLiteral(m.startTime)}, ${sqlLiteral(m.endTime)}, ${sqlLiteral(m.room)})`,
           ),
         )
         .join(',\n'),
       ') as v (term, class_number, days, start_time, end_time, room)',
-      `join public.campuses on campuses.short_code = ${sql(campus)}`,
+      `join public.campuses on campuses.short_code = ${sqlLiteral(campus)}`,
       'join public.terms on terms.name = v.term',
       'join public.sections on sections.campus_id = campuses.id and sections.term_id = terms.id',
       '  and sections.class_number = v.class_number;',
       '',
     );
   }
-  return out.join('\n');
+  return lines.join('\n');
 }
 
 /** A SQL literal for a string or null. */
-function sql(value: string | null): string {
+function sqlLiteral(value: string | null): string {
   return value === null ? 'null' : `'${value.replaceAll("'", "''")}'`;
 }
 

@@ -20,7 +20,7 @@ create policy "Signed-in Students can read Terms"
 create table public.courses (
   id uuid primary key default gen_random_uuid(),
   campus_id uuid not null references public.campuses (id) on delete cascade,
-  subject text not null check (subject ~ '^[A-Z&]{2,8}$'),
+  subject text not null check (subject ~ '^[A-Z0-9&-]+$'),
   number text not null check (length(trim(number)) > 0),
   title text not null check (length(trim(title)) > 0),
   unique (campus_id, subject, number)
