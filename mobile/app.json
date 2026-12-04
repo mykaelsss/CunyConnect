@@ -8,7 +8,8 @@
     "scheme": "cunyconnect",
     "userInterfaceStyle": "automatic",
     "ios": {
-      "icon": "./assets/expo.icon"
+      "icon": "./assets/expo.icon",
+      "bundleIdentifier": "com.anonymous.cuny-connect"
     },
     "android": {
       "adaptiveIcon": {
@@ -42,7 +43,8 @@
         }
       ],
       "expo-image",
-      "expo-sqlite"
+      "expo-sqlite",
+      "stream-chat-expo"
     ],
     "experiments": {
       "typedRoutes": true,

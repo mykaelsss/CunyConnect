@@ -6,7 +6,13 @@
     "strict": true,
     "noEmit": true,
     "skipLibCheck": true,
-    "types": ["node"]
+    "types": ["node"],
+    // Tests import server function modules, which Deno requires to name their .ts files.
+    "allowImportingTsExtensions": true,
+    // Deno's "npm:" imports resolve to the same packages in node_modules (see vitest.config.ts).
+    "paths": {
+      "npm:stream-chat@8": ["./node_modules/stream-chat"]
+    }
   },
   "include": ["tests/**/*.ts", "scripts/**/*.ts", "vitest.config.ts"]
 }
