@@ -2,8 +2,9 @@
 // and Direct Messages. Plain data, like a Rails fixtures file, so scripts/seed-demo-chats.ts can load it into
 // Supabase and Stream and tests/demo-chats.test.ts can check it hangs together. Everyone here is made up.
 //
-// Issue #11 seeds the wider demo (about 30 Students, Posts, the demo Transfer Student). Add Students and Sections
-// here when they should have chat history; the seed script picks them up.
+// Issue #11: about 30 Students across both Campuses, and the demo Transfer Student (`camila`) enrolled in Spring 2027
+// Hunter Sections. Feed Posts and comments live next door in feed.ts. Add Students and Sections here; the seed script
+// picks them up.
 
 export type StudentType = 'freshman' | 'transfer' | 'international' | 'returning_adult' | 'student_parent';
 
@@ -16,6 +17,8 @@ export type DemoStudent = {
   bio: string;
   studentType: StudentType;
   transferredFrom?: 'HTR' | 'BMCC';
+  /** A stock portrait from randomuser.me, like `women/44`. The seed script uploads it as the profile photo. */
+  photo: string;
 };
 
 /** A Section by its Campus, Term and class number: the same three things its Section Chat id is made from. */
@@ -33,6 +36,7 @@ const signInStudents = {
 /** Demo-only Students. The `demo.` emails make them easy to find, and no codes are ever sent to them. */
 const demoStudents = {
   priya: {
+    photo: 'women/68',
     email: 'demo.priya.natarajan@hunter.cuny.edu',
     campus: 'HTR',
     name: 'Priya Natarajan',
@@ -42,6 +46,7 @@ const demoStudents = {
     studentType: 'freshman',
   },
   marcus: {
+    photo: 'men/32',
     email: 'demo.marcus.bell@hunter.cuny.edu',
     campus: 'HTR',
     name: 'Marcus Bell',
@@ -52,6 +57,7 @@ const demoStudents = {
     transferredFrom: 'BMCC',
   },
   sofia: {
+    photo: 'women/44',
     email: 'demo.sofia.alvarez@hunter.cuny.edu',
     campus: 'HTR',
     name: 'Sofia Alvarez',
@@ -61,6 +67,7 @@ const demoStudents = {
     studentType: 'freshman',
   },
   jordan: {
+    photo: 'men/86',
     email: 'demo.jordan.kim@hunter.cuny.edu',
     campus: 'HTR',
     name: 'Jordan Kim',
@@ -70,6 +77,7 @@ const demoStudents = {
     studentType: 'international',
   },
   aaliyah: {
+    photo: 'women/79',
     email: 'demo.aaliyah.johnson@stu.bmcc.cuny.edu',
     campus: 'BMCC',
     name: 'Aaliyah Johnson',
@@ -79,6 +87,7 @@ const demoStudents = {
     studentType: 'freshman',
   },
   kevin: {
+    photo: 'men/75',
     email: 'demo.kevin.osei@stu.bmcc.cuny.edu',
     campus: 'BMCC',
     name: 'Kevin Osei',
@@ -88,6 +97,7 @@ const demoStudents = {
     studentType: 'returning_adult',
   },
   mei: {
+    photo: 'women/26',
     email: 'demo.mei.chen@stu.bmcc.cuny.edu',
     campus: 'BMCC',
     name: 'Mei Chen',
@@ -97,6 +107,7 @@ const demoStudents = {
     studentType: 'international',
   },
   diego: {
+    photo: 'men/46',
     email: 'demo.diego.ramos@stu.bmcc.cuny.edu',
     campus: 'BMCC',
     name: 'Diego Ramos',
@@ -104,6 +115,232 @@ const demoStudents = {
     classYear: 2028,
     bio: 'Dad of a very energetic four-year-old. I do my homework after bedtime.',
     studentType: 'student_parent',
+  },
+  // More Hunter Students, so Classmates lists and the Feed look busy.
+  nadia: {
+    photo: 'women/12',
+    email: 'demo.nadia.rahman@hunter.cuny.edu',
+    campus: 'HTR',
+    name: 'Nadia Rahman',
+    major: 'Biology',
+    classYear: 2029,
+    bio: 'Pre-med, lab rat, plant mom. Usually found in the science building.',
+    studentType: 'freshman',
+  },
+  tyler: {
+    photo: 'men/14',
+    email: 'demo.tyler.brooks@hunter.cuny.edu',
+    campus: 'HTR',
+    name: 'Tyler Brooks',
+    major: 'Film and Media Studies',
+    classYear: 2027,
+    bio: 'Making short films on a phone and a tripod. Always casting extras.',
+    studentType: 'freshman',
+  },
+  fatima: {
+    photo: 'women/90',
+    email: 'demo.fatima.diallo@hunter.cuny.edu',
+    campus: 'HTR',
+    name: 'Fatima Diallo',
+    major: 'Nursing',
+    classYear: 2028,
+    bio: 'From Dakar, now in Harlem. I speak French, Wolof and a little Spanish.',
+    studentType: 'international',
+  },
+  sam: {
+    photo: 'men/62',
+    email: 'demo.sam.goldberg@hunter.cuny.edu',
+    campus: 'HTR',
+    name: 'Sam Goldberg',
+    major: 'History',
+    classYear: 2027,
+    bio: 'Finishing the degree I started in 2009. Ask me about the Lower East Side.',
+    studentType: 'returning_adult',
+  },
+  luis: {
+    photo: 'men/22',
+    email: 'demo.luis.ortega@hunter.cuny.edu',
+    campus: 'HTR',
+    name: 'Luis Ortega',
+    major: 'Mathematics',
+    classYear: 2028,
+    bio: 'Proofs, chess and Bronx bodega sandwiches.',
+    studentType: 'freshman',
+  },
+  hannah: {
+    photo: 'women/33',
+    email: 'demo.hannah.park@hunter.cuny.edu',
+    campus: 'HTR',
+    name: 'Hannah Park',
+    major: 'Computer Science',
+    classYear: 2028,
+    bio: 'Women in CS club, hackathons, and too many browser tabs.',
+    studentType: 'freshman',
+  },
+  olivia: {
+    photo: 'women/57',
+    email: 'demo.olivia.brown@hunter.cuny.edu',
+    campus: 'HTR',
+    name: 'Olivia Brown',
+    major: 'Public Health',
+    classYear: 2027,
+    bio: 'Mom of twins. If I reply at 5am, that is my study time.',
+    studentType: 'student_parent',
+  },
+  ethan: {
+    photo: 'men/5',
+    email: 'demo.ethan.wright@hunter.cuny.edu',
+    campus: 'HTR',
+    name: 'Ethan Wright',
+    major: 'Economics',
+    classYear: 2029,
+    bio: 'First semester, first time living in the city. Recommendations welcome.',
+    studentType: 'freshman',
+  },
+  amara: {
+    photo: 'women/63',
+    email: 'demo.amara.okafor@hunter.cuny.edu',
+    campus: 'HTR',
+    name: 'Amara Okafor',
+    major: 'Political Science',
+    classYear: 2027,
+    bio: 'BMCC alum, now at Hunter. Student government and debate team.',
+    studentType: 'transfer',
+    transferredFrom: 'BMCC',
+  },
+  rafael: {
+    photo: 'men/36',
+    email: 'demo.rafael.santos@hunter.cuny.edu',
+    campus: 'HTR',
+    name: 'Rafael Santos',
+    major: 'Computer Science',
+    classYear: 2028,
+    bio: 'Transferring from BMCC in the spring. Already scoping out the CS lounge.',
+    studentType: 'transfer',
+    transferredFrom: 'BMCC',
+  },
+  // The demo Transfer Student the presenter signs in as: moving from BMCC to Hunter for Spring 2027.
+  camila: {
+    photo: 'women/21',
+    email: 'demo.camila.reyes@hunter.cuny.edu',
+    campus: 'HTR',
+    name: 'Camila Reyes',
+    major: 'Computer Science',
+    classYear: 2028,
+    bio: 'Finished my associate degree at BMCC and starting at Hunter this spring. Looking for study buddies!',
+    studentType: 'transfer',
+    transferredFrom: 'BMCC',
+  },
+  // More BMCC Students.
+  jasmine: {
+    photo: 'women/9',
+    email: 'demo.jasmine.lee@stu.bmcc.cuny.edu',
+    campus: 'BMCC',
+    name: 'Jasmine Lee',
+    major: 'Nursing',
+    classYear: 2027,
+    bio: 'Future ER nurse. Anatomy flashcards on every subway ride.',
+    studentType: 'freshman',
+  },
+  andre: {
+    photo: 'men/52',
+    email: 'demo.andre.williams@stu.bmcc.cuny.edu',
+    campus: 'BMCC',
+    name: 'Andre Williams',
+    major: 'Criminal Justice',
+    classYear: 2028,
+    bio: 'Brooklyn born. Basketball after class, law school someday.',
+    studentType: 'freshman',
+  },
+  grace: {
+    photo: 'women/48',
+    email: 'demo.grace.mensah@stu.bmcc.cuny.edu',
+    campus: 'BMCC',
+    name: 'Grace Mensah',
+    major: 'Accounting',
+    classYear: 2027,
+    bio: 'From Accra. Numbers make sense to me; NYC winters do not.',
+    studentType: 'international',
+  },
+  tuan: {
+    photo: 'men/41',
+    email: 'demo.tuan.nguyen@stu.bmcc.cuny.edu',
+    campus: 'BMCC',
+    name: 'Tuan Nguyen',
+    major: 'Computer Science',
+    classYear: 2028,
+    bio: 'Learning Python, building Discord bots, eating pho.',
+    studentType: 'freshman',
+  },
+  maria: {
+    photo: 'women/37',
+    email: 'demo.maria.gonzalez@stu.bmcc.cuny.edu',
+    campus: 'BMCC',
+    name: 'María González',
+    major: 'Early Childhood Education',
+    classYear: 2027,
+    bio: 'Two kids, one degree in progress. Hablo español también.',
+    studentType: 'student_parent',
+  },
+  daniel: {
+    photo: 'men/18',
+    email: 'demo.daniel.cohen@stu.bmcc.cuny.edu',
+    campus: 'BMCC',
+    name: 'Daniel Cohen',
+    major: 'Video Arts and Technology',
+    classYear: 2028,
+    bio: 'Editing everything. Looking for people to film with.',
+    studentType: 'freshman',
+  },
+  zara: {
+    photo: 'women/15',
+    email: 'demo.zara.ahmed@stu.bmcc.cuny.edu',
+    campus: 'BMCC',
+    name: 'Zara Ahmed',
+    major: 'Health Information Technology',
+    classYear: 2027,
+    bio: 'Spreadsheets and hospital records. Weirdly into both.',
+    studentType: 'freshman',
+  },
+  robert: {
+    photo: 'men/67',
+    email: 'demo.robert.jackson@stu.bmcc.cuny.edu',
+    campus: 'BMCC',
+    name: 'Robert Jackson',
+    major: 'Business Administration',
+    classYear: 2027,
+    bio: 'Army veteran back in school. Planning to open a small business.',
+    studentType: 'returning_adult',
+  },
+  lena: {
+    photo: 'women/71',
+    email: 'demo.lena.petrova@stu.bmcc.cuny.edu',
+    campus: 'BMCC',
+    name: 'Lena Petrova',
+    major: 'Mathematics',
+    classYear: 2028,
+    bio: 'From Sofia, Bulgaria. Calculus tutor and amateur baker.',
+    studentType: 'international',
+  },
+  chris: {
+    photo: 'men/28',
+    email: 'demo.chris.taylor@stu.bmcc.cuny.edu',
+    campus: 'BMCC',
+    name: 'Chris Taylor',
+    major: 'Engineering Science',
+    classYear: 2028,
+    bio: 'Robotics club. Will fix your bike for a coffee.',
+    studentType: 'freshman',
+  },
+  yasmin: {
+    photo: 'women/82',
+    email: 'demo.yasmin.haddad@stu.bmcc.cuny.edu',
+    campus: 'BMCC',
+    name: 'Yasmin Haddad',
+    major: 'Liberal Arts',
+    classYear: 2027,
+    bio: 'Poetry open mics on Thursdays. Hoping to transfer to Hunter for English.',
+    studentType: 'freshman',
   },
 } satisfies Record<string, DemoStudent>;
 
@@ -122,7 +359,7 @@ export type DemoSectionChat = { section: DemoSection; members: StudentKey[]; mes
 export const SECTION_CHATS: DemoSectionChat[] = [
   {
     section: { campus: 'HTR', term: 'Fall 2026', classNumber: 6039, label: 'PSYCH 10000' },
-    members: ['test', 'priya', 'sofia', 'jordan', 'marcus'],
+    members: ['test', 'priya', 'sofia', 'jordan', 'marcus', 'nadia', 'ethan', 'fatima', 'olivia'],
     messages: [
       { from: 'priya', text: 'Hi everyone! Is anyone else starting the study guide for the midterm?', minutesAgo: 2 * DAY },
       { from: 'jordan', text: 'Just started. Chapter 4 on memory is a lot 😅', minutesAgo: 2 * DAY - 12 },
@@ -138,7 +375,7 @@ export const SECTION_CHATS: DemoSectionChat[] = [
   },
   {
     section: { campus: 'HTR', term: 'Fall 2026', classNumber: 6018, label: 'CSCI 12700' },
-    members: ['test', 'marcus', 'jordan', 'priya'],
+    members: ['test', 'marcus', 'jordan', 'priya', 'hannah', 'luis', 'tyler'],
     messages: [
       { from: 'marcus', text: 'Anyone stuck on project 3? My loop never stops 🙃', minutesAgo: DAY + 5 * HOUR },
       { from: 'jordan', text: 'Check that you update the counter inside the loop. That got me too.', minutesAgo: DAY + 4 * HOUR },
@@ -151,7 +388,7 @@ export const SECTION_CHATS: DemoSectionChat[] = [
   },
   {
     section: { campus: 'HTR', term: 'Fall 2026', classNumber: 8919, label: 'ENGL 12000' },
-    members: ['test', 'sofia', 'priya'],
+    members: ['test', 'sofia', 'priya', 'sam', 'amara'],
     messages: [
       { from: 'sofia', text: 'Peer review partners for the essay draft? I can swap with anyone this weekend.', minutesAgo: DAY + 6 * HOUR },
       { from: 'priya', text: "I'll swap with you! My thesis still needs work though 😬", minutesAgo: DAY + 5 * HOUR },
@@ -162,7 +399,7 @@ export const SECTION_CHATS: DemoSectionChat[] = [
   },
   {
     section: { campus: 'BMCC', term: 'Fall 2026', classNumber: 26108, label: 'CSC 110' },
-    members: ['other', 'aaliyah', 'mei', 'diego', 'kevin'],
+    members: ['other', 'aaliyah', 'mei', 'diego', 'kevin', 'tuan', 'chris', 'daniel'],
     messages: [
       { from: 'aaliyah', text: 'Hey all! Does anyone want to form a study group for the programming exam?', minutesAgo: 2 * DAY + 2 * HOUR },
       { from: 'kevin', text: "Yes please. It's been a while since I've done anything like this.", minutesAgo: 2 * DAY + HOUR },
@@ -178,7 +415,7 @@ export const SECTION_CHATS: DemoSectionChat[] = [
   },
   {
     section: { campus: 'BMCC', term: 'Fall 2026', classNumber: 24002, label: 'ENG 101' },
-    members: ['other', 'kevin', 'diego', 'aaliyah'],
+    members: ['other', 'kevin', 'diego', 'aaliyah', 'yasmin', 'robert', 'jasmine'],
     messages: [
       { from: 'kevin', text: 'Has anyone picked a topic for the argument essay yet?', minutesAgo: DAY + 8 * HOUR },
       { from: 'aaliyah', text: "I'm writing about free public Wi-Fi in the subway.", minutesAgo: DAY + 7 * HOUR },
@@ -189,13 +426,51 @@ export const SECTION_CHATS: DemoSectionChat[] = [
   },
   {
     section: { campus: 'BMCC', term: 'Fall 2026', classNumber: 24560, label: 'MAT 150' },
-    members: ['other', 'mei', 'aaliyah'],
+    members: ['other', 'mei', 'aaliyah', 'lena', 'grace', 'zara', 'andre', 'maria'],
     messages: [
       { from: 'aaliyah', text: 'Can someone explain standard deviation like I am five? 😅', minutesAgo: DAY + 3 * HOUR },
       { from: 'mei', text: 'It tells you how spread out the numbers are. Small means they bunch near the average, big means they are all over the place.', minutesAgo: DAY + 2 * HOUR },
       { from: 'aaliyah', text: 'Oh that is so much clearer than the textbook.', minutesAgo: DAY + 2 * HOUR - 5 },
       { from: 'other', text: 'The practice quiz is up now, by the way. Due Friday.', minutesAgo: 7 * HOUR },
       { from: 'mei', text: 'Thanks for the heads up!', minutesAgo: 7 * HOUR - 8 },
+    ],
+  },
+  // Spring 2027 at Hunter: the demo Transfer Student's next-semester Sections, with future Classmates already there.
+  {
+    section: { campus: 'HTR', term: 'Spring 2027', classNumber: 2694, label: 'CSCI 13500' },
+    members: ['camila', 'rafael', 'hannah', 'marcus', 'luis'],
+    messages: [
+      { from: 'rafael', text: 'Who else is taking 135 with Maryash in the spring? 👋', minutesAgo: DAY + 9 * HOUR },
+      { from: 'hannah', text: 'Me! Heard the projects are tough but you learn a ton of C++.', minutesAgo: DAY + 8 * HOUR },
+      { from: 'marcus', text: 'Took 127 this fall. Start the labs early and use the tutoring center, seriously.', minutesAgo: DAY + 7 * HOUR },
+      { from: 'luis', text: 'Anyone want to set up a study group before the term starts?', minutesAgo: 10 * HOUR },
+      { from: 'rafael', text: "Count me in. I'm coming from BMCC so this is all new.", minutesAgo: 9 * HOUR },
+    ],
+  },
+  {
+    section: { campus: 'HTR', term: 'Spring 2027', classNumber: 3251, label: 'CSCI 15000' },
+    members: ['camila', 'hannah', 'luis', 'jordan'],
+    messages: [
+      { from: 'luis', text: 'Discrete structures in the spring, anyone? I can share my proofs notes from MATH 125.', minutesAgo: 20 * HOUR },
+      { from: 'hannah', text: 'Yes please! Proofs scare me a little.', minutesAgo: 19 * HOUR },
+      { from: 'jordan', text: "Let's do a winter break warm-up session in January.", minutesAgo: 6 * HOUR },
+    ],
+  },
+  {
+    section: { campus: 'HTR', term: 'Spring 2027', classNumber: 1572, label: 'PSYCH 15000' },
+    members: ['camila', 'priya', 'nadia', 'olivia', 'amara'],
+    messages: [
+      { from: 'priya', text: 'Human Development next semester! Anyone have the textbook from a previous term?', minutesAgo: DAY + 2 * HOUR },
+      { from: 'olivia', text: 'I can lend mine. Watching my twins grow up counts as extra credit, right? 😂', minutesAgo: DAY + HOUR },
+      { from: 'amara', text: 'Ha! I heard Professor Schnieder is great. Excited for this one.', minutesAgo: 4 * HOUR },
+    ],
+  },
+  {
+    section: { campus: 'HTR', term: 'Spring 2027', classNumber: 2976, label: 'ENGL 22000' },
+    members: ['camila', 'sofia', 'sam'],
+    messages: [
+      { from: 'sofia', text: 'Anyone else in 220 this spring? I tutor at the Writing Center if you need help with essays.', minutesAgo: 15 * HOUR },
+      { from: 'sam', text: 'I am! First English class in about fifteen years, so I will take you up on that.', minutesAgo: 14 * HOUR },
     ],
   },
 ];
@@ -235,6 +510,15 @@ export const DIRECT_MESSAGES: DemoDirectMessage[] = [
     messages: [
       { from: 'kevin', text: 'Thanks for sharing your notes last week. They really helped!', minutesAgo: 3 * HOUR },
       { from: 'other', text: "Anytime! Let me know if you want this week's too.", minutesAgo: 2 * HOUR },
+    ],
+  },
+  {
+    between: ['camila', 'marcus'],
+    messages: [
+      { from: 'camila', text: 'Hi Marcus! I saw you also came from BMCC. I start at Hunter in the spring.', minutesAgo: 30 * HOUR },
+      { from: 'marcus', text: 'Welcome! Check your transfer credits on CUNYfirst early, and join the CS Discord.', minutesAgo: 29 * HOUR },
+      { from: 'camila', text: 'Thank you! Are you taking 135 too? I see you in the class chat.', minutesAgo: 28 * HOUR },
+      { from: 'marcus', text: "Yep. Let's be lab partners 🤝", minutesAgo: 27 * HOUR },
     ],
   },
 ];
