@@ -52,7 +52,7 @@ export default function ProfileTab() {
 
   return (
     <ThemedView style={styles.screen}>
-      <SafeAreaView style={styles.screen} edges={['top']}>
+      <SafeAreaView style={styles.screen} edges={['top', 'bottom']}>
         <ScrollView
           contentContainerStyle={styles.content}
           keyboardShouldPersistTaps="handled"
@@ -135,6 +135,7 @@ const styles = StyleSheet.create({
     alignSelf: 'center',
     gap: Spacing.four,
     padding: Spacing.three,
+    paddingBottom: Spacing.five,
   },
   actions: {
     gap: Spacing.one,
