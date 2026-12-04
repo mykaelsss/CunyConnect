@@ -27,6 +27,10 @@ _Avoid_: Student category, persona
 A Student whose Student Type is transfer, optionally recording the Campus they transferred from.
 _Avoid_: Transfer, transferee
 
+**Preferred Language**:
+The language a Student chooses to read CUNY Connect in, which may differ from the language other Students write in.
+_Avoid_: Locale, native language
+
 ### Classes
 
 **Term**:
@@ -45,6 +49,10 @@ _Avoid_: Class
 Another Student enrolled in the same Section.
 Students taking a different Section of the same Course are not Classmates.
 _Avoid_: Peer, coursemate
+
+**Schedule**:
+The set of Sections a Student is enrolled in for one Term, including their meeting times.
+_Avoid_: Timetable, class list
 
 ### Social
 
@@ -73,6 +81,16 @@ _Avoid_: Organization, group, society
 ### Sharing
 
 **Class Resource**:
-Something a Student shares to help others in a Course, such as notes, a syllabus, a link to a free open textbook, or a used-book listing.
+Something a Student shares to help others in a Course, such as notes, a syllabus, a link to an Open Textbook, or a used-book listing.
 Copyrighted textbook files are never Class Resources.
 _Avoid_: Material, file
+
+**Open Textbook**:
+A textbook that its authors have published under an open license, so anyone may read, download and share it for free.
+_Avoid_: Free textbook, OER, PDF copy
+
+### Assistant
+
+**Assistant**:
+The AI helper inside CUNY Connect that answers a Student's questions and carries out actions for them, only ever with that Student's own permissions.
+_Avoid_: Bot, chatbot, AI, agent
