@@ -4,7 +4,7 @@ import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/button';
-import { PostGrid } from '@/components/post-grid';
+import { PostCard } from '@/components/feed-post';
 import { StudentProfile } from '@/components/student-profile';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
@@ -19,8 +19,18 @@ import { useSignedInStudent } from '@/lib/session';
 export default function ProfileTab() {
   const student = useSignedInStudent();
   const theme = useTheme();
-  const { posts, busy, hasMore, error: postsError, reload, loadOlder } =
-    usePosts({ authorId: student?.id, fallbackError: 'Could not load your Posts.' });
+  const {
+    posts,
+    busy,
+    hasMore,
+    error: postsError,
+    reload,
+    loadOlder,
+    updatePost,
+    removePost,
+    draftFor,
+    setDraftFor,
+  } = usePosts({ authorId: student?.id, fallbackError: 'Could not load your Posts.' });
   const [signingOut, setSigningOut] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -76,7 +86,19 @@ export default function ProfileTab() {
               </View>
             )}
 
-            {posts.length > 0 && <PostGrid posts={posts} />}
+            <View>
+              {posts.map((post) => (
+                <PostCard
+                  key={post.id}
+                  post={post}
+                  studentId={student.id}
+                  onChange={updatePost}
+                  onDelete={removePost}
+                  draft={draftFor(post.id)}
+                  setDraft={setDraftFor(post.id)}
+                />
+              ))}
+            </View>
 
             {posts.length === 0 && !postsError && (
               <View style={styles.postsMessage}>

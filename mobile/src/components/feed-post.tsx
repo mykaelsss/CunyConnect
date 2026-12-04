@@ -38,6 +38,26 @@ function openAuthor(id: string) {
   router.push({ pathname: '/student/[id]', params: { id } });
 }
 
+/** The "…" button that opens the menu with Delete, on a Post or comment the Student may delete. */
+function MoreButton({ label, disabled, onPress }: { label: string; disabled: boolean; onPress: () => void }) {
+  const theme = useTheme();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={{ disabled }}
+      disabled={disabled}
+      onPress={onPress}
+      style={({ pressed }) => [styles.more, pressed && styles.pressed]}>
+      <SymbolView
+        name={{ ios: 'ellipsis', android: 'more_horiz', web: 'more_horiz' }}
+        size={17}
+        tintColor={theme.textSecondary}
+      />
+    </Pressable>
+  );
+}
+
 export function PostCard({
   post,
   studentId,
@@ -45,7 +65,6 @@ export function PostCard({
   onDelete,
   draft,
   setDraft,
-  commentsOpen = false,
 }: {
   post: FeedPost;
   studentId: string;
@@ -54,14 +73,12 @@ export function PostCard({
   onDelete: (id: string) => void;
   draft: string;
   setDraft: (text: string) => void;
-  /** Whether the comments start open, as on the Post screen. */
-  commentsOpen?: boolean;
 }) {
   const theme = useTheme();
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
-  const [showComments, setShowComments] = useState(commentsOpen || Boolean(draft));
+  const [showComments, setShowComments] = useState(Boolean(draft));
   const isAuthor = post.author.id === studentId;
   const authorName = post.author.name ?? 'Student';
   const initials = authorName
@@ -117,7 +134,7 @@ export function PostCard({
     const confirmed = await confirmDestructive(
       'Delete this Post?',
       'Its likes and comments will be deleted too. You can’t undo this.',
-      'Delete',
+      'Delete Post',
     );
     if (!confirmed) return;
     await deletePost(post);
@@ -125,7 +142,7 @@ export function PostCard({
   }
 
   async function removeComment(commentId: string) {
-    const confirmed = await confirmDestructive('Delete this comment?', 'You can’t undo this.', 'Delete');
+    const confirmed = await confirmDestructive('Delete this comment?', 'You can’t undo this.', 'Delete comment');
     if (!confirmed) return;
     await deleteComment(commentId);
     onChange(post.id, (current) =>
@@ -180,6 +197,13 @@ export function PostCard({
           accessibilityLabel={new Date(post.created_at).toLocaleString()}>
           {timestamp(post.created_at)}
         </ThemedText>
+        {isAuthor && (
+          <MoreButton
+            label="More options for this Post"
+            disabled={busy}
+            onPress={() => act(removePost)}
+          />
+        )}
       </View>
       <ThemedText style={styles.body}>{post.body}</ThemedText>
       {post.photoUrl && (
@@ -232,24 +256,6 @@ export function PostCard({
               : 'Comment'}
           </ThemedText>
         </Pressable>
-        {isAuthor && (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Delete post"
-            accessibilityState={{ disabled: busy }}
-            disabled={busy}
-            onPress={() => act(removePost)}
-            style={({ pressed }) => [styles.action, styles.trailing, pressed && styles.pressed]}>
-            <SymbolView
-              name={{ ios: 'trash', android: 'delete', web: 'delete' }}
-              size={17}
-              tintColor={theme.textSecondary}
-            />
-            <ThemedText type="small" themeColor="textSecondary">
-              Delete
-            </ThemedText>
-          </Pressable>
-        )}
       </View>
       {showComments && (
         <View style={[styles.thread, { borderColor: theme.backgroundSelected }]}>
@@ -265,18 +271,11 @@ export function PostCard({
                 <ThemedText>{item.body}</ThemedText>
               </View>
               {(isAuthor || item.author.id === studentId) && (
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel={`Delete comment by ${item.author.name ?? 'Student'}`}
-                  accessibilityState={{ disabled: busy }}
+                <MoreButton
+                  label={`More options for the comment by ${item.author.name ?? 'Student'}`}
                   disabled={busy}
-                  hitSlop={8}
                   onPress={() => act(() => removeComment(item.id))}
-                  style={({ pressed }) => [styles.replyDelete, pressed && styles.pressed]}>
-                  <ThemedText type="small" themeColor="textSecondary">
-                    Delete
-                  </ThemedText>
-                </Pressable>
+                />
               )}
             </View>
           ))}
@@ -346,10 +345,9 @@ const styles = StyleSheet.create({
   action: { minHeight: 44, minWidth: 44, flexDirection: 'row', alignItems: 'center', gap: 7 },
   pressed: { opacity: 0.65 },
   thread: { gap: 12, borderLeftWidth: 2, marginVertical: 8, paddingLeft: 12 },
-  reply: { flexDirection: 'row', alignItems: 'flex-start', gap: 12 },
+  reply: { flexDirection: 'row', alignItems: 'flex-start', gap: 4 },
   replyText: { flex: 1, gap: 2 },
-  replyDelete: { minHeight: 32, justifyContent: 'center' },
-  trailing: { marginLeft: 'auto' },
+  more: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', marginRight: -12 },
   composer: { flexDirection: 'row', alignItems: 'flex-end', borderRadius: 14 },
   input: {
     flex: 1,

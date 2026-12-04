@@ -13,11 +13,11 @@ function olderThan({ created_at, id }: Cursor) {
 
 /**
  * A page of Posts on the Student's Home Campus, newest first, starting after `before` if given.
- * With `authorId`, only the Posts that Student wrote, as shown on their profile; with `postId`, just that Post.
+ * With `authorId`, only the Posts that Student wrote, as shown on their profile.
  */
 export async function loadPosts(
   student: Student,
-  { before, authorId, postId }: { before?: Cursor; authorId?: string; postId?: string } = {},
+  { before, authorId }: { before?: Cursor; authorId?: string } = {},
 ) {
   let query = supabase
     .from('posts')
@@ -38,9 +38,6 @@ export async function loadPosts(
   }
   if (authorId) {
     query = query.eq('author_id', authorId);
-  }
-  if (postId) {
-    query = query.eq('id', postId);
   }
   const { data } = await query.throwOnError();
   const paths = data.flatMap((post) => (post.photo_path ? [post.photo_path] : []));
@@ -83,11 +80,6 @@ export async function publishPost(student: Student, body: string, photo: PickedP
     if (path && result.status >= 400 && result.status < 500) await photos.remove([path]);
     throw result.error;
   }
-}
-
-/** One Post, or null if it was deleted. */
-export async function loadPost(student: Student, postId: string): Promise<FeedPost | null> {
-  return (await loadPosts(student, { postId }))[0] ?? null;
 }
 
 /** Deletes the signed-in Student's own Post, with its likes and comments, then its photo. */
