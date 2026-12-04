@@ -29,7 +29,11 @@ See [ADR 0001](docs/adr/0001-chat-on-stream-membership-in-supabase.md) for the r
 ## Status
 
 Early development.
-The app opens to a Campus picker backed by local Supabase, with placeholder tabs for Campus Feed, Chats, My Sections and Profile.
+A Student picks their Home Campus, signs up with a 6-digit code emailed to their CUNY address, creates a password, and sets up a profile they can edit later from the Profile tab.
+After that they sign in with their email and password, or have a code emailed to them instead.
+A forgotten password is reset with an emailed code.
+In My Sections they find their Home Campus's Courses by subject and number, add the Sections they are enrolled in for Fall 2026 or Spring 2027, and see their Classmates in each.
+The Campus Feed and Chats tabs are still placeholders.
 
 ## Getting started
 
@@ -50,7 +54,9 @@ cd ../mobile && npm install && cp .env.example .env
 
 `npm run db:start` starts local Supabase in Docker, applies the migrations and loads `supabase/seed.sql`.
 Copy the publishable key from its output (or from `npx supabase status` in `supabase/`) into `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY` in `mobile/.env`.
-On a real phone, also change `EXPO_PUBLIC_SUPABASE_URL` to your computer's LAN IP address, since `127.0.0.1` would point at the phone itself.
+Leave `EXPO_PUBLIC_SUPABASE_URL` as `127.0.0.1`, even on a real phone.
+In development the app swaps it for the address of the computer running the dev server, since `127.0.0.1` on a phone is the phone itself.
+The phone needs to be on the same network as your computer, and tunnel mode (`npx expo start --tunnel`) does not reach local Supabase.
 
 Server function secrets (the Stream API secret, and later the Claude API key) go in `supabase/functions/.env`, copied from `supabase/functions/.env.example`.
 Every `.env` file is gitignored; only the `.env.example` files are committed.
@@ -64,6 +70,27 @@ cd mobile && npm start
 Press `i` to open the iOS simulator, or scan the QR code with Expo Go on a phone.
 Local Supabase must be running (`npm run db:start` in `supabase/`).
 
+Local Supabase sends no real email.
+Sign-up, sign-in and password reset codes land in Mailpit at http://127.0.0.1:54324, for any address ending in `cuny.edu`.
+The seeded Students are `test.student@hunter.cuny.edu` and `other.student@stu.bmcc.cuny.edu`, and both have the password `cuny-connect-local`.
+To skip signing in, tap "Sign in as the test Student (dev only)" on the first screen.
+It only appears in development builds that use local Supabase.
+
+### Hosted Supabase
+
+Signing up and signing in depend on Auth settings that `supabase/config.jsonc` applies locally but a hosted project needs set by hand in the Supabase dashboard:
+
+- **Authentication > Hooks:** add a Before User Created hook that calls the Postgres function `public.check_new_student_sign_up`.
+  It rejects emails outside `cuny.edu` and sign-ups without a valid Home Campus.
+- **Authentication > Sign In / Providers > Email:** turn on Confirm email, so a new Student only exists once they enter their code.
+  Set the minimum password length to 8.
+- **Authentication > Emails:** set both the Confirm signup and Magic Link templates to the contents of `supabase/templates/sign-in-code.html`, with the subject `{{ .Token }} is your CUNY Connect code`.
+  Set the Reset Password template to the contents of `supabase/templates/password-reset-code.html`, with the subject `{{ .Token }} is your CUNY Connect password reset code`.
+  The default templates send a link, and the app only accepts the 6-digit code.
+
+The migrations need no dashboard step.
+They include the trigger that records when a Student has chosen a password, which is how the app knows to ask a new Student to create one.
+
 ### Run the tests
 
 ```sh
@@ -71,7 +98,7 @@ cd supabase && npm test
 ```
 
 This starts local Supabase if needed, applies any new migrations, and runs the tests in `supabase/tests/`.
-Each test signs in as a Student from `seed.sql` and calls the backend the same way the app does.
+Each test signs in as a Student from `seed.sql`, or signs up a new one with an emailed code, and calls the backend the same way the app does.
 
 ### Other commands
 
@@ -80,9 +107,40 @@ Each test signs in as a Student from `seed.sql` and calls the backend the same w
 | `supabase/` | `npm run db:reset`  | Rebuilds the local database from the migrations and `seed.sql`.     |
 | `supabase/` | `npm run db:stop`   | Stops local Supabase.                                                |
 | `supabase/` | `npm run gen:types` | Regenerates `mobile/src/lib/database.types.ts` from the local schema. |
+| `supabase/` | `npm run seed:scrape` | Re-scrapes Courses and Sections from CUNY Global Class Search into `supabase/seeds/global-search.sql`. |
 | `supabase/` | `npm run typecheck` | Typechecks the tests.                                                |
 | `mobile/`   | `npm run typecheck` | Typechecks the app.                                                  |
 | `mobile/`   | `npm run lint`      | Lints the app.                                                       |
+
+### Course and Section data
+
+Real Courses and Sections for Hunter and BMCC, for Fall 2026 and Spring 2027, come from the public [CUNY Global Class Search](https://globalsearch.cuny.edu/CFGlobalSearchTool/search.jsp).
+They live in `supabase/seeds/global-search.sql`, which `npm run db:reset` loads after `supabase/seed.sql`, so there is nothing to do by hand.
+
+To refresh them, for example when Global Search publishes changes:
+
+```sh
+cd supabase && npm run seed:scrape && npm run db:reset
+```
+
+The scraper is `supabase/scripts/scrape-global-search.ts` and needs Node.js 22.18 or later, which runs TypeScript directly.
+It takes about a minute, pausing between requests to be gentle with CUNY's servers.
+The Campuses, Terms and subjects it scrapes, and how many Courses per subject it keeps, are constants at the top of the file.
+Global Search refuses subjects with too many Sections in one search (Biology, for example); the scraper stops with an error naming the subject, so pick another.
+A scrape can change the seeded Sections, so check `npm test` afterwards: one test names a specific Section from Global Search.
+
+### Server functions
+
+Server functions live in `supabase/functions/`, one folder per function, and run on Supabase's Deno edge runtime.
+Local Supabase serves them as soon as it starts, at `http://127.0.0.1:54321/functions/v1/<name>`; the app calls them with `supabase.functions.invoke`.
+Edits to a function take effect on the next request, but a new function folder only appears after `npm run db:stop && npm run db:start`.
+
+| Function         | What it does                                                         |
+| ---------------- | -------------------------------------------------------------------- |
+| `add-section`    | Enrolls the calling Student in a Section on their Home Campus.       |
+| `remove-section` | Takes the calling Student out of a Section.                          |
+
+Section enrollment only changes through these functions, so Section Chat membership on Stream can follow it (see [ADR 0001](docs/adr/0001-chat-on-stream-membership-in-supabase.md)).
 
 ## Project docs
 

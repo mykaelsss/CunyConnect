@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 
+import { errorMessage } from './error-message';
 import { supabase } from './supabase';
 
 export type Campus = {
@@ -37,7 +38,7 @@ export function useCampuses() {
         !cancelled &&
         setState({
           status: 'error',
-          message: error instanceof Error ? error.message : 'Something went wrong.',
+          message: errorMessage(error, 'Something went wrong.'),
         }),
     );
     return () => {

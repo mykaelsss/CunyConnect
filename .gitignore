@@ -1,4 +1,10 @@
 .env
+
+.env.*
+!.env.example
+!/mobile/.env.local.example
+
+main
 node_modules/
 .vscode/
 supabase/snippets/
