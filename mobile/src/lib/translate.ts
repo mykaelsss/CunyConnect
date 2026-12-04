@@ -13,10 +13,13 @@ function deviceLanguage(): string {
   return Intl.DateTimeFormat().resolvedOptions().locale ?? 'en';
 }
 
+/** What the app can translate: a chat message, a Campus Feed Post or a comment. */
+export type TranslationTarget = { messageId: string } | { postId: string } | { commentId: string };
+
 /** Asks the translate-message server function (Claude runs there, so its key never ships in the app). */
-async function fetchTranslation(messageId: string): Promise<string> {
+export async function fetchTranslation(target: TranslationTarget): Promise<string> {
   const { data, error } = await supabase.functions.invoke<{ translatedText: string }>('translate-message', {
-    body: { messageId, language: deviceLanguage() },
+    body: { ...target, language: deviceLanguage() },
   });
   if (error instanceof FunctionsHttpError) {
     const body = await error.context.json().catch(() => null);
@@ -53,7 +56,7 @@ export function withTranslate(defaults: (params: MessageActionsParams) => Messag
         type: 'standard',
         action: async () => {
           try {
-            const translated = await fetchTranslation(message.id);
+            const translated = await fetchTranslation({ messageId: message.id });
             updateMessage({
               ...message,
               text: `${translated}\n\n_Translated · hold for original_`,
