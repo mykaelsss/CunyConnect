@@ -2,12 +2,16 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useMemo } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Channel, MessageComposer, MessageList, useChatContext } from 'stream-chat-expo';
+import { Channel, MessageComposer, MessageList, messageActions, useChatContext } from 'stream-chat-expo';
 
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Spacing } from '@/constants/theme';
 import { WithChat } from '@/lib/chat';
+import { withTranslate } from '@/lib/translate';
+
+/** Stream's long-press menu plus Translate (#17). Defined once, so Channel gets the same function every render. */
+const messageActionsWithTranslate = withTranslate(messageActions);
 
 /** One conversation. The route is /chat/messaging:test-chat, like /chats/:cid in Rails routes. */
 export default function ChatScreen() {
@@ -41,7 +45,7 @@ function Conversation({ cid }: { cid: string }) {
           {(channel.data as { name?: string } | undefined)?.name ?? 'Chat'}
         </ThemedText>
       </View>
-      <Channel channel={channel}>
+      <Channel channel={channel} messageActions={messageActionsWithTranslate}>
         <MessageList />
         <MessageComposer />
       </Channel>
