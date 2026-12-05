@@ -5,33 +5,47 @@ import { useTheme } from '@/hooks/use-theme';
 import type { Translation } from '@/lib/translate';
 
 /** A translation shown under the original text (#17): a thin line, a "Translated" label, then the translation. */
-export function TranslationBlock({ translation }: { translation: Translation }) {
+export function TranslationBlock({
+  translation,
+  bubble,
+}: {
+  translation: Translation;
+  bubble?: 'incoming' | 'outgoing';
+}) {
   const theme = useTheme();
+  const outgoing = bubble === 'outgoing';
+  const labelColor = outgoing ? 'onAccent' : 'textSecondary';
   return (
     <View
-      style={[styles.block, { borderTopColor: theme.backgroundSelected }]}
+      style={[
+        styles.block,
+        bubble && styles.bubble,
+        { borderTopColor: outgoing ? theme.onAccent : theme.backgroundSelected },
+      ]}
       accessibilityLiveRegion="polite">
       {translation.status === 'loading' && (
-        <ThemedText type="small" themeColor="textSecondary">
+        <ThemedText type="small" themeColor={labelColor}>
           Translating…
         </ThemedText>
       )}
       {translation.status === 'same' && (
-        <ThemedText type="small" themeColor="textSecondary">
+        <ThemedText type="small" themeColor={labelColor}>
           Already in your language.
         </ThemedText>
       )}
       {translation.status === 'error' && (
-        <ThemedText type="small" themeColor="danger">
+        <ThemedText type="small" themeColor={outgoing ? 'onAccent' : 'danger'}>
           {translation.message}
         </ThemedText>
       )}
       {translation.status === 'done' && (
         <>
-          <ThemedText type="small" themeColor="textSecondary">
+          <ThemedText type="small" themeColor={labelColor}>
             Translated
           </ThemedText>
-          <ThemedText style={styles.text}>{translation.text}</ThemedText>
+          <ThemedText themeColor={outgoing ? 'onAccent' : 'text'} style={styles.text}>
+            {translation.text}
+          </ThemedText>
         </>
       )}
     </View>
@@ -40,5 +54,7 @@ export function TranslationBlock({ translation }: { translation: Translation }) 
 
 const styles = StyleSheet.create({
   block: { borderTopWidth: StyleSheet.hairlineWidth, marginTop: 6, paddingTop: 6, gap: 2 },
+  // Stream renders the bottom view outside the padded message text container.
+  bubble: { marginHorizontal: 12, marginTop: 0, paddingBottom: 8 },
   text: { fontSize: 16, lineHeight: 22 },
 });

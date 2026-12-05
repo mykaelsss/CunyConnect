@@ -16,5 +16,7 @@ export function MessageTranslation() {
   const translatable = canTranslateMessage(message);
   const auto = translatable && !isMyMessage && shouldAutoTranslateMessage(message, reader);
   const { translation } = useTranslation(translatable ? { messageId: message.id } : null, text, auto);
-  return translation ? <TranslationBlock translation={translation} /> : null;
+  return translation ? (
+    <TranslationBlock translation={translation} bubble={isMyMessage ? 'outgoing' : 'incoming'} />
+  ) : null;
 }
