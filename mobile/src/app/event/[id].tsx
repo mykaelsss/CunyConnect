@@ -78,6 +78,18 @@ export default function EventScreen() {
     }
   }
 
+  function shareEvent() {
+    if (!event) return;
+    stageShare({
+      kind: 'event',
+      id: event.id,
+      title: event.title,
+      snippet: `${whenLabel(event.startsAt)} · ${event.location}`,
+      imageUrl: event.posterUrl ?? undefined,
+    });
+    router.push('/share-to');
+  }
+
   const posterSize = Math.min(width - 40, 520);
   const attendees = state.status === 'loaded' ? state.data.attendees : [];
 
@@ -99,7 +111,26 @@ export default function EventScreen() {
         )}
         {event && (
           <>
-            <EventPoster event={event} size={posterSize} radius={20} />
+            <View>
+              <EventPoster event={event} size={posterSize} radius={20} />
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={event.interested ? 'Remove from Interested' : 'Mark as Interested'}
+                accessibilityState={{ selected: event.interested }}
+                onPress={toggleStar}
+                hitSlop={8}
+                style={({ pressed }) => [styles.posterStar, pressed && { opacity: 0.8, transform: [{ scale: 0.94 }] }]}>
+                <SymbolView
+                  name={
+                    event.interested
+                      ? { ios: 'star.fill', android: 'star', web: 'star' }
+                      : { ios: 'star', android: 'star_outline', web: 'star_outline' }
+                  }
+                  size={34}
+                  tintColor={event.interested ? '#F5B700' : '#FFFFFF'}
+                />
+              </Pressable>
+            </View>
 
             {event.invitedBy && (
               <View style={[styles.invite, { backgroundColor: theme.backgroundElement }]}>
@@ -135,38 +166,19 @@ export default function EventScreen() {
               </View>
               <Pressable
                 accessibilityRole="button"
-                accessibilityLabel={event.interested ? 'Remove from Interested' : 'Mark as Interested'}
-                accessibilityState={{ selected: event.interested }}
-                onPress={toggleStar}
-                style={({ pressed }) => [styles.star, { backgroundColor: theme.backgroundElement }, pressed && { opacity: 0.8 }]}>
+                accessibilityLabel="Share this event to a chat"
+                onPress={shareEvent}
+                style={({ pressed }) => [styles.iconButton, { backgroundColor: theme.backgroundElement }, pressed && { opacity: 0.8 }]}>
                 <SymbolView
-                  name={
-                    event.interested
-                      ? { ios: 'star.fill', android: 'star', web: 'star' }
-                      : { ios: 'star', android: 'star_outline', web: 'star_outline' }
-                  }
-                  size={24}
-                  tintColor={event.interested ? '#F5B700' : theme.text}
+                  name={{ ios: 'square.and.arrow.up', android: 'share', web: 'share' }}
+                  size={22}
+                  tintColor={theme.text}
                 />
               </Pressable>
             </View>
             {event.address && (
               <Button label="Directions" variant="secondary" onPress={() => openDirections(event.address!)} />
             )}
-            <Button
-              label="Share to a chat"
-              variant="secondary"
-              onPress={() => {
-                stageShare({
-                  kind: 'event',
-                  id: event.id,
-                  title: event.title,
-                  snippet: `${whenLabel(event.startsAt)} · ${event.location}`,
-                  imageUrl: event.posterUrl ?? undefined,
-                });
-                router.push('/share-to');
-              }}
-            />
             <Button
               label="Invite mutuals"
               variant="secondary"
@@ -229,7 +241,19 @@ const styles = StyleSheet.create({
   gap: { gap: Spacing.two },
   flex: { flex: 1 },
   title: { fontSize: 28, lineHeight: 34 },
-  star: { width: 52, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
+  iconButton: { width: 52, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
+  // Floats on the poster's top-right corner, on a dark disc so the star reads on any poster.
+  posterStar: {
+    position: 'absolute',
+    top: 12,
+    right: 12,
+    width: 56,
+    height: 56,
+    borderRadius: 28,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'rgba(0,0,0,0.55)',
+  },
   invite: { flexDirection: 'row', alignItems: 'center', gap: 8, padding: 12, borderRadius: 12 },
   detail: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   actions: { flexDirection: 'row', alignItems: 'stretch', gap: 10, marginTop: Spacing.two },
