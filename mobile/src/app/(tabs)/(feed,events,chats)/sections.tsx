@@ -128,8 +128,14 @@ function TermTabs({ sections }: { sections: MySection[] }) {
 }
 
 /** A Section with everyone in it. Sections can never be removed, so there is no Remove button. */
+/** How many Classmates a card shows before "Show more". */
+const COLLAPSED_CLASSMATES = 3;
+
 function MySectionCard({ section }: { section: MySection }) {
   const theme = useTheme();
+  const [expanded, setExpanded] = useState(false);
+  const canExpand = section.classmates.length > COLLAPSED_CLASSMATES;
+  const shown = expanded ? section.classmates : section.classmates.slice(0, COLLAPSED_CLASSMATES);
 
   return (
     <View style={[styles.card, { backgroundColor: theme.backgroundElement }]}>
@@ -142,7 +148,7 @@ function MySectionCard({ section }: { section: MySection }) {
             ? 'No Classmates here yet'
             : `${section.classmates.length} ${section.classmates.length === 1 ? 'Classmate' : 'Classmates'}`}
         </ThemedText>
-        {section.classmates.map((classmate) => (
+        {shown.map((classmate) => (
           <Pressable
             key={classmate.id}
             accessibilityRole="button"
@@ -153,6 +159,18 @@ function MySectionCard({ section }: { section: MySection }) {
             <ThemedText>{classmate.name ?? 'New Student'}</ThemedText>
           </Pressable>
         ))}
+        {canExpand && (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityState={{ expanded }}
+            onPress={() => setExpanded((value) => !value)}
+            hitSlop={8}
+            style={({ pressed }) => [styles.showMore, { opacity: pressed ? 0.6 : 1 }]}>
+            <ThemedText type="smallBold" themeColor="accent">
+              {expanded ? 'Show less' : `Show more (${section.classmates.length - COLLAPSED_CLASSMATES})`}
+            </ThemedText>
+          </Pressable>
+        )}
       </View>
     </View>
   );
@@ -194,5 +212,9 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.two,
+  },
+  showMore: {
+    alignSelf: 'flex-start',
+    paddingVertical: Spacing.one,
   },
 });
