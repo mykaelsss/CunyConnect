@@ -149,7 +149,7 @@ grant execute on function public.record_event_view(uuid) to authenticated;
 
 -- Every upcoming or ongoing event (or just one, with only_event_id), with what the Events tab shows on its card:
 -- counts, whether the signed-in Student is going, starred it, was invited (and by whom), when they last viewed it,
--- and which of their Classmates are going. Runs as the signed-in Student, so row-level security still applies.
+-- and which of their Classmates are going (all of them; cards show the first few). Runs as the signed-in Student, so row-level security still applies.
 create function public.list_events(only_event_id uuid default null)
 returns table (
   id uuid,
@@ -218,8 +218,6 @@ as $$
         from public.event_attendees a
         join classmates c on c.student_id = a.student_id
         where a.event_id = events.id
-        order by a.created_at
-        limit 3
       ) a
       join public.students s on s.id = a.student_id
     ), '[]'::jsonb),

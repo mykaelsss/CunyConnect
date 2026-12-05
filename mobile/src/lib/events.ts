@@ -239,12 +239,16 @@ export function recentlyViewed(events: EventSummary[], limit = 10): EventSummary
     .slice(0, limit);
 }
 
-/** The banner on a card, such as "Maya is going" or "Maya + 2 mutuals going", or null when no Classmates are. */
-export function mutualsBanner(event: EventSummary): string | null {
+/**
+ * The banner saying which Classmates are going, or null when none are: "Maya is going", or "Maya + 2 mutuals going"
+ * on the event screen and the shorter "Maya + 2 going" on a card, where space is tight.
+ */
+export function mutualsBanner(event: EventSummary, { short = false } = {}): string | null {
   const first = event.mutualsGoing[0]?.name?.split(' ')[0];
   if (!first || event.mutualsGoingCount === 0) return null;
   const others = event.mutualsGoingCount - 1;
   if (others === 0) return `${first} is going`;
+  if (short) return `${first} + ${others} going`;
   return `${first} + ${others} mutual${others === 1 ? '' : 's'} going`;
 }
 

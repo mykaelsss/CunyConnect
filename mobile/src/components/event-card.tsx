@@ -51,13 +51,13 @@ export function EventCard({
   compact?: boolean;
 }) {
   const theme = useTheme();
-  const banner = compact ? null : mutualsBanner(event);
+  const banner = compact ? null : mutualsBanner(event, { short: true });
   const when = whenLabel(event.startsAt);
 
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`${event.title}, ${when}${banner ? `, ${banner}` : ''}`}
+      accessibilityLabel={`${event.title}, ${when}${banner ? `, ${mutualsBanner(event)}` : ''}`}
       onPress={() => router.push({ pathname: '/event/[id]', params: { id: event.id } })}
       style={({ pressed }) => [{ width: size }, pressed && styles.pressed]}>
       <View>
@@ -75,15 +75,7 @@ export function EventCard({
               {banner}
             </ThemedText>
           </View>
-        ) : (
-          !compact && (
-            <View style={styles.banner}>
-              <ThemedText type="smallBold" style={styles.bannerText} numberOfLines={1}>
-                {when}
-              </ThemedText>
-            </View>
-          )
-        )}
+        ) : null}
         {!compact && event.invitedBy && !event.going && (
           <View style={styles.invited}>
             <SymbolView name={{ ios: 'envelope.fill', android: 'mail', web: 'mail' }} size={13} tintColor="#E5484D" />

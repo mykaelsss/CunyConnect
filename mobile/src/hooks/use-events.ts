@@ -13,12 +13,16 @@ export function useEvents() {
   const student = useSignedInStudent();
   const [events, setEvents] = useState<EventSummary[]>([]);
   const [busy, setBusy] = useState(true);
+  // Only a pull-to-refresh shows the spinner: toggling it on a quiet reload (coming back to the tab)
+  // makes iOS scroll the list back to the top under the Student's finger.
+  const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const request = useRef(0);
 
-  const reload = useCallback(async () => {
+  const reload = useCallback(async ({ pulled = false }: { pulled?: boolean } = {}) => {
     const current = ++request.current;
     setBusy(true);
+    if (pulled) setRefreshing(true);
     setError(null);
     try {
       const loaded = await loadEvents();
@@ -27,6 +31,7 @@ export function useEvents() {
       if (current === request.current) setError(errorMessage(cause, 'Could not load events.'));
     } finally {
       if (current === request.current) setBusy(false);
+      setRefreshing(false);
     }
   }, []);
 
@@ -65,5 +70,5 @@ export function useEvents() {
     [student, update],
   );
 
-  return { student, events, busy, error, reload, toggleInterested };
+  return { student, events, busy, refreshing, error, reload, toggleInterested };
 }

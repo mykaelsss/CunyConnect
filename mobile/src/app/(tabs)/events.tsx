@@ -31,7 +31,7 @@ const SMALL_CARD = 132;
 export default function Events() {
   const theme = useTheme();
   const { state: campuses } = useCampuses();
-  const { student, events, busy, error, reload, toggleInterested } = useEvents();
+  const { student, events, busy, refreshing, error, reload, toggleInterested } = useEvents();
   const [filter, setFilter] = useState<MyEventsFilter>('all');
 
   const campus =
@@ -53,7 +53,7 @@ export default function Events() {
       <SafeAreaView style={styles.screen} edges={['top']}>
         <ScrollView
           contentContainerStyle={styles.content}
-          refreshControl={<RefreshControl refreshing={busy} onRefresh={() => void reload()} />}>
+          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void reload({ pulled: true })} />}>
           <View style={styles.header}>
             <ThemedText accessibilityRole="header" style={styles.title}>
               Events
@@ -109,7 +109,7 @@ export default function Events() {
             events={sections?.mine ?? []}
             size={BIG_CARD}
             onToggleInterested={toggleInterested}
-            empty={busy ? 'Loading…' : emptyMessage(filter)}
+            empty={busy && events.length === 0 ? 'Loading…' : emptyMessage(filter)}
           />
 
           <View style={[styles.divider, { backgroundColor: theme.backgroundElement }]} />
@@ -120,7 +120,7 @@ export default function Events() {
             events={sections?.home ?? []}
             size={BIG_CARD}
             onToggleInterested={toggleInterested}
-            empty={busy ? 'Loading…' : 'Nothing on your campus yet. Host the first one!'}
+            empty={busy && events.length === 0 ? 'Loading…' : 'Nothing on your campus yet. Host the first one!'}
           />
 
           <ThemedText type="subtitle" style={[styles.sectionTitle, styles.inset]}>
@@ -130,7 +130,7 @@ export default function Events() {
             events={sections?.cuny ?? []}
             size={BIG_CARD}
             onToggleInterested={toggleInterested}
-            empty={busy ? 'Loading…' : 'No events at other campuses yet.'}
+            empty={busy && events.length === 0 ? 'Loading…' : 'No events at other campuses yet.'}
           />
 
           {(sections?.recent.length ?? 0) > 0 && (

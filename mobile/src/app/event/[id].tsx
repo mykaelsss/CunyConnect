@@ -97,24 +97,7 @@ export default function EventScreen() {
         )}
         {event && (
           <>
-            <View>
-              <EventPoster event={event} size={posterSize} radius={20} />
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={event.interested ? 'Remove from Interested' : 'Mark as Interested'}
-                onPress={toggleStar}
-                style={styles.star}>
-                <SymbolView
-                  name={
-                    event.interested
-                      ? { ios: 'star.fill', android: 'star', web: 'star' }
-                      : { ios: 'star', android: 'star_outline', web: 'star_outline' }
-                  }
-                  size={24}
-                  tintColor={event.interested ? '#FFD23F' : '#FFFFFF'}
-                />
-              </Pressable>
-            </View>
+            <EventPoster event={event} size={posterSize} radius={20} />
 
             {event.invitedBy && (
               <View style={[styles.invite, { backgroundColor: theme.backgroundElement }]}>
@@ -141,6 +124,22 @@ export default function EventScreen() {
               <View style={styles.flex}>
                 <Button label={event.going ? 'Going ✓  (tap to undo)' : 'I’m going'} busy={busy} onPress={toggleGoing} />
               </View>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={event.interested ? 'Remove from Interested' : 'Mark as Interested'}
+                accessibilityState={{ selected: event.interested }}
+                onPress={toggleStar}
+                style={({ pressed }) => [styles.star, { backgroundColor: theme.backgroundElement }, pressed && { opacity: 0.8 }]}>
+                <SymbolView
+                  name={
+                    event.interested
+                      ? { ios: 'star.fill', android: 'star', web: 'star' }
+                      : { ios: 'star', android: 'star_outline', web: 'star_outline' }
+                  }
+                  size={24}
+                  tintColor={event.interested ? '#F5B700' : theme.text}
+                />
+              </Pressable>
             </View>
             <Button
               label="Invite mutuals"
@@ -204,20 +203,10 @@ const styles = StyleSheet.create({
   gap: { gap: Spacing.two },
   flex: { flex: 1 },
   title: { fontSize: 28, lineHeight: 34 },
-  star: {
-    position: 'absolute',
-    right: 14,
-    bottom: 14,
-    width: 48,
-    height: 48,
-    borderRadius: 24,
-    backgroundColor: 'rgba(17,17,17,0.55)',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
+  star: { width: 52, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
   invite: { flexDirection: 'row', alignItems: 'center', gap: 8, padding: 12, borderRadius: 12 },
   detail: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  actions: { flexDirection: 'row', gap: 10, marginTop: Spacing.two },
+  actions: { flexDirection: 'row', alignItems: 'stretch', gap: 10, marginTop: Spacing.two },
   description: { marginTop: Spacing.two },
   person: { flexDirection: 'row', alignItems: 'center', gap: 10 },
 });
