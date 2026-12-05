@@ -5,7 +5,7 @@ import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'reac
 import { ThemedText } from '@/components/themed-text';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
-import { CATCH_UP_MIN_UNREAD, requestCatchUp, type CatchUp, type UnreadBoundary } from '@/lib/catch-up';
+import { CATCH_UP_MIN_UNREAD, catchUpFailed, requestCatchUp, type CatchUp, type UnreadBoundary } from '@/lib/catch-up';
 
 type State =
   | { status: 'offered' }
@@ -33,7 +33,7 @@ export function CatchUpBar({ cid, boundary }: { cid: string; boundary: UnreadBou
       (error: unknown) =>
         setState({
           status: 'error',
-          message: error instanceof Error ? error.message : 'Could not catch you up. Please try again.',
+          message: error instanceof Error ? error.message : catchUpFailed,
         }),
     );
   };

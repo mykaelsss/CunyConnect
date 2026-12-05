@@ -26,9 +26,18 @@ export type CatchUp = {
   truncated: boolean;
 };
 
-function readBoundary(channel: Channel, userId: string | undefined): UnreadBoundary | null {
-  const lastRead = userId ? channel.state.read[userId]?.last_read : undefined;
+export const catchUpFailed = 'Could not catch you up. Please try again.';
+
+function readBoundary(channel: Channel, studentId: string | undefined): UnreadBoundary | null {
+  const lastRead = studentId ? channel.state.read[studentId]?.last_read : undefined;
   return lastRead ? { lastRead: nsToDate(lastRead).toISOString(), unread: channel.countUnread() } : null;
+}
+
+/** A chat already loaded is noted at once; any other waits for watch(). */
+function initialState(channel: Channel, studentId: string | undefined) {
+  return channel.initialized
+    ? { channel, ready: true, boundary: readBoundary(channel, studentId) }
+    : { channel, ready: false, boundary: null };
 }
 
 /**
@@ -36,19 +45,11 @@ function readBoundary(channel: Channel, userId: string | undefined): UnreadBound
  * Stream's <Channel> marks a chat read as it opens, so render it only once `ready` is true.
  * A chat the Chats list already loaded is noted at once; one opened cold (from a banner or a profile) is loaded first.
  */
-export function useUnreadBoundary(channel: Channel, userId: string | undefined) {
-  const [state, setState] = useState(() =>
-    channel.initialized
-      ? { channel, ready: true, boundary: readBoundary(channel, userId) }
-      : { channel, ready: false, boundary: null },
-  );
+export function useUnreadBoundary(channel: Channel, studentId: string | undefined) {
+  const [state, setState] = useState(() => initialState(channel, studentId));
   // A different chat on the same screen starts over (React's "adjust state when a prop changes").
   if (state.channel !== channel) {
-    setState(
-      channel.initialized
-        ? { channel, ready: true, boundary: readBoundary(channel, userId) }
-        : { channel, ready: false, boundary: null },
-    );
+    setState(initialState(channel, studentId));
   }
 
   useEffect(() => {
@@ -57,7 +58,7 @@ export function useUnreadBoundary(channel: Channel, userId: string | undefined) 
     channel
       .watch()
       .then(
-        () => readBoundary(channel, userId),
+        () => readBoundary(channel, studentId),
         () => null, // <Channel> retries and shows the error; a Catch-up just isn't offered
       )
       .then((boundary) => {
@@ -66,7 +67,7 @@ export function useUnreadBoundary(channel: Channel, userId: string | undefined) 
     return () => {
       cancelled = true;
     };
-  }, [channel, userId]);
+  }, [channel, studentId]);
 
   return { ready: state.ready, boundary: state.boundary };
 }
@@ -77,10 +78,10 @@ export async function requestCatchUp(cid: string, boundary: UnreadBoundary): Pro
   });
   if (error instanceof FunctionsHttpError) {
     const body = await error.context.json().catch(() => null);
-    throw new Error(body?.error ?? 'Could not catch you up. Please try again.');
+    throw new Error(body?.error ?? catchUpFailed);
   }
   if (error || !data?.bullets?.length) {
-    throw error ?? new Error('Could not catch you up. Please try again.');
+    throw error ?? new Error(catchUpFailed);
   }
   return data;
 }

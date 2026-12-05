@@ -3,7 +3,7 @@
 // The Claude and Stream secrets stay here on the server (ADR 0002). The answer goes only to the Student
 // who asked: nothing is posted to the chat, and nothing but a daily count is saved.
 import Anthropic from 'npm:@anthropic-ai/sdk';
-import { StreamChat } from 'npm:stream-chat@8';
+import { StreamChat, type QueryChannelsAPIResponse } from 'npm:stream-chat@8';
 
 import { database, ServerFunctionError, serveForStudent } from '../_shared/server-function.ts';
 import { createStreamChatAdapter } from '../_shared/stream-chat.ts';
@@ -15,7 +15,7 @@ const streamSecret = Deno.env.get('STREAM_API_SECRET')!;
 const stream = StreamChat.getInstance(streamKey, streamSecret);
 const chat = createStreamChatAdapter(streamKey, streamSecret);
 
-const instructions = `You write a Catch-up: a short private summary, for one university student, of the messages they have not read in one class group chat or direct message.
+const instructions = `You write a Catch-up: a short private summary, for one university student, of the messages they have not read in one chat: a Section Chat (the group chat of one class section) or a Direct Message between two students.
 Write every bullet in the language the request names, whatever language the messages are in.
 Give between 1 and 8 bullets, each a single short line, and fewer when there is little to say. Put first, in this order:
 1. anything that mentions or asks the reader directly (messages with mentionsReader set to true),
@@ -72,19 +72,27 @@ serveForStudent((studentId, body) =>
 
       async latestMessages(cid, id, limit) {
         // Asking only among chats the Student is a member of is what keeps other chats private.
-        const [channel] = await stream.queryChannels(
-          { cid, members: { $in: [id] } },
-          {},
-          { user_id: id, limit: 1, message_limit: limit, state: true, watch: false, presence: false },
-        );
+        // The raw request, not stream.queryChannels: that merges the answer into channels the shared client
+        // keeps between requests, so a warm function could summarize messages from an earlier request.
+        const { channels } = await stream.post<QueryChannelsAPIResponse>(`${stream.baseURL}/channels`, {
+          filter_conditions: { cid, members: { $in: [id] } },
+          sort: [],
+          user_id: id,
+          limit: 1,
+          message_limit: limit,
+          state: true,
+          watch: false,
+          presence: false,
+        });
+        const [channel] = channels;
         if (!channel) {
           return null;
         }
-        return channel.state.messages.map((message) => ({
+        return channel.messages.map((message) => ({
           id: message.id,
           type: message.type ?? 'regular',
           text: message.text ?? '',
-          createdAt: message.created_at.toISOString(),
+          createdAt: new Date(message.created_at ?? 0).toISOString(),
           authorId: message.user?.id ?? '',
           authorName: message.user?.name ?? 'A Student',
           mentionedIds: (message.mentioned_users ?? []).map((user) => user.id),

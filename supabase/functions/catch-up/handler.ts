@@ -62,9 +62,10 @@ export async function catchUp(services: CatchUpServices, studentId: string, body
   if (!since || Number.isNaN(since.getTime())) {
     throw new ServerFunctionError(400, 'Send since, the time the chat was last read.');
   }
-  const deviceLanguage =
+  // The phone's language, used when the Student has no Preferred Language, as Translate does.
+  const requestedLanguage =
     typeof body.language === 'string' && languagePattern.test(body.language) ? body.language : null;
-  const language = (await services.preferredLanguage(studentId)) ?? deviceLanguage ?? 'English';
+  const language = (await services.preferredLanguage(studentId)) ?? requestedLanguage ?? 'English';
 
   const { maxMessages } = catchUpSettings;
   const latest = await services.latestMessages(cid, studentId, maxMessages + 1);
