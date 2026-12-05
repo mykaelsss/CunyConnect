@@ -6,6 +6,7 @@ import { ChannelPaginator, type Channel } from 'stream-chat';
 import { ChannelList, useChatContext, WithComponents, type ChannelPreviewViewProps } from 'stream-chat-expo';
 
 import { ChoiceChip } from '@/components/choice-chip';
+import { CommunitySearch } from '@/components/community-search';
 import { PinnableRow, PinnedList, PinsProvider, usePins } from '@/components/pinned-communities';
 import { ProfileMenu } from '@/components/profile-menu';
 import { ThemedText } from '@/components/themed-text';
@@ -31,9 +32,11 @@ export default function CommunitiesTab() {
           </Pressable>
         </View>
         <WithChat>
-          <PinsProvider>
-            <MyChannels />
-          </PinsProvider>
+          <CommunitySearch>
+            <PinsProvider>
+              <MyChannels />
+            </PinsProvider>
+          </CommunitySearch>
         </WithChat>
       </SafeAreaView>
     </ThemedView>

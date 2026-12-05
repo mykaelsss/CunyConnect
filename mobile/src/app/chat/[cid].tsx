@@ -173,13 +173,21 @@ function Conversation({ cid }: { cid: string }) {
     },
     [],
   );
-  // "Show in chat" on the details screen: Stream loads the page around that message and the list scrolls to it.
+  // Wait for the initial channel load before jumping from search or "Show in chat".
   useFocusEffect(
     useCallback(() => {
+      if (!ready) return;
       const messageId = takeJump(cid);
-      if (messageId)
-        channel.messagePaginator.jumpToMessage(messageId).catch(() => {});
-    }, [cid, channel]),
+      if (!messageId) return;
+      let focused = true;
+      const unavailable = () => {
+        if (focused) Alert.alert("Couldn't open that message", "It may no longer be available. You can still browse the chat.");
+      };
+      channel.watch().then(async () => {
+        if (focused && !(await channel.messagePaginator.jumpToMessage(messageId))) unavailable();
+      }).catch(unavailable);
+      return () => { focused = false; };
+    }, [cid, channel, ready]),
   );
 
   return (
