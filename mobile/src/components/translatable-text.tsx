@@ -13,7 +13,8 @@ import {
 
 /**
  * The text of a Post or comment (#17). If it doesn't look like it's in the reader's language, its translation
- * appears underneath on its own. Otherwise a small "Translate" link asks for one.
+ * appears underneath on its own, with a small "Hide translation" link. Text that already looks like the
+ * reader's language shows no link at all, so same-language posts aren't cluttered with a "Translate" prompt.
  */
 export function TranslatableText({
   text,
@@ -35,7 +36,7 @@ export function TranslatableText({
     <View>
       <ThemedText style={style}>{text}</ThemedText>
       {translation && <TranslationBlock translation={translation} />}
-      {canTranslate && (
+      {canTranslate && (auto || shown) && (
         <Pressable
           accessibilityRole="button"
           hitSlop={{ top: 12, bottom: 12, left: 8, right: 8 }}
