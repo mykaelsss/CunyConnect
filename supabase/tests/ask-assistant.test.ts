@@ -8,7 +8,9 @@ import {
   type AssistantQuestion,
   type AssistantServices,
   type ChatMessage,
+  type PrivateQuestion,
   type SectionDetails,
+  type StudentSchedule,
 } from '../functions/ask-assistant/handler.ts';
 import { ServerFunctionError } from '../functions/_shared/validation.ts';
 
@@ -16,6 +18,7 @@ const asker = '00000000-0000-4000-8000-000000000001';
 const classmate = '00000000-0000-4000-8000-000000000002';
 const blockedClassmate = '00000000-0000-4000-8000-000000000003';
 const sectionChat = 'messaging:section-htr-spring-2027-12345';
+const assistantChat = `messaging:assistant-${asker}`;
 
 const section: SectionDetails = {
   campusId: '99999999-9999-4999-8999-999999999999',
@@ -48,15 +51,40 @@ type FakeOptions = {
   failTyping?: boolean;
   /** Claude takes this long to answer. */
   claudeMs?: number;
+  /** Claude decides the Section Chat question needs the asker's own information. */
+  personal?: boolean;
+  /** Posting into this chat fails. */
+  failPostTo?: string;
 };
+
+const schedule: StudentSchedule = {
+  campusId: section.campusId,
+  campusName: section.campusName,
+  sections: [
+    {
+      term: 'Spring 2027',
+      course: 'PSYCH 10000 · Introduction to Psychology',
+      sectionCode: '01-LEC',
+      instructor: 'Ana Ruiz',
+      instructionMode: 'in_person',
+      meetings: [{ days: ['Mo', 'We'], startTime: '10:00', endTime: '11:15', room: 'HW 615' }],
+    },
+  ],
+};
+
+const privateAnswer = 'You have PSYCH 10000 on Monday and Wednesday, 10:00 to 11:15, in HW 615.';
 
 function fakeServices(messages: ChatMessage[], options: FakeOptions = {}) {
   const answered = new Set<string>();
+  /** Each question's private answer, as recordPrivateAnswer saved it. */
+  const privateAnswers = new Map<string, { answerMessageId: string; sectionCid: string }>();
   /** What the chat showed, in order: "typing", "stopped typing" and "reply". */
   const shown: string[] = [];
   const used = new Map<string, number>();
   const questions: AssistantQuestion[] = [];
-  const replies: Parameters<AssistantServices['postReply']>[0][] = [];
+  const privateQuestions: PrivateQuestion[] = [];
+  const replies: Parameters<AssistantServices['postMessage']>[0][] = [];
+  const opened: string[] = [];
   const services: AssistantServices = {
     async readMessage(id) {
       return messages.find((m) => m.id === id) ?? null;
@@ -65,8 +93,12 @@ function fakeServices(messages: ChatMessage[], options: FakeOptions = {}) {
       return cid === sectionChat && studentId === asker ? section : null;
     },
     async recentMessages(cid, upToId, limit) {
-      const upTo = messages.findIndex((m) => m.id === upToId);
-      return messages.filter((m, i) => m.cid === cid && i <= upTo).slice(-limit);
+      const inChat = messages.filter((m) => m.cid === cid);
+      const upTo = upToId === null ? inChat.length - 1 : inChat.findIndex((m) => m.id === upToId);
+      return inChat.filter((_, i) => i <= upTo).slice(-limit);
+    },
+    async studentSchedule(studentId) {
+      return studentId === asker ? schedule : null;
     },
     async blockedStudentIds() {
       return options.blocked ?? [];
@@ -84,6 +116,10 @@ function fakeServices(messages: ChatMessage[], options: FakeOptions = {}) {
     },
     async forgetAnswer(id) {
       answered.delete(id);
+      privateAnswers.delete(id);
+    },
+    async recordPrivateAnswer(questionId, answerMessageId, sectionCid) {
+      privateAnswers.set(questionId, { answerMessageId, sectionCid });
     },
     async claimQuestion(id, limit) {
       const count = used.get(id) ?? 0;
@@ -94,22 +130,34 @@ function fakeServices(messages: ChatMessage[], options: FakeOptions = {}) {
     async releaseQuestion(id) {
       used.set(id, Math.max((used.get(id) ?? 0) - 1, 0));
     },
-    async answer(question) {
+    async answerInSection(question) {
       questions.push(question);
       if (options.claudeMs) await new Promise((resolve) => setTimeout(resolve, options.claudeMs));
       if (options.failClaude) throw new Error('Claude is down');
-      return 'The midterm is on March 3, according to Bea.';
+      return options.personal
+        ? { needsOwnInformation: true, text: 'I sent you my answer privately.' }
+        : { needsOwnInformation: false, text: 'The midterm is on March 3, according to Bea.' };
     },
-    async postReply(reply) {
+    async answerPrivately(question) {
+      privateQuestions.push(question);
+      if (options.failClaude) throw new Error('Claude is down');
+      return privateAnswer;
+    },
+    async openAssistantChat(studentId) {
+      opened.push(studentId);
+      return `messaging:assistant-${studentId}`;
+    },
+    async postMessage(reply) {
+      if (reply.cid === options.failPostTo) throw new Error('Stream is down');
       replies.push(reply);
       shown.push('reply');
     },
     async typing(cid, typing) {
       if (options.failTyping) throw new Error('Stream refused the event');
-      if (cid === sectionChat) shown.push(typing ? 'typing' : 'stopped typing');
+      if (cid === sectionChat || cid === assistantChat) shown.push(typing ? 'typing' : 'stopped typing');
     },
   };
-  return { services, questions, replies, used, answered, shown };
+  return { services, questions, privateQuestions, replies, used, answered, privateAnswers, opened, shown };
 }
 
 const question = (overrides: Partial<ChatMessage> = {}) =>
@@ -298,5 +346,145 @@ describe('@CUNYConnect in a Section Chat', () => {
     const fake = fakeServices([]);
     await expect(askAssistant(fake.services, asker, {})).rejects.toMatchObject({ status: 400 });
     await expect(askAssistant(fake.services, asker, { messageId: 'missing' })).rejects.toMatchObject({ status: 404 });
+  });
+});
+
+describe('the Assistant Chat', () => {
+  const ask = (overrides: Partial<ChatMessage> = {}) =>
+    message({ id: 'a1', cid: assistantChat, authorId: asker, authorName: 'Ana', text: 'When is my psych class?', ...overrides });
+
+  it("answers the Student's question in their Assistant Chat, using their Schedule and its own earlier replies", async () => {
+    const fake = fakeServices([
+      message({ id: 'a0', cid: assistantChat, authorId: ASSISTANT.id, authorName: ASSISTANT.name, text: 'Hi Ana!' }),
+      ask(),
+    ]);
+
+    expect(await askAssistant(fake.services, asker, { messageId: 'a1' })).toEqual({ status: 'answered' });
+
+    expect(fake.replies).toEqual([{ cid: assistantChat, text: privateAnswer }]);
+    expect(fake.privateQuestions[0]).toMatchObject({
+      studentName: 'Ana',
+      question: 'When is my psych class?',
+      askedIn: null,
+      schedule,
+      clubs: [{ name: 'Psychology Club' }],
+    });
+    expect(fake.privateQuestions[0].messages.map((m) => [m.from, m.text])).toEqual([
+      ['CUNYConnect', 'Hi Ana!'],
+      ['Ana', 'When is my psych class?'],
+    ]);
+    expect(fake.questions).toEqual([]);
+    expect(fake.used.get(asker)).toBe(1);
+    // The chat is checked to hold only the Student and CUNYConnect before anything private goes into it.
+    expect(fake.opened).toEqual([asker]);
+  });
+
+  it('shares the daily limit with @CUNYConnect mentions', async () => {
+    const mentions = Array.from({ length: assistantSettings.dailyQuestions }, (_, i) => question({ id: `q${i}` }));
+    const fake = fakeServices([...mentions, ask()]);
+    for (const mention of mentions) {
+      await askAssistant(fake.services, asker, { messageId: mention.id });
+    }
+
+    await expect(askAssistant(fake.services, asker, { messageId: 'a1' })).rejects.toMatchObject({ status: 429 });
+    expect(fake.replies.filter((reply) => reply.cid === assistantChat)).toEqual([]);
+  });
+
+  it('answers each question once, and ignores thread replies and photos with no text', async () => {
+    const fake = fakeServices([ask(), ask({ id: 'thread', type: 'reply' }), ask({ id: 'photo', text: ' ' })]);
+
+    await askAssistant(fake.services, asker, { messageId: 'a1' });
+    expect(await askAssistant(fake.services, asker, { messageId: 'a1' })).toEqual({ status: 'already-answered' });
+    expect(await askAssistant(fake.services, asker, { messageId: 'thread' })).toEqual({ status: 'ignored' });
+    expect(await askAssistant(fake.services, asker, { messageId: 'photo' })).toEqual({ status: 'ignored' });
+    expect(fake.replies).toHaveLength(1);
+  });
+});
+
+describe('a Section Chat question that needs the asker\'s own information', () => {
+  const personalQuestion = () =>
+    message({ id: 'q1', authorId: asker, authorName: 'Ana', text: '@CUNYConnect when do I have class this week?' });
+
+  it('answers in the Assistant Chat, and tells the Section Chat only that it answered privately', async () => {
+    const fake = fakeServices(
+      [
+        message({ id: 'm1', text: 'my schedule is secret' }),
+        message({ id: 'a0', cid: assistantChat, authorId: asker, authorName: 'Ana', text: 'Thanks!' }),
+        personalQuestion(),
+      ],
+      { personal: true },
+    );
+
+    expect(await askAssistant(fake.services, asker, { messageId: 'q1' })).toEqual({ status: 'answered-privately' });
+
+    expect(fake.opened).toEqual([asker]);
+    const [privately, note] = fake.replies;
+    expect(privately).toEqual({
+      id: expect.any(String),
+      cid: assistantChat,
+      text: privateAnswer,
+      data: {
+        asked_in: {
+          cid: sectionChat,
+          name: section.course,
+          question: '@CUNYConnect when do I have class this week?',
+        },
+      },
+    });
+    expect(note).toEqual({
+      cid: sectionChat,
+      text: '@Ana I sent you my answer privately.',
+      quotedMessageId: 'q1',
+      mentionedId: asker,
+      data: { sent_privately_to: asker },
+    });
+    expect(fake.replies).toHaveLength(2);
+    // The answer can be shared from the Assistant Chat later.
+    expect(fake.privateAnswers.get('q1')).toEqual({ answerMessageId: privately.id, sectionCid: sectionChat });
+    expect(fake.used.get(asker)).toBe(1);
+  });
+
+  it('answers privately from the Assistant Chat and the Schedule, never from the Section Chat', async () => {
+    const fake = fakeServices(
+      [
+        message({ id: 'm1', text: 'my schedule is secret' }),
+        message({ id: 'a0', cid: assistantChat, authorId: asker, authorName: 'Ana', text: 'Thanks!' }),
+        personalQuestion(),
+      ],
+      { personal: true },
+    );
+
+    await askAssistant(fake.services, asker, { messageId: 'q1' });
+
+    // The Section Chat question was asked with no Schedule at all.
+    expect(fake.questions[0]).not.toHaveProperty('schedule');
+    expect(fake.privateQuestions[0]).toMatchObject({
+      studentName: 'Ana',
+      question: '@CUNYConnect when do I have class this week?',
+      askedIn: section.course,
+      schedule,
+    });
+    expect(fake.privateQuestions[0].messages.map((m) => m.text)).toEqual(['Thanks!']);
+  });
+
+  it('keeps the private answer when the note to the Section Chat cannot be posted', async () => {
+    const fake = fakeServices([personalQuestion()], { personal: true, failPostTo: sectionChat });
+
+    expect(await askAssistant(fake.services, asker, { messageId: 'q1' })).toEqual({ status: 'answered-privately' });
+
+    expect(fake.replies.map((reply) => reply.cid)).toEqual([assistantChat]);
+    expect(fake.used.get(asker)).toBe(1);
+    expect(fake.privateAnswers.has('q1')).toBe(true);
+  });
+
+  it('gives the question back when the private answer cannot be posted', async () => {
+    const fake = fakeServices([personalQuestion()], { personal: true, failPostTo: assistantChat });
+
+    await expect(askAssistant(fake.services, asker, { messageId: 'q1' })).rejects.toThrow('Stream is down');
+
+    expect(fake.replies).toEqual([]);
+    expect(fake.used.get(asker)).toBe(0);
+    expect(fake.answered.size).toBe(0);
+    expect(fake.privateAnswers.size).toBe(0);
   });
 });
