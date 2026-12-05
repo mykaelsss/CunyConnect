@@ -9,6 +9,8 @@ export const assistantSettings = {
   recentMessages: 30,
   /** Questions each Student may ask the Assistant a day, shared with the Assistant Chat. */
   dailyQuestions: 20,
+  /** How often the chat is told again that CUNYConnect is typing. Stream hides the indicator 7 seconds after the last one. */
+  typingEveryMs: 3_000,
 };
 
 /** The Stream user the Assistant posts as. Students see it as CUNYConnect. */
@@ -89,7 +91,28 @@ export type AssistantServices = {
   /** Asks Claude. */
   answer(question: AssistantQuestion): Promise<string>;
   postReply(reply: { cid: string; text: string; quotedMessageId: string; mentionedId: string }): Promise<void>;
+  /** Shows, or stops showing, "CUNYConnect is typing" to everyone in the chat. */
+  typing(cid: string, typing: boolean): Promise<void>;
 };
+
+/**
+ * Shows CUNYConnect typing in the chat until the returned function is called.
+ * The indicator is only a courtesy, so a failure to show it is logged and never stops the answer.
+ */
+function showTyping(services: AssistantServices, cid: string): () => Promise<void> {
+  // One event at a time, in order, so a late "typing" can never arrive after "stopped typing".
+  let sent: Promise<void> = Promise.resolve();
+  const send = (typing: boolean) =>
+    (sent = sent.then(() =>
+      services.typing(cid, typing).catch((error) => console.warn('Could not show CUNYConnect typing:', error)),
+    ));
+  void send(true);
+  const again = setInterval(() => void send(true), assistantSettings.typingEveryMs);
+  return () => {
+    clearInterval(again);
+    return send(false);
+  };
+}
 
 /** Messages Students wrote, as opposed to deleted ones, system notices ("Ana joined") and errors. */
 const readableTypes = new Set(['regular', 'reply']);
@@ -142,6 +165,7 @@ export async function askAssistant(
     );
   }
 
+  const stopTyping = showTyping(services, question.cid);
   try {
     const [recent, blocked, clubs, events] = await Promise.all([
       services.recentMessages(question.cid, messageId, assistantSettings.recentMessages),
@@ -174,6 +198,8 @@ export async function askAssistant(
   } catch (error) {
     await Promise.all([services.releaseQuestion(studentId), services.forgetAnswer(messageId)]);
     throw error;
+  } finally {
+    await stopTyping();
   }
   return { status: 'answered' };
 }
