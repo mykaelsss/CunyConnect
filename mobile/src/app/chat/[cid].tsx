@@ -1,4 +1,5 @@
 import { isAssistantChat } from "@cuny-connect/shared/assistant";
+import { useChatAlerts } from "@cuny-connect/shared/chat-alerts";
 import { takeJump } from "@cuny-connect/shared/chat-library";
 import {
   channelImage,
@@ -48,7 +49,6 @@ import { ThemedView } from "@/components/themed-view";
 import { useTheme } from "@/hooks/use-theme";
 import { useAssistantQuestions } from "@/lib/assistant";
 import { WithChat } from "@/lib/chat";
-import { useChatAlerts } from "@/lib/chat-alerts";
 import { supabase } from "@/lib/supabase";
 import {
   setChatReader,

@@ -207,6 +207,24 @@ It creates 30 fictional Students across Hunter and BMCC (names, majors, Student 
 The password is `cuny-connect-local`. Against hosted Supabase, also set `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` and a `DEMO_STUDENT_PASSWORD` of your own, and that is the password instead.
 The content is in `supabase/scripts/demo-chats/content.ts` (Students, Sections, messages) and `feed.ts` (Posts).
 
+## Run the web app locally
+
+From the repository root, run `npm ci`.
+Copy `webapp/.env.example` to `webapp/.env.local`.
+Use the values of `EXPO_PUBLIC_SUPABASE_URL`, `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, and `EXPO_PUBLIC_STREAM_API_KEY` from `mobile/.env` for their corresponding `NEXT_PUBLIC_` variables.
+The local web app uses the same production data and chat service as mobile.
+Run `npm run web` and open the local URL printed by Next.js.
+To check a production build, run `npm run build --workspace webapp`.
+
+## Vercel setup
+
+Import the repository into Vercel, choose the Next.js preset, and set the root directory to `webapp`.
+Enable access to source files outside the root directory so the build can compile `shared/`.
+Set the three public variables listed in `webapp/.env.example` in Vercel for each deployment environment.
+Use the hosted Supabase URL and publishable key for production and the public Stream key that matches the backend's chat configuration.
+Keep Stream and Anthropic secrets in Supabase function secrets.
+Redeploy after changing public variables so Next.js builds them into the browser bundle.
+
 ## Project docs
 
 | Path                             | What it holds                                                          |

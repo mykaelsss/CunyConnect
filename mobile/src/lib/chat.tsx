@@ -1,4 +1,5 @@
 import { assistantImageUrl, offerAssistantMention } from '@cuny-connect/shared/assistant';
+import { ChatAlertsProvider } from '@cuny-connect/shared/chat-alerts';
 import { profilePhotoUrl } from '@cuny-connect/shared/students';
 import { createContext, use, useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
@@ -11,7 +12,6 @@ import { ThemedText } from '@/components/themed-text';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 
-import { ChatAlertsProvider } from './chat-alerts';
 import { useSignedInStudent } from './session';
 import { supabase } from './supabase';
 

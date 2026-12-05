@@ -8,7 +8,7 @@ import { requireOptionalNativeModule } from 'expo';
 export const hasFilePicker = requireOptionalNativeModule('ExpoDocumentPicker') != null;
 
 /** Opens the iPhone's Files app for PDFs, docs and slides. Returns nothing if the Student cancels. */
-export async function pickDocuments({ multiple }: { multiple: boolean }): Promise<PickedFile[]> {
+export async function pickDocuments({ multiple }: { multiple: boolean }): Promise<Extract<PickedFile, { uri: string }>[]> {
   const DocumentPicker = await import('expo-document-picker');
   const result = await DocumentPicker.getDocumentAsync({ multiple, copyToCacheDirectory: true });
   if (result.canceled) return [];

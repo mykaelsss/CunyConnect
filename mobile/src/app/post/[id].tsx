@@ -10,7 +10,7 @@ import { PostCard } from '@/components/feed-post';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { MaxContentWidth, Spacing } from '@/constants/theme';
-import { useAsyncData } from '@/hooks/use-async-data';
+import { useAsyncData } from '@cuny-connect/shared/use-async-data';
 import { useTheme } from '@/hooks/use-theme';
 import { useSignedInStudent } from '@/lib/session';
 import { supabase } from '@/lib/supabase';

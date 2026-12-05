@@ -1,3 +1,4 @@
+import { useChatAlerts, type NewMessageAlert } from '@cuny-connect/shared/chat-alerts';
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Animated, Pressable, StyleSheet } from 'react-native';
@@ -6,7 +7,6 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ThemedText } from '@/components/themed-text';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
-import { useChatAlerts, type NewMessageAlert } from '@/lib/chat-alerts';
 
 /** How long a banner stays before it slides away by itself. */
 const SHOW_FOR_MS = 4000;
