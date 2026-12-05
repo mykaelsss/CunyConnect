@@ -93,7 +93,7 @@ function RootNavigator() {
         <Stack.Screen name="chat/[cid]" />
         <Stack.Screen
           name="chat-details/[cid]"
-          options={{ headerShown: true, title: 'Chat details', headerBackTitle: 'Chat' }}
+          options={{ headerShown: true, title: 'Community details', headerBackTitle: 'Community' }}
         />
         <Stack.Screen
           name="chat-members/[cid]"
@@ -126,7 +126,7 @@ function RootNavigator() {
         <Stack.Screen
           name="find-students"
           // Opens from the Chats tab; without this the back button reads "(tabs)".
-          options={{ headerShown: true, title: 'New message', headerBackTitle: 'Chats' }}
+          options={{ headerShown: true, title: 'New message', headerBackTitle: 'Communities' }}
         />
         <Stack.Screen
           name="students/[id]"

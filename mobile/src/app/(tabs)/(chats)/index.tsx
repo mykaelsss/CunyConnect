@@ -1,23 +1,30 @@
 import { router, useFocusEffect } from 'expo-router';
-import { useCallback, useEffect, useMemo, useRef } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { ChannelPaginator } from 'stream-chat';
-import { ChannelList, useChatContext } from 'stream-chat-expo';
+import { ChannelPaginator, type Channel } from 'stream-chat';
+import {
+  ChannelList,
+  ChannelPreviewView,
+  useChatContext,
+  WithComponents,
+  type ChannelPreviewViewProps,
+} from 'stream-chat-expo';
 
+import { ChoiceChip } from '@/components/choice-chip';
 import { ProfileMenu } from '@/components/profile-menu';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Spacing } from '@/constants/theme';
 import { WithChat } from '@/lib/chat';
 
-export default function ChatsTab() {
+export default function CommunitiesTab() {
   return (
     <ThemedView style={styles.screen}>
       <SafeAreaView style={styles.screen} edges={['top', 'bottom']}>
         <View style={styles.header}>
           <ProfileMenu />
-          <ThemedText type="subtitle" style={styles.title}>Chats</ThemedText>
+          <ThemedText type="subtitle" style={styles.title}>Communities</ThemedText>
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="New message"
@@ -36,9 +43,46 @@ export default function ChatsTab() {
   );
 }
 
-/** Every channel the signed-in Student is a member of, newest message first, with unread counts. */
+type Category = 'sections' | 'clubs' | 'dms';
+
+const PILLS: { key: Category; label: string }[] = [
+  { key: 'sections', label: 'Sections' },
+  { key: 'clubs', label: 'Clubs' },
+  { key: 'dms', label: 'DMs' },
+];
+
+/** Which pill a chat belongs under, from its Stream channel id: section-…, club-… or dm-…. */
+function categoryOf(channel: Channel): Category | null {
+  const id = channel.id ?? '';
+  if (id.startsWith('section-')) return 'sections';
+  if (id.startsWith('club-')) return 'clubs';
+  if (id.startsWith('dm-')) return 'dms';
+  return null;
+}
+
+/** The chosen pill, or null for every chat. Each row reads it, so picking a pill re-renders the rows. */
+const PillContext = createContext<Category | null>(null);
+
+/**
+ * Stream's own chat row, shown only when the chat is in the chosen pill (or when no pill is picked).
+ * Swapping the row component is how Stream lets an app customise its list, like overriding a partial in Rails.
+ * Stream reads the swap only once, so the row itself must stay the same and look the pill up from context.
+ */
+function CommunityRow(props: ChannelPreviewViewProps) {
+  const category = useContext(PillContext);
+  if (category && categoryOf(props.channel) !== category) return null;
+  return <ChannelPreviewView {...props} />;
+}
+
+const ROW_OVERRIDES = { ChannelPreview: CommunityRow };
+
+/**
+ * Every channel the signed-in Student is a member of, newest message first, with unread counts.
+ * The pills narrow it to Sections, Clubs or DMs; with none picked, every chat shows.
+ */
 function MyChannels() {
   const { client } = useChatContext();
+  const [category, setCategory] = useState<Category | null>(null);
 
   // Like a Mongo query: channels where my id is in members, sorted by last_message_at desc.
   const paginator = useMemo(
@@ -77,16 +121,33 @@ function MyChannels() {
   );
 
   return (
-    <ChannelList
-      paginator={paginator}
-      onSelect={(channel) => router.push({ pathname: '/chat/[cid]', params: { cid: channel.cid } })}
-    />
+    <View style={styles.screen}>
+      <View style={styles.pills} accessibilityRole="radiogroup">
+        {PILLS.map((pill) => (
+          <ChoiceChip
+            key={pill.key}
+            label={pill.label}
+            selected={category === pill.key}
+            onPress={() => setCategory(category === pill.key ? null : pill.key)}
+          />
+        ))}
+      </View>
+      <PillContext.Provider value={category}>
+        <WithComponents overrides={ROW_OVERRIDES}>
+          <ChannelList
+            paginator={paginator}
+            onSelect={(channel) => router.push({ pathname: '/chat/[cid]', params: { cid: channel.cid } })}
+          />
+        </WithComponents>
+      </PillContext.Provider>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
   title: { flex: 1 },
+  pills: { flexDirection: 'row', gap: Spacing.two, paddingHorizontal: Spacing.three, paddingBottom: Spacing.two },
   header: {
     gap: Spacing.two,
     flexDirection: 'row',

@@ -225,7 +225,7 @@ function ChatHeader({ channel }: { channel: StreamChannel }) {
     <View style={[styles.header, { borderColor: theme.backgroundSelected }]}>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel="Back to Chats"
+        accessibilityLabel="Back to Communities"
         onPress={() => router.back()}
         hitSlop={8}
         style={({ pressed }) => [styles.back, pressed && styles.pressed]}>
