@@ -63,6 +63,7 @@ begin
   return null;
 end;
 $$;
+revoke execute on function public.notify_comment() from public, anon, authenticated;
 create trigger notify_comment after insert on public.comments
   for each row execute function public.notify_comment();
 
@@ -71,7 +72,7 @@ create trigger notify_comment after insert on public.comments
 alter table public.likes add column created_at timestamptz not null default now();
 
 -- Brings the grouped like notification for one Post (comment null) or comment up to date. A new like makes it fresh
--- (unread, dated to the latest like); a removed like keeps its place, naming whoever is left, and removes it when nobody is.
+-- (unread, dated to the latest like); a removed like keeps it as it was read, naming whoever is left and when, and removes it when nobody is.
 create function public.refresh_like_notification(recipient uuid, post uuid, comment uuid, fresh boolean)
 returns void
 language plpgsql
@@ -79,6 +80,7 @@ security definer
 set search_path = ''
 as $$
 declare
+  like_kind text := case when comment is null then 'post_like' else 'comment_like' end;
   latest uuid;
   latest_at timestamptz;
   likers integer;
@@ -96,24 +98,16 @@ begin
     from public.comment_likes where comment_likes.comment_id = comment and comment_likes.student_id <> recipient;
   end if;
 
-  if likers = 0 then
-    delete from public.notifications
-    where recipient_id = recipient and post_id = post
-      and kind = (case when comment is null then 'post_like' else 'comment_like' end)
-      and comment_id is not distinct from comment;
-  elsif fresh then
-    delete from public.notifications
-    where recipient_id = recipient and post_id = post
-      and kind = (case when comment is null then 'post_like' else 'comment_like' end)
-      and comment_id is not distinct from comment;
+  if likers > 0 and not fresh then
+    update public.notifications set actor_id = latest, others_count = likers - 1, created_at = latest_at
+    where recipient_id = recipient and post_id = post and kind = like_kind and comment_id is not distinct from comment;
+    return;
+  end if;
+  delete from public.notifications
+  where recipient_id = recipient and post_id = post and kind = like_kind and comment_id is not distinct from comment;
+  if likers > 0 then
     insert into public.notifications (recipient_id, kind, actor_id, others_count, post_id, comment_id, created_at)
-    values (recipient, case when comment is null then 'post_like' else 'comment_like' end, latest, likers - 1, post,
-            comment, latest_at);
-  else
-    update public.notifications set actor_id = latest, others_count = likers - 1
-    where recipient_id = recipient and post_id = post
-      and kind = (case when comment is null then 'post_like' else 'comment_like' end)
-      and comment_id is not distinct from comment;
+    values (recipient, like_kind, latest, likers - 1, post, comment, latest_at);
   end if;
 end;
 $$;
@@ -136,6 +130,7 @@ begin
   return null;
 end;
 $$;
+revoke execute on function public.notify_post_like() from public, anon, authenticated;
 create trigger notify_post_like after insert or delete on public.likes
   for each row execute function public.notify_post_like();
 
@@ -158,5 +153,6 @@ begin
   return null;
 end;
 $$;
+revoke execute on function public.notify_comment_like() from public, anon, authenticated;
 create trigger notify_comment_like after insert or delete on public.comment_likes
   for each row execute function public.notify_comment_like();

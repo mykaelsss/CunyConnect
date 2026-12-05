@@ -83,8 +83,14 @@ export function CommentThread({
   const show = useCallback(
     (loaded: ThreadComment[]) => {
       setComments(loaded);
-      // Open the way to a highlighted comment: every comment above it shows all its replies.
-      if (highlightId) setExpanded((current) => new Set([...current, ...ancestorsOf(loaded, highlightId)]));
+      if (!highlightId) return;
+      // Open the way to a highlighted comment: every comment above it shows all its replies, and enough of the
+      // Post's comments show to include the one its thread starts from.
+      const ancestors = ancestorsOf(loaded, highlightId);
+      setExpanded((current) => new Set([...current, ...ancestors]));
+      const top = ancestors.at(-1) ?? highlightId;
+      const index = loaded.filter((comment) => comment.parentId === null).findIndex((comment) => comment.id === top);
+      setShownTop((count) => Math.max(count, index + 1));
     },
     [highlightId],
   );
@@ -139,10 +145,17 @@ export function CommentThread({
     setReplyingTo(null);
     // New comments go first in their level so they're in view, even in a thread showing only its top replies.
     setComments((current) => [added, ...(current ?? [])]);
-    if (parent) {
-      setCollapsed((current) => withoutIds(current, [parent.id, ...ancestorsOf(comments ?? [], parent.id)]));
-    }
     onCountChange(1);
+    if (!parent) {
+      // A comment on the Post isn't part of a single thread: show the whole Post's comments.
+      if (root) setShowAll(true);
+      return;
+    }
+    setCollapsed((current) => withoutIds(current, [parent.id, ...ancestorsOf(comments ?? [], parent.id)]));
+    // A reply under the deepest indented level would be hidden behind "Continue this thread": open that thread.
+    if (depthInView(comments ?? [], parent.id, root) >= MAX_DEPTH - 1) {
+      router.push({ pathname: '/post/[id]', params: { id: postId, thread: parent.id } });
+    }
   }
 
   async function like(comment: ThreadComment) {
@@ -315,12 +328,12 @@ function CommentNode({
     return (
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={`${name}, ${total} ${total === 1 ? 'reply' : 'replies'}, collapsed. Expand`}
+        accessibilityLabel={`${name}, ${count(total, 'reply', 'replies')}, collapsed. Expand`}
         onPress={() => context.onCollapse(comment.id)}
         style={({ pressed }) => [styles.collapsedRow, pressed && styles.pressed]}>
         <SymbolView name={{ ios: 'plus.circle', android: 'add_circle', web: 'add_circle' }} size={16} tintColor={theme.textSecondary} />
         <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
-          {name}, {total} {total === 1 ? 'reply' : 'replies'}
+          {name}, {count(total, 'reply', 'replies')}
         </ThemedText>
       </Pressable>
     );
@@ -330,11 +343,10 @@ function CommentNode({
   const canDelete = !comment.deleted && (comment.author?.id === context.studentId || context.postAuthorId === context.studentId);
   const mine = comment.author?.id === context.studentId;
   const photoSize = depth === 0 ? 32 : 24;
+  const replyingTo = parentName ? `, replying to ${parentName}` : '';
   const label = comment.deleted
-    ? 'Comment deleted'
-    : `${name}${parentName ? `, replying to ${parentName}` : ''}: ${comment.body}. ${comment.likeCount} ${
-        comment.likeCount === 1 ? 'like' : 'likes'
-      }, ${postTimestamp(comment.createdAt)}`;
+    ? `Comment deleted${replyingTo}`
+    : `${name}${replyingTo}: ${comment.body}. ${count(comment.likeCount, 'like', 'likes')}, ${postTimestamp(comment.createdAt)}`;
 
   return (
     <View>
@@ -350,6 +362,7 @@ function CommentNode({
           <Pressable
             accessibilityRole="link"
             accessibilityLabel={`Open ${name}’s profile`}
+            hitSlop={(44 - photoSize) / 2}
             onPress={() => comment.author && openProfile(comment.author.id)}>
             <ProfilePhoto
               uri={comment.author?.photoPath ? profilePhotoUrl(comment.author.photoPath) : null}
@@ -365,7 +378,10 @@ function CommentNode({
                   Comment deleted
                 </ThemedText>
               ) : (
-                <ThemedText type="smallBold" onPress={() => comment.author && openProfile(comment.author.id)}>
+                <ThemedText
+                  type="smallBold"
+                  suppressHighlighting
+                  onPress={() => comment.author && openProfile(comment.author.id)}>
                   {name}
                 </ThemedText>
               )}
@@ -381,7 +397,7 @@ function CommentNode({
             <View style={styles.actions}>
               <Pressable
                 accessibilityRole="button"
-                accessibilityLabel={`${comment.liked ? 'Unlike' : 'Like'} comment, ${comment.likeCount} likes`}
+                accessibilityLabel={`${comment.liked ? 'Unlike' : 'Like'} comment, ${count(comment.likeCount, 'like', 'likes')}`}
                 accessibilityState={{ selected: comment.liked, disabled: context.busy }}
                 disabled={context.busy}
                 onPress={() => context.onLike(comment)}
@@ -424,6 +440,7 @@ function CommentNode({
         (depth >= MAX_DEPTH - 1 ? (
           <Pressable
             accessibilityRole="button"
+            accessibilityLabel={`Continue this thread, ${count(total, 'more reply', 'more replies')} under ${name}`}
             onPress={() => router.push({ pathname: '/post/[id]', params: { id: context.postId, thread: comment.id } })}
             style={[styles.link, { marginLeft: photoSize + 8 }]}>
             <ThemedText type="smallBold" themeColor="accent">
@@ -451,9 +468,13 @@ function CommentNode({
                 />
               ))}
               {replies.length > shown.length && (
-                <Pressable accessibilityRole="button" onPress={() => context.onShowAll(comment.id)} style={styles.link}>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={`Show ${count(replies.length - shown.length, 'more reply', 'more replies')} to ${name}`}
+                  onPress={() => context.onShowAll(comment.id)}
+                  style={styles.link}>
                   <ThemedText type="smallBold" themeColor="accent">
-                    {replies.length - shown.length} more {replies.length - shown.length === 1 ? 'reply' : 'replies'}
+                    {count(replies.length - shown.length, 'more reply', 'more replies')}
                   </ThemedText>
                 </Pressable>
               )}
@@ -462,6 +483,19 @@ function CommentNode({
         ))}
     </View>
   );
+}
+
+/** How deep a comment sits in what's shown: 0 for the Post's own comments, or for `root` in a single thread. */
+function depthInView(comments: ThreadComment[], commentId: string, root: string | undefined): number {
+  if (commentId === root) return 0;
+  const ancestors = ancestorsOf(comments, commentId);
+  const rootIndex = root ? ancestors.indexOf(root) : -1;
+  return rootIndex >= 0 ? rootIndex + 1 : ancestors.length;
+}
+
+/** "1 like", "2 likes". */
+function count(n: number, one: string, many: string): string {
+  return `${n} ${n === 1 ? one : many}`;
 }
 
 function openProfile(id: string) {
@@ -481,7 +515,7 @@ const styles = StyleSheet.create({
   nameLine: { flexDirection: 'row', alignItems: 'baseline', gap: 8, flexWrap: 'wrap' },
   deleted: { fontStyle: 'italic' },
   actions: { flexDirection: 'row', alignItems: 'center', gap: 4, marginLeft: -10 },
-  action: { minHeight: 36, minWidth: 44, paddingHorizontal: 10, flexDirection: 'row', alignItems: 'center', gap: 5 },
+  action: { minHeight: 44, minWidth: 44, paddingHorizontal: 10, flexDirection: 'row', alignItems: 'center', gap: 5 },
   children: { flexDirection: 'row' },
   rail: { alignItems: 'center' },
   railLine: { width: 2, flex: 1, borderRadius: 1 },

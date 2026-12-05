@@ -103,6 +103,40 @@ describe('Threaded comments (#96)', () => {
     expect(await thread(author, postId)).toEqual([]);
   });
 
+  it('lets a Post’s author delete any reply on it, and removes the whole thread with the Post', async () => {
+    const author = await signInAsStudent(SEEDED_STUDENT_EMAIL);
+    const reader = await signInAsStudent(OTHER_SEEDED_STUDENT_EMAIL);
+    const { client: third } = await signUpNewStudent();
+    const postId = await postByAuthor(author, 'Roommate wanted');
+    const question = await commentOn(reader, postId, 'How much is rent?');
+    const reply = await commentOn(third, postId, 'Asking the same', question);
+    await commentOn(reader, postId, 'Ha, twins', reply);
+
+    expect(await deleteComment(author, reply)).toBe('placeholder');
+
+    await author.from('posts').delete().eq('id', postId).throwOnError();
+    const { data: left } = await serviceRoleClient().from('comments').select('id').eq('post_id', postId).throwOnError();
+    expect(left).toEqual([]);
+    const { data: notices } = await serviceRoleClient().from('notifications').select('id').eq('post_id', postId).throwOnError();
+    expect(notices).toEqual([]);
+  });
+
+  it('keeps other Students’ replies when a commenter’s account is deleted', async () => {
+    const author = await signInAsStudent(SEEDED_STUDENT_EMAIL);
+    const { client: leaver } = await signUpNewStudent();
+    const leaverId = (await leaver.auth.getUser()).data.user!.id;
+    const postId = await postByAuthor(author, 'Best bagels near campus?');
+    const question = await commentOn(leaver, postId, 'Absolute Bagels');
+    const reply = await commentOn(author, postId, 'Too far uptown', question);
+
+    await serviceRoleClient().auth.admin.deleteUser(leaverId);
+
+    expect((await thread(author, postId)).map(({ id, deleted }) => ({ id, deleted }))).toEqual([
+      { id: question, deleted: true },
+      { id: reply, deleted: false },
+    ]);
+  });
+
   it('lets only a comment’s author, or the Post’s author, delete it', async () => {
     const author = await signInAsStudent(SEEDED_STUDENT_EMAIL);
     const reader = await signInAsStudent(OTHER_SEEDED_STUDENT_EMAIL);

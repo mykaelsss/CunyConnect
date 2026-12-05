@@ -50,8 +50,9 @@ create policy "Students can only like comments that aren't deleted" on public.co
   as restrictive for insert to authenticated
   with check (exists (select 1 from public.comments where comments.id = comment_id and comments.deleted_at is null));
 
--- Before a comment is deleted: if it has replies, turn it into a placeholder instead and keep it. Deleting a Post (or a
--- Student's account) still removes everything under it, since the Post (or Student) is gone by the time this runs.
+-- Before a comment is deleted: if it has replies, turn it into a placeholder instead and keep it, so other Students'
+-- replies survive, including when its author's account is deleted. Deleting a Post still removes everything under it,
+-- since the Post is gone by the time this runs.
 create function public.keep_deleted_comment_with_replies()
 returns trigger
 language plpgsql
@@ -61,7 +62,6 @@ as $$
 begin
   if exists (select 1 from public.comments where comments.parent_id = old.id)
     and exists (select 1 from public.posts where posts.id = old.post_id)
-    and (old.author_id is null or exists (select 1 from public.students where students.id = old.author_id))
   then
     if old.deleted_at is null then
       update public.comments set body = null, author_id = null, deleted_at = now() where id = old.id;
@@ -75,6 +75,7 @@ begin
   return old;
 end;
 $$;
+revoke execute on function public.keep_deleted_comment_with_replies() from public, anon, authenticated;
 create trigger keep_deleted_comment_with_replies
   before delete on public.comments
   for each row execute function public.keep_deleted_comment_with_replies();
@@ -94,6 +95,7 @@ begin
   return null;
 end;
 $$;
+revoke execute on function public.remove_empty_placeholder() from public, anon, authenticated;
 create trigger remove_empty_placeholder
   after delete on public.comments
   for each row when (old.parent_id is not null) execute function public.remove_empty_placeholder();
