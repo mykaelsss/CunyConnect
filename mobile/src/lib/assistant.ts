@@ -1,4 +1,5 @@
-// @CUNYConnect (#64): a Student mentions the Assistant in a Section Chat and it replies in that chat.
+// CUNYConnect, the Assistant. A Student asks it with @CUNYConnect in a Section Chat (#64), or in their own private
+// Assistant Chat (#65), where questions that need their own information are answered and can be shared back.
 // Right after the Student's own message reaches Stream, the app asks the ask-assistant server function to answer it.
 // The server checks everything again (the chat, the mention, the daily limit), so this only decides when to ask.
 import { FunctionsHttpError } from '@supabase/supabase-js';
@@ -17,7 +18,7 @@ import {
 import { supabase } from './supabase';
 
 /** The Assistant's Stream user, as the ask-assistant server function creates it, picture included. */
-const ASSISTANT = {
+export const ASSISTANT = {
   id: 'cuny-connect-assistant',
   name: 'CUNYConnect',
   image: supabase.storage.from('app-images').getPublicUrl('cuny-connect-assistant.png').data.publicUrl,
@@ -92,26 +93,86 @@ export function isSectionChat(channelId: string | undefined): boolean {
   return Boolean(channelId?.startsWith('section-'));
 }
 
-async function askAssistant(messageId: string): Promise<void> {
-  const { error } = await supabase.functions.invoke('ask-assistant', { body: { messageId } });
+/** The id of a Student's own Assistant Chat with CUNYConnect, which Get Chat Token creates for each of them. */
+export function assistantChatId(studentId: string): string {
+  return `assistant-${studentId}`;
+}
+
+export function assistantChatCid(studentId: string): string {
+  return `messaging:${assistantChatId(studentId)}`;
+}
+
+export function isAssistantChat(channelId: string | undefined): boolean {
+  return Boolean(channelId?.startsWith('assistant-'));
+}
+
+/** Calls a server function, turning its error into one with the message the server wrote for the Student. */
+async function invoke<T>(name: string, body: Record<string, unknown>, fallback: string): Promise<T> {
+  const { data, error } = await supabase.functions.invoke<T>(name, { body });
   if (error instanceof FunctionsHttpError) {
-    const body = await error.context.json().catch(() => null);
-    throw new Error(body?.error ?? 'CUNYConnect could not answer. Please try again.');
+    const response = await error.context.json().catch(() => null);
+    throw new Error(response?.error ?? fallback);
   }
   if (error) throw error;
+  return data as T;
+}
+
+async function askAssistant(messageId: string): Promise<void> {
+  await invoke('ask-assistant', { messageId }, 'CUNYConnect could not answer. Please try again.');
+}
+
+/** A custom field CUNYConnect put on a message. Stream may keep custom fields on the message or under `custom`. */
+function customField(message: object, name: string): unknown {
+  const fields = message as Record<string, unknown>;
+  return (fields.custom as Record<string, unknown> | undefined)?.[name] ?? fields[name];
+}
+
+/** Where a private answer in the Assistant Chat was asked, when it answers a Section Chat question. */
+export type AskedIn = { cid: string; name: string; question: string };
+
+export function askedInOf(message: object): AskedIn | null {
+  const askedIn = customField(message, 'asked_in') as Partial<AskedIn> | undefined;
+  return typeof askedIn?.cid === 'string' && typeof askedIn.name === 'string'
+    ? { cid: askedIn.cid, name: askedIn.name, question: askedIn.question ?? '' }
+    : null;
+}
+
+/** Whether the Student already shared this private answer into its Section Chat. */
+export function isSharedAnswer(message: object): boolean {
+  return typeof customField(message, 'shared_message_id') === 'string';
+}
+
+/** The Student a Section Chat note says CUNYConnect answered privately, or null for any other message. */
+export function sentPrivatelyTo(message: object): string | null {
+  const studentId = customField(message, 'sent_privately_to');
+  return typeof studentId === 'string' ? studentId : null;
 }
 
 /**
- * While a Section Chat is open, answers the signed-in Student's own messages that mention @CUNYConnect.
- * Stream sends message.new once the message is saved, so the server can read it. Only the asker sees an error,
- * such as having used today's questions.
+ * Share to chat: posts CUNYConnect's private answer, unchanged, into the Section Chat it was asked in.
+ * Answers that chat and the shared message, to take the Student back to.
  */
-export function useAssistantMentions(channel: Channel, studentId: string | undefined) {
+export function shareAssistantAnswer(messageId: string): Promise<{ cid: string; messageId: string }> {
+  return invoke('share-assistant-answer', { messageId }, 'Could not share that answer. Please try again.');
+}
+
+/** Whether CUNYConnect should answer this message, which the Student just sent in this chat. */
+function isQuestion(channelId: string | undefined, studentId: string, text: string | undefined) {
+  if (channelId === assistantChatId(studentId)) return Boolean(text?.trim());
+  return isSectionChat(channelId) && mentionsAssistant(text);
+}
+
+/**
+ * While a chat is open, sends the signed-in Student's own questions to CUNYConnect: every message in their Assistant
+ * Chat, and mentions of @CUNYConnect in a Section Chat. Stream sends message.new once the message is saved, so the
+ * server can read it. Only the asker sees an error, such as having used today's questions.
+ */
+export function useAssistantQuestions(channel: Channel, studentId: string | undefined) {
   useEffect(() => {
-    if (!studentId || !isSectionChat(channel.id)) return;
+    if (!studentId || !(isSectionChat(channel.id) || channel.id === assistantChatId(studentId))) return;
     const subscription = channel.on('message.new', (event) => {
       const message = event.message;
-      if (!message || message.user?.id !== studentId || message.parent_id || !mentionsAssistant(message.text)) {
+      if (!message || message.user?.id !== studentId || message.parent_id || !isQuestion(channel.id, studentId, message.text)) {
         return;
       }
       askAssistant(message.id).catch((cause) =>
