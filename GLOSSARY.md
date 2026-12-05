@@ -100,6 +100,22 @@ _Avoid_: Friend, connection
 A student organization belonging to a Campus, which holds its own meetings and events.
 _Avoid_: Organization, group, society
 
+**Club Member**:
+A Student who belongs to a Club. Students don't join on their own: they send a Join Request.
+_Avoid_: Follower, subscriber
+
+**Club Officer**:
+A Club Member with an officer title, such as Vice President. Clubs where a Student is an Officer come first in My Clubs.
+_Avoid_: Admin, leader
+
+**Join Request**:
+A Student asking to join a Club, shown as Pending approval until one of the Club's Officers approves it.
+_Avoid_: Application, invite
+
+**Club Chat**:
+The group conversation for a Club, whose members are exactly its Club Members.
+_Avoid_: Club group chat
+
 ### Sharing
 
 **Class Resource**:

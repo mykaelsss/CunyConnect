@@ -17,6 +17,7 @@ export const Colors = {
     accent: '#1F4FD8',
     onAccent: '#ffffff',
     danger: '#C62828',
+    pending: '#C25E00',
   },
   dark: {
     text: '#ffffff',
@@ -27,6 +28,7 @@ export const Colors = {
     accent: '#7A9CFF',
     onAccent: '#000000',
     danger: '#FF8A80',
+    pending: '#FFB45C',
   },
 } as const;
 

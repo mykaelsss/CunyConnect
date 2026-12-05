@@ -49,6 +49,33 @@ export type Database = {
           },
         ];
       };
+      club_join_requests: {
+        Row: {
+          club_id: string;
+          created_at: string;
+          student_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          club_id: string;
+          created_at?: string;
+          student_id?: string;
+        };
+        Update: {
+          club_id?: string;
+          created_at?: string;
+          student_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'club_join_requests_club_id_fkey';
+            columns: ['club_id'];
+            isOneToOne: false;
+            referencedRelation: 'clubs';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
       club_meetings: {
         Row: {
           club_id: string;
@@ -86,17 +113,20 @@ export type Database = {
         Row: {
           club_id: string;
           created_at: string;
+          officer_title: string | null;
           student_id: string;
         };
         ComputedFields: never;
         Insert: {
           club_id: string;
           created_at?: string;
+          officer_title?: string | null;
           student_id?: string;
         };
         Update: {
           club_id?: string;
           created_at?: string;
+          officer_title?: string | null;
           student_id?: string;
         };
         Relationships: [

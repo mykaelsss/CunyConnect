@@ -1,4 +1,5 @@
-import { Link } from 'expo-router';
+import { Link, router } from 'expo-router';
+import { SymbolView } from 'expo-symbols';
 import { useEffect, useRef, useState, type ComponentRef } from 'react';
 import { FlatList, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -10,10 +11,12 @@ import { ThemedView } from '@/components/themed-view';
 import { Fonts, MaxContentWidth, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import {
+  clubChatCid,
   getClubChoices,
   getClubDirectory,
   getClubRecommendations,
-  setClubChoice,
+  requestToJoinClub,
+  setClubStar,
   type ClubChoices,
   type ClubRecommendation,
 } from '@/lib/clubs';
@@ -38,10 +41,11 @@ const clubTabs: { key: ClubTab; label: string }[] = [
   { key: 'interested', label: 'Interested' },
 ];
 
-/** What a Club card needs to show and change its Join and star buttons. */
+/** What a Club card needs to show membership and change its Request to join and star buttons. */
 type ClubActions = {
   choices: ClubChoices;
-  toggle: (table: 'club_members' | 'club_interests', clubId: string) => void;
+  toggleStar: (clubId: string) => void;
+  requestToJoin: (clubId: string) => void;
 };
 
 export default function ClubsScreen() {
@@ -62,11 +66,12 @@ export default function ClubsScreen() {
 }
 
 /**
- * The signed-in Student's joined and starred Clubs, kept in React state so Join and the star respond at once
- * (an optimistic update: like updating local state before the Express call returns, then rolling back on error).
+ * The signed-in Student's joined, requested and starred Clubs, kept in React state so Request to join and the star
+ * respond at once (an optimistic update: like updating local state before the Express call returns, then rolling
+ * back on error).
  */
 function useClubChoices(studentId: string | null): ClubActions & { loaded: boolean } {
-  const [choices, setChoices] = useState<ClubChoices>({ joined: new Set(), starred: new Set() });
+  const [choices, setChoices] = useState<ClubChoices>({ joined: new Map(), pending: new Set(), starred: new Set() });
   const [loaded, setLoaded] = useState(false);
   useEffect(() => {
     if (!studentId) return;
@@ -80,21 +85,32 @@ function useClubChoices(studentId: string | null): ClubActions & { loaded: boole
     };
   }, [studentId]);
 
-  function toggle(table: 'club_members' | 'club_interests', clubId: string) {
+  function toggleStar(clubId: string) {
     if (!studentId) return;
-    const key = table === 'club_members' ? 'joined' : 'starred';
-    const on = !choices[key].has(clubId);
-    const flip = (current: ClubChoices) => {
-      const next = new Set(current[key]);
-      if (next.has(clubId)) next.delete(clubId);
-      else next.add(clubId);
-      return { ...current, [key]: next };
-    };
-    setChoices(flip);
-    setClubChoice(table, clubId, studentId, on).catch(() => setChoices(flip));
+    const on = !choices.starred.has(clubId);
+    const change = toggled('starred', clubId);
+    setChoices(change);
+    setClubStar(clubId, studentId, on).catch(() => setChoices(change));
   }
 
-  return { choices, toggle, loaded };
+  function requestToJoin(clubId: string) {
+    if (!studentId || choices.joined.has(clubId) || choices.pending.has(clubId)) return;
+    const change = toggled('pending', clubId);
+    setChoices(change);
+    requestToJoinClub(clubId).catch(() => setChoices(change));
+  }
+
+  return { choices, toggleStar, requestToJoin, loaded };
+}
+
+/** A state update that adds or removes one Club from a set; applying it twice undoes it (the rollback). */
+function toggled(key: 'pending' | 'starred', clubId: string) {
+  return (current: ClubChoices): ClubChoices => {
+    const next = new Set(current[key]);
+    if (next.has(clubId)) next.delete(clubId);
+    else next.add(clubId);
+    return { ...current, [key]: next };
+  };
 }
 
 function ClubDirectory({
@@ -121,7 +137,7 @@ function ClubDirectory({
   const shown = tab ?? 'discover';
   const theme = useTheme();
   const term = shown === 'discover' ? query.trim().toLowerCase() : '';
-  const clubs =
+  const filtered =
     state.status === 'loaded'
       ? state.data.filter((club) =>
           shown === 'mine'
@@ -133,9 +149,13 @@ function ClubDirectory({
                 ),
         )
       : [];
+  // In My Clubs, Clubs where the Student is an Officer come first, each group still by name (sort is stable).
+  const isOfficer = (id: string) => !!actions.choices.joined.get(id);
+  const clubs =
+    shown === 'mine' ? [...filtered].sort((a, b) => Number(isOfficer(b.id)) - Number(isOfficer(a.id))) : filtered;
   const emptyText =
     shown === 'mine'
-      ? 'You haven’t joined any Clubs yet. Find one in Discover and tap Join.'
+      ? 'You aren’t in any Clubs yet. Find one in Discover and tap Request to join.'
       : shown === 'interested'
         ? 'Star a Club in Discover to save it here.'
         : term
@@ -207,6 +227,7 @@ function ClubDirectory({
             <ClubCard
               club={item}
               actions={actions}
+              showStar={shown !== 'mine'}
               expanded={item.id === expandedId}
               onToggle={() => setExpandedId(item.id === expandedId ? null : item.id)}
             />
@@ -330,17 +351,23 @@ function ClubQuiz({ actions, onBack }: { actions: ClubActions; onBack: () => voi
 function ClubCard({
   club,
   actions,
+  showStar = true,
   expanded,
   onToggle,
 }: {
   club: Omit<ClubRecommendation, 'reason'> & { reason?: string; categories?: string[] };
   actions: ClubActions;
+  /** False in My Clubs: a Member doesn't need to star their own Club. */
+  showStar?: boolean;
   expanded: boolean;
   onToggle: () => void;
 }) {
   const theme = useTheme();
   const joined = actions.choices.joined.has(club.id);
+  const officerTitle = actions.choices.joined.get(club.id) ?? null;
+  const pending = !joined && actions.choices.pending.has(club.id);
   const starred = actions.choices.starred.has(club.id);
+  const openChat = () => router.push({ pathname: '/chat/[cid]', params: { cid: clubChatCid(club.id) } });
 
   return (
     <View style={[styles.card, { borderColor: theme.backgroundSelected }]}>
@@ -352,14 +379,33 @@ function ClubCard({
       >
         <View style={styles.row}>
           <ThemedText style={styles.name}>{club.name}</ThemedText>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={starred ? `Unstar ${club.name}` : `Star ${club.name}`}
-            accessibilityState={{ selected: starred }}
-            hitSlop={10}
-            onPress={() => actions.toggle('club_interests', club.id)}>
-            <ThemedText style={[styles.star, starred && { color: '#F5B301' }]}>{starred ? '★' : '☆'}</ThemedText>
-          </Pressable>
+          {joined && (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={`Go to the ${club.name} chat`}
+              onPress={openChat}
+              hitSlop={8}
+              style={({ pressed }) => [styles.pill, { borderColor: theme.accent, opacity: pressed ? 0.6 : 1 }]}>
+              <SymbolView
+                name={{ ios: 'bubble.left.and.bubble.right', android: 'forum', web: 'forum' }}
+                size={16}
+                tintColor={theme.accent}
+              />
+              <ThemedText type="smallBold" themeColor="accent">
+                Chat
+              </ThemedText>
+            </Pressable>
+          )}
+          {showStar && (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={starred ? `Unstar ${club.name}` : `Star ${club.name}`}
+              accessibilityState={{ selected: starred }}
+              hitSlop={10}
+              onPress={() => actions.toggleStar(club.id)}>
+              <ThemedText style={[styles.star, starred && { color: '#F5B301' }]}>{starred ? '★' : '☆'}</ThemedText>
+            </Pressable>
+          )}
           <ThemedText accessible={false} themeColor="accent">
             {expanded ? '−' : '+'}
           </ThemedText>
@@ -371,9 +417,10 @@ function ClubCard({
         ) : null}
         {joined && (
           <ThemedText type="smallBold" themeColor="accent">
-            Member
+            {officerTitle ?? 'Member'}
           </ThemedText>
         )}
+        {pending && <PendingApproval />}
         {club.reason && <ThemedText>{club.reason}</ThemedText>}
       </Pressable>
       {expanded ? (
@@ -391,11 +438,11 @@ function ClubCard({
               {formatMeeting({ days, startTime: start_time, endTime: end_time, room: null })} ET
             </ThemedText>
           ))}
-          <Button
-            label={joined ? 'Leave Club' : 'Join Club'}
-            variant={joined ? 'secondary' : undefined}
-            onPress={() => actions.toggle('club_members', club.id)}
-          />
+          {joined ? (
+            <Button label="Open Club Chat" onPress={openChat} />
+          ) : pending ? null : (
+            <Button label="Request to join" onPress={() => actions.requestToJoin(club.id)} />
+          )}
           <Link href={club.directoryUrl as `https://${string}`} asChild>
             <ThemedText type="smallBold" themeColor="accent">
               Open campus directory
@@ -403,6 +450,18 @@ function ClubCard({
           </Link>
         </View>
       ) : null}
+    </View>
+  );
+}
+
+/** The orange status a Club shows after its Request to join is sent, until an Officer approves it. */
+function PendingApproval() {
+  const theme = useTheme();
+  return (
+    <View style={[styles.pill, styles.pending, { borderColor: theme.pending }]}>
+      <ThemedText type="smallBold" themeColor="pending">
+        Pending approval
+      </ThemedText>
     </View>
   );
 }
@@ -427,6 +486,16 @@ const styles = StyleSheet.create({
   chips: { gap: Spacing.two },
   chip: { paddingVertical: 9, paddingHorizontal: 16, borderRadius: 999, borderWidth: 1.5 },
   star: { fontSize: 24, lineHeight: 28 },
+  pill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.one,
+    borderWidth: 1,
+    borderRadius: 999,
+    paddingVertical: Spacing.one,
+    paddingHorizontal: Spacing.two,
+  },
+  pending: { alignSelf: 'flex-start' },
   quizLink: { minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start' },
   row: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three },
   name: { flex: 1, fontSize: 19, lineHeight: 25, fontWeight: '600' },
