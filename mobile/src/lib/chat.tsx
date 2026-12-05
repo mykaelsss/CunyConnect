@@ -9,6 +9,7 @@ import { ThemedText } from '@/components/themed-text';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 
+import { offerAssistantMention } from './assistant';
 import { ChatAlertsProvider } from './chat-alerts';
 import { useSignedInStudent } from './session';
 import { profilePhotoUrl } from './students';
@@ -151,6 +152,7 @@ function StreamConnection({
     const client = new StreamChat(streamApiKey!, {
       client: { networkConnection: { statusReporter: netInfoStatusReporter } },
     });
+    client.config.setSetupFunction('messageComposer', offerAssistantMention);
     let cancelled = false;
     let connected = false;
     // A function, so Stream can ask again when the token expires. Stream keeps retrying a failed first connect

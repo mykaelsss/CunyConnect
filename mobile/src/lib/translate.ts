@@ -21,7 +21,7 @@ export type Translation =
   | { status: 'error'; message: string };
 
 /** The device's language, such as "es-US". The server uses the Student's Preferred Language instead when one is set. */
-function deviceLanguage(): string {
+export function deviceLanguage(): string {
   return Intl.DateTimeFormat().resolvedOptions().locale ?? 'en';
 }
 
