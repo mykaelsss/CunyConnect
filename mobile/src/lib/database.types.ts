@@ -163,6 +163,46 @@ export type Database = {
           },
         ];
       };
+      post_reports: {
+        Row: {
+          created_at: string;
+          id: string;
+          post_id: string;
+          reason: string | null;
+          reporter_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          id?: string;
+          post_id: string;
+          reason?: string | null;
+          reporter_id?: string;
+        };
+        Update: {
+          created_at?: string;
+          id?: string;
+          post_id?: string;
+          reason?: string | null;
+          reporter_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'post_reports_post_id_fkey';
+            columns: ['post_id'];
+            isOneToOne: false;
+            referencedRelation: 'posts';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'post_reports_reporter_id_fkey';
+            columns: ['reporter_id'];
+            isOneToOne: false;
+            referencedRelation: 'students';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
       posts: {
         Row: {
           author_id: string;

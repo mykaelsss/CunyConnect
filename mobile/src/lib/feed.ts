@@ -23,7 +23,7 @@ export async function loadPosts(
     .from('posts')
     .select(
       `id, body, photo_path, photo_width, photo_height, created_at, author:students!posts_author_id_campus_id_fkey(id, name, photo_path),
-      likes(count), mine:likes(student_id), commentTotal:comments(count), replies:comments(${commentFields})`,
+      likes(count), mine:likes(student_id), myReports:post_reports(post_id), commentTotal:comments(count), replies:comments(${commentFields})`,
     )
     .eq('campus_id', student.homeCampusId)
     .eq('mine.student_id', student.id)
@@ -58,6 +58,8 @@ export async function loadPosts(
     commentCount: post.commentTotal[0].count,
     likeCount: post.likes[0].count,
     liked: post.mine.length > 0,
+    // Row-level security only shows a Student their own reports.
+    reported: post.myReports.length > 0,
     comments: post.replies,
     hasMoreComments: post.replies.length < post.commentTotal[0].count,
   }));
@@ -85,6 +87,14 @@ export async function publishPost(student: Student, body: string, photo: PickedP
     if (path && result.status >= 400 && result.status < 500) await photos.remove([path]);
     throw result.error;
   }
+}
+
+/** Reports another Student's Post, with an optional reason. Reporting the same Post again does nothing. */
+export async function reportPost(postId: string, reason: string | null) {
+  await supabase
+    .from('post_reports')
+    .upsert({ post_id: postId, reason }, { onConflict: 'post_id,reporter_id', ignoreDuplicates: true })
+    .throwOnError();
 }
 
 /** Deletes the signed-in Student's own Post, with its likes and comments, then its photo. */
