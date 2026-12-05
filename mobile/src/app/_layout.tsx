@@ -82,6 +82,7 @@ function RootNavigator() {
           options={{ presentation: 'modal', headerShown: true, title: 'New post' }}
         />
         <Stack.Screen name="student/[id]" options={{ headerShown: true, title: 'Student profile' }} />
+        <Stack.Screen name="post/[id]" options={{ headerShown: true, title: 'Post' }} />
         <Stack.Screen
           name="edit-profile"
           options={{ presentation: 'modal', headerShown: true, title: 'Edit profile' }}
@@ -140,7 +141,6 @@ function RootNavigator() {
           name="share-to"
           options={{ presentation: 'modal', headerShown: true, title: 'Share to a chat' }}
         />
-        <Stack.Screen name="post/[id]" options={{ headerShown: true, title: 'Post', headerBackTitle: 'Back' }} />
         <Stack.Screen
           name="students/[id]"
           // Opens from a tab (such as a Classmate in My Sections); without this the back button reads "(tabs)".

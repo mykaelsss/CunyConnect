@@ -142,6 +142,17 @@ export function isSharedAnswer(message: object): boolean {
   return typeof customField(message, 'shared_message_id') === 'string';
 }
 
+/** The Section Chat a private draft is for, and whether the Student already sent it. */
+export function assistantDraftOf(message: object) {
+  const draft = customField(message, 'assistant_draft') as { cid?: unknown; name?: unknown } | undefined;
+  if (typeof draft?.cid !== 'string' || typeof draft.name !== 'string') return null;
+  return { name: draft.name, sent: typeof customField(message, 'sent_message_id') === 'string' };
+}
+
+export function sendAssistantDraft(draftId: string): Promise<{ cid: string; messageId: string }> {
+  return invoke('send-assistant-draft', { draftId }, 'Could not send that draft. Please try again.');
+}
+
 /** The Student a Section Chat note says CUNYConnect answered privately, or null for any other message. */
 export function sentPrivatelyTo(message: object): string | null {
   const studentId = customField(message, 'sent_privately_to');

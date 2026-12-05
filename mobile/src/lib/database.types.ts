@@ -3,6 +3,108 @@ export type Json = string | number | boolean | null | { [key: string]: Json | un
 export type Database = {
   public: {
     Tables: {
+      assistant_answers: {
+        Row: {
+          created_at: string;
+          message_id: string;
+          private_answer_id: string | null;
+          section_cid: string | null;
+          shared_at: string | null;
+          student_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          message_id: string;
+          private_answer_id?: string | null;
+          section_cid?: string | null;
+          shared_at?: string | null;
+          student_id: string;
+        };
+        Update: {
+          created_at?: string;
+          message_id?: string;
+          private_answer_id?: string | null;
+          section_cid?: string | null;
+          shared_at?: string | null;
+          student_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'assistant_answers_student_id_fkey';
+            columns: ['student_id'];
+            isOneToOne: false;
+            referencedRelation: 'students';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      assistant_drafts: {
+        Row: {
+          body: string;
+          created_at: string;
+          id: string;
+          section_cid: string;
+          section_name: string;
+          sent_at: string | null;
+          student_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          body: string;
+          created_at?: string;
+          id: string;
+          section_cid: string;
+          section_name: string;
+          sent_at?: string | null;
+          student_id: string;
+        };
+        Update: {
+          body?: string;
+          created_at?: string;
+          id?: string;
+          section_cid?: string;
+          section_name?: string;
+          sent_at?: string | null;
+          student_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'assistant_drafts_student_id_fkey';
+            columns: ['student_id'];
+            isOneToOne: false;
+            referencedRelation: 'students';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      assistant_question_uses: {
+        Row: {
+          day: string;
+          student_id: string;
+          used: number;
+        };
+        ComputedFields: never;
+        Insert: {
+          day: string;
+          student_id: string;
+          used: number;
+        };
+        Update: {
+          day?: string;
+          student_id?: string;
+          used?: number;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'assistant_question_uses_student_id_fkey';
+            columns: ['student_id'];
+            isOneToOne: false;
+            referencedRelation: 'students';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
       campuses: {
         Row: {
           id: string;
@@ -22,29 +124,29 @@ export type Database = {
         };
         Relationships: [];
       };
-      club_interests: {
+      catch_up_uses: {
         Row: {
-          club_id: string;
-          created_at: string;
+          day: string;
           student_id: string;
+          used: number;
         };
         ComputedFields: never;
         Insert: {
-          club_id: string;
-          created_at?: string;
-          student_id?: string;
+          day: string;
+          student_id: string;
+          used: number;
         };
         Update: {
-          club_id?: string;
-          created_at?: string;
+          day?: string;
           student_id?: string;
+          used?: number;
         };
         Relationships: [
           {
-            foreignKeyName: 'club_interests_club_id_fkey';
-            columns: ['club_id'];
+            foreignKeyName: 'catch_up_uses_student_id_fkey';
+            columns: ['student_id'];
             isOneToOne: false;
-            referencedRelation: 'clubs';
+            referencedRelation: 'students';
             referencedColumns: ['id'];
           },
         ];
@@ -78,7 +180,22 @@ export type Database = {
           tagged_by?: string;
           text?: string;
         };
-        Relationships: [];
+        Relationships: [
+          {
+            foreignKeyName: 'club_announcements_club_id_fkey';
+            columns: ['club_id'];
+            isOneToOne: false;
+            referencedRelation: 'clubs';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'club_announcements_tagged_by_fkey';
+            columns: ['tagged_by'];
+            isOneToOne: false;
+            referencedRelation: 'students';
+            referencedColumns: ['id'];
+          },
+        ];
       };
       club_email_blasts: {
         Row: {
@@ -115,7 +232,56 @@ export type Database = {
           sent_count?: number;
           subject?: string;
         };
-        Relationships: [];
+        Relationships: [
+          {
+            foreignKeyName: 'club_email_blasts_club_id_fkey';
+            columns: ['club_id'];
+            isOneToOne: false;
+            referencedRelation: 'clubs';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'club_email_blasts_sender_id_fkey';
+            columns: ['sender_id'];
+            isOneToOne: false;
+            referencedRelation: 'students';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      club_interests: {
+        Row: {
+          club_id: string;
+          created_at: string;
+          student_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          club_id: string;
+          created_at?: string;
+          student_id?: string;
+        };
+        Update: {
+          club_id?: string;
+          created_at?: string;
+          student_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'club_interests_club_id_fkey';
+            columns: ['club_id'];
+            isOneToOne: false;
+            referencedRelation: 'clubs';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'club_interests_student_id_fkey';
+            columns: ['student_id'];
+            isOneToOne: false;
+            referencedRelation: 'students';
+            referencedColumns: ['id'];
+          },
+        ];
       };
       club_join_requests: {
         Row: {
@@ -140,6 +306,13 @@ export type Database = {
             columns: ['club_id'];
             isOneToOne: false;
             referencedRelation: 'clubs';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'club_join_requests_student_id_fkey';
+            columns: ['student_id'];
+            isOneToOne: false;
+            referencedRelation: 'students';
             referencedColumns: ['id'];
           },
         ];
@@ -203,6 +376,13 @@ export type Database = {
             columns: ['club_id'];
             isOneToOne: false;
             referencedRelation: 'clubs';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'club_members_student_id_fkey';
+            columns: ['student_id'];
+            isOneToOne: false;
+            referencedRelation: 'students';
             referencedColumns: ['id'];
           },
         ];
@@ -567,6 +747,13 @@ export type Database = {
             referencedColumns: ['id'];
           },
           {
+            foreignKeyName: 'events_club_id_fkey';
+            columns: ['club_id'];
+            isOneToOne: false;
+            referencedRelation: 'clubs';
+            referencedColumns: ['id'];
+          },
+          {
             foreignKeyName: 'events_host_id_campus_id_fkey';
             columns: ['host_id', 'campus_id'];
             isOneToOne: false;
@@ -891,8 +1078,14 @@ export type Database = {
       [_ in never]: never;
     };
     Functions: {
-      is_club_member: { Args: { club_id: string; officers_only?: boolean }; Returns: boolean };
+      assistant_today: { Args: Record<PropertyKey, never>; Returns: string };
+      catch_up_today: { Args: Record<PropertyKey, never>; Returns: string };
       check_new_student_sign_up: { Args: { event: Json }; Returns: Json };
+      claim_assistant_question: {
+        Args: { daily_limit: number; student: string };
+        Returns: boolean;
+      };
+      claim_catch_up: { Args: { daily_limit: number; student: string }; Returns: boolean };
       event_invite_candidates: {
         Args: { event_id: string };
         Returns: {
@@ -903,8 +1096,10 @@ export type Database = {
           photo_path: string;
         }[];
       };
+      forget_assistant_answer: { Args: { message: string }; Returns: undefined };
       has_password: { Args: Record<PropertyKey, never>; Returns: boolean };
       is_classmate: { Args: { other_id: string }; Returns: boolean };
+      is_club_member: { Args: { club_id: string; officers_only?: boolean }; Returns: boolean };
       is_cuny_email: { Args: { email: string }; Returns: boolean };
       is_enrolled_in: { Args: { section_id: string }; Returns: boolean };
       list_events: {
@@ -934,16 +1129,35 @@ export type Database = {
           viewed_at: string;
         }[];
       };
-      record_event_view: { Args: { event_id: string }; Returns: undefined };
       profile_in_common: {
         Args: { other_id: string };
         Returns: {
-          detail: string | null;
+          detail: string;
           id: string;
           kind: string;
           label: string;
         }[];
       };
+      record_assistant_draft: {
+        Args: {
+          body: string;
+          draft: string;
+          section_cid: string;
+          section_name: string;
+          student: string;
+        };
+        Returns: undefined;
+      };
+      record_assistant_private_answer: {
+        Args: { answer: string; message: string; section_cid: string };
+        Returns: undefined;
+      };
+      record_event_view: { Args: { event_id: string }; Returns: undefined };
+      release_assistant_draft_send: { Args: { draft: string }; Returns: undefined };
+      release_assistant_question: { Args: { student: string }; Returns: undefined };
+      release_assistant_share: { Args: { answer: string }; Returns: undefined };
+      release_catch_up: { Args: { student: string }; Returns: undefined };
+      search_everything: { Args: { query: string }; Returns: Json };
       search_students: {
         Args: { query: string };
         Returns: {
@@ -954,6 +1168,9 @@ export type Database = {
           photo_path: string;
         }[];
       };
+      start_assistant_answer: { Args: { message: string; student: string }; Returns: boolean };
+      start_assistant_draft_send: { Args: { draft: string; student: string }; Returns: Json };
+      start_assistant_share: { Args: { answer: string; student: string }; Returns: Json };
     };
     Enums: {
       event_scope: 'campus' | 'cuny';

@@ -15,6 +15,8 @@ function olderThan({ created_at, id }: Cursor) {
  * A page of Posts on one Campus, newest first, starting after `before` if given.
  * Defaults to the Student's Home Campus; pass `campusId` to browse another Campus.
  * With `authorId`, only the Posts that Student wrote, as shown on their profile.
+ * With `postId`, just that Post, on any Campus row-level security lets this Student see
+ * (the Post screen, opened from Search or from a Post shared in a chat).
  */
 export async function loadPosts(
   student: Student,
@@ -41,7 +43,6 @@ export async function loadPosts(
   if (before) {
     query = query.or(olderThan(before));
   }
-  // One Post, opened from a chat it was shared in: found by id on any Campus row-level security lets this Student see.
   query = postId ? query.eq('id', postId) : query.eq('campus_id', campusId ?? student.homeCampusId);
   if (authorId) {
     query = query.eq('author_id', authorId);
@@ -73,11 +74,6 @@ export async function loadPosts(
 }
 
 export type FeedPost = Awaited<ReturnType<typeof loadPosts>>[number];
-
-/** One Post by id, or null if it was deleted or this Student can't see it. */
-export async function loadPost(student: Student, postId: string): Promise<FeedPost | null> {
-  return (await loadPosts(student, { postId }))[0] ?? null;
-}
 
 export async function publishPost(student: Student, body: string, photo: PickedPhoto | null) {
   let path: string | null = null;
