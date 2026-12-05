@@ -1,9 +1,11 @@
 import { router } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
+import { useState } from 'react';
 import { FlatList, Pressable, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/button';
+import { CampusSwitcher } from '@/components/campus-switcher';
 import { PostCard } from '@/components/feed-post';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
@@ -13,12 +15,14 @@ import { useCampuses } from '@/lib/campuses';
 
 export default function CampusFeed() {
   const { state: campuses } = useCampuses();
+  // Null until the Student switches away; the feed starts on their Home Campus.
+  const [viewedCampusId, setViewedCampusId] = useState<string | null>(null);
   const { student, posts, busy, hasMore, error, reload, loadOlder, updatePost, removePost, draftFor, setDraftFor } =
-    usePosts({ fallbackError: 'Could not load the Campus Feed.' });
+    usePosts({ campusId: viewedCampusId ?? undefined, fallbackError: 'Could not load the Campus Feed.' });
 
-  const campus =
-    campuses.status === 'loaded' &&
-    campuses.campuses.find((item) => item.id === student?.homeCampusId);
+  const homeCampusId = student?.homeCampusId;
+  const selectedCampusId = viewedCampusId ?? homeCampusId;
+  const viewingHome = selectedCampusId === homeCampusId;
   return (
     <ThemedView style={styles.screen}>
       <SafeAreaView style={styles.screen} edges={['top', 'bottom']}>
@@ -32,40 +36,38 @@ export default function CampusFeed() {
           onRefresh={() => reload()}
           ListHeaderComponent={
             <View style={styles.header}>
-              {campus && (
-                <View style={styles.campus}>
-                  <SymbolView
-                    name={{
-                      ios: 'building.columns',
-                      android: 'account_balance',
-                      web: 'account_balance',
-                    }}
-                    size={16}
-                    tintColor="#CEDAFF"
-                  />
-                  <ThemedText type="smallBold" style={styles.campusName}>
-                    {campus.name}
-                  </ThemedText>
-                </View>
+              {campuses.status === 'loaded' && selectedCampusId && homeCampusId && (
+                <CampusSwitcher
+                  campuses={campuses.campuses}
+                  selectedId={selectedCampusId}
+                  homeCampusId={homeCampusId}
+                  onSelect={setViewedCampusId}
+                />
               )}
               <View style={styles.titleRow}>
                 <ThemedText accessibilityRole="header" style={styles.title}>
                   Campus Feed
                 </ThemedText>
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel="New post"
-                  onPress={() => router.push('/compose-post')}
-                  style={({ pressed }) => [styles.compose, pressed && styles.pressed]}>
-                  <SymbolView
-                    name={{ ios: 'square.and.pencil', android: 'edit_square', web: 'edit_square' }}
-                    size={17}
-                    tintColor="#182E6B"
-                  />
-                  <ThemedText type="smallBold" style={styles.composeLabel}>
-                    New post
+                {viewingHome ? (
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel="New post"
+                    onPress={() => router.push('/compose-post')}
+                    style={({ pressed }) => [styles.compose, pressed && styles.pressed]}>
+                    <SymbolView
+                      name={{ ios: 'square.and.pencil', android: 'edit_square', web: 'edit_square' }}
+                      size={17}
+                      tintColor="#182E6B"
+                    />
+                    <ThemedText type="smallBold" style={styles.composeLabel}>
+                      New post
+                    </ThemedText>
+                  </Pressable>
+                ) : (
+                  <ThemedText type="small" style={styles.visiting}>
+                    Visiting. Read, like and comment.
                   </ThemedText>
-                </Pressable>
+                )}
               </View>
               {error && (
                 <ThemedText accessibilityRole="alert" style={styles.campusName}>
@@ -122,8 +124,8 @@ const styles = StyleSheet.create({
     marginBottom: Spacing.two,
     gap: 12,
   },
-  campus: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   campusName: { color: '#E0E8FF', flexShrink: 1 },
+  visiting: { color: '#CEDAFF', flexShrink: 1, textAlign: 'right' },
   titleRow: {
     flexDirection: 'row',
     alignItems: 'center',

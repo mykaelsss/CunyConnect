@@ -59,6 +59,56 @@ it('lets another Student like, unlike and comment on a Post', async () => {
   expect(likes).toEqual([]);
 });
 
+it('lets a Student browse another Campus’s Posts newest first and like and comment on them', async () => {
+  // The seeded Hunter Student browses BMCC, where only the BMCC Student can publish.
+  const visitor = await signInAsStudent(SEEDED_STUDENT_EMAIL);
+  const local = await signInAsStudent(OTHER_SEEDED_STUDENT_EMAIL);
+  const bmcc = await campusId('BMCC');
+  const older = await local
+    .from('posts')
+    .insert({ campus_id: bmcc, body: 'Earlier on the waterfront' })
+    .select('id')
+    .single()
+    .throwOnError();
+  const newer = await local
+    .from('posts')
+    .insert({ campus_id: bmcc, body: 'Study group forming now' })
+    .select('id')
+    .single()
+    .throwOnError();
+  onTestFinished(async () => {
+    await serviceRoleClient()
+      .from('posts')
+      .delete()
+      .in('id', [older.data.id, newer.data.id])
+      .throwOnError();
+  });
+
+  const { data: feed } = await visitor
+    .from('posts')
+    .select('id, body')
+    .eq('campus_id', bmcc)
+    .in('id', [older.data.id, newer.data.id])
+    .order('created_at', { ascending: false })
+    .order('id', { ascending: false })
+    .throwOnError();
+  expect(feed.map((post) => post.body)).toEqual(['Study group forming now', 'Earlier on the waterfront']);
+
+  await visitor.from('likes').upsert({ post_id: newer.data.id }, { ignoreDuplicates: true }).throwOnError();
+  await visitor.from('comments').insert({ post_id: newer.data.id, body: 'Count me in' }).throwOnError();
+
+  const { data: interactions } = await local
+    .from('posts')
+    .select('likes(count), comments(body, author:students(id))')
+    .eq('id', newer.data.id)
+    .single()
+    .throwOnError();
+  expect(interactions).toEqual({
+    likes: [{ count: 1 }],
+    comments: [{ body: 'Count me in', author: { id: SEEDED_STUDENT_ID } }],
+  });
+});
+
 it('shows a Post with a photo and zero likes to another signed-in Student', async () => {
   const author = await signInAsStudent(SEEDED_STUDENT_EMAIL);
   const reader = await signInAsStudent(OTHER_SEEDED_STUDENT_EMAIL);
