@@ -7,7 +7,7 @@ import { FunctionsHttpError } from '@supabase/supabase-js';
 import { useEffect, useSyncExternalStore } from 'react';
 import type { MessageActionsParams, MessageActionType } from 'stream-chat-expo';
 
-import { readerLanguage, shouldAutoTranslate, type ReaderLanguage } from './language-guess';
+import { readerLanguage, shouldAutoTranslateMessage, type ReaderLanguage } from './language-guess';
 import { useSignedInStudent } from './session';
 import { supabase } from './supabase';
 
@@ -172,7 +172,7 @@ export function withTranslate(defaults: (params: MessageActionsParams) => Messag
     if (!canTranslateMessage(message)) return actions;
     const text = message.text ?? '';
     const target = { messageId: message.id };
-    const auto = !isMyMessage && chatReader !== null && shouldAutoTranslate(text, chatReader);
+    const auto = !isMyMessage && chatReader !== null && shouldAutoTranslateMessage(message, chatReader);
     const shown = isShown(target, text, auto);
     actions.unshift(
       shown

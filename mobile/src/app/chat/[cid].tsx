@@ -1,21 +1,26 @@
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { SymbolView } from 'expo-symbols';
 import { useCallback, useMemo } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import type { Channel as StreamChannel } from 'stream-chat';
 import {
   Channel,
   MessageComposer,
   MessageList,
+  WithComponents,
   messageActions,
+  useChannelMembersState,
   useChannelPreviewDisplayName,
   useChatContext,
-  WithComponents,
 } from 'stream-chat-expo';
 
+import { ChatPhotoButton } from '@/components/chat-photo-button';
 import { MessageTranslation } from '@/components/message-translation';
+import { ProfilePhoto } from '@/components/profile-photo';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
-import { Spacing } from '@/constants/theme';
+import { useTheme } from '@/hooks/use-theme';
 import { WithChat } from '@/lib/chat';
 import { useChatAlerts } from '@/lib/chat-alerts';
 import { setChatReader, useReaderLanguage, withTranslate } from '@/lib/translate';
@@ -23,8 +28,13 @@ import { setChatReader, useReaderLanguage, withTranslate } from '@/lib/translate
 /** Stream's long-press menu plus Translate / Hide translation (#17). Defined once, so Channel gets the same function every render. */
 const messageActionsWithTranslate = withTranslate(messageActions);
 
-/** Puts the translation under each message's text, inside its bubble. Read once at mount, so it's a constant. */
-const translationComponents = { MessageContentBottomView: MessageTranslation };
+/**
+ * Stream reads these once, so they are defined once: left of the text box there is only the photo button,
+ * and under each message's text, inside its bubble, its translation.
+ */
+const chatComponents = { MessageComposerLeadingView: ChatPhotoButton, MessageContentBottomView: MessageTranslation };
+
+const keyboardViewProps = { style: { flex: 1 } };
 
 /** One conversation. The route is /chat/messaging:test-chat, like /chats/:cid in Rails routes. */
 export default function ChatScreen() {
@@ -39,7 +49,8 @@ export default function ChatScreen() {
   );
   return (
     <ThemedView style={styles.screen}>
-      <SafeAreaView style={styles.screen} edges={['top', 'bottom']}>
+      {/* No bottom edge: Stream's composer pads itself clear of the home indicator. */}
+      <SafeAreaView style={styles.screen} edges={['top']}>
         <WithChat>
           <Conversation cid={cid} />
         </WithChat>
@@ -50,29 +61,30 @@ export default function ChatScreen() {
 
 function Conversation({ cid }: { cid: string }) {
   const { client } = useChatContext();
+  const { top } = useSafeAreaInsets();
   // A cid is "type:id", e.g. "messaging:test-chat". client.channel reuses the instance the list already loaded.
   const channel = useMemo(() => {
     const [type, id] = cid.split(':');
     return client.channel(type, id);
   }, [client, cid]);
-  // The same title as the Chats list: a Section Chat's name, or the other Student's name in a Direct Message.
-  // It updates once the channel loads, which matters when the Message button opens a chat the list never loaded.
-  const title = useChannelPreviewDisplayName(channel).trim() || 'Chat';
   setChatReader(useReaderLanguage());
 
   return (
     <>
-      <View style={styles.header}>
-        {/* "Back", not "Chats": a banner or a Message button can open a chat from any screen. */}
-        <Pressable accessibilityRole="button" onPress={() => router.back()} hitSlop={12}>
-          <ThemedText themeColor="accent">‹ Back</ThemedText>
-        </Pressable>
-        <ThemedText type="smallBold" numberOfLines={1} style={styles.headerTitle}>
-          {title}
-        </ThemedText>
-      </View>
-      <WithComponents overrides={translationComponents}>
-        <Channel channel={channel} messageActions={messageActionsWithTranslate}>
+      <ChatHeader channel={channel} />
+      <WithComponents overrides={chatComponents}>
+        {/* Photos come from the system picker (ChatPhotoButton), so Stream's own picker sheet is never mounted. */}
+        <Channel
+          channel={channel}
+          messageActions={messageActionsWithTranslate}
+          shouldRenderAttachmentPicker={false}
+          // Stream's keyboard view sizes to its content, so the chat overflowed below the header; flex keeps it on screen.
+          // Its offset is where its parent starts on screen: right below the status bar, since the header is measured in.
+          additionalKeyboardAvoidingViewProps={keyboardViewProps}
+          keyboardVerticalOffset={top}
+          hasCreatePoll={false}
+          // The list already separates days inline; a floating copy on top only covered messages.
+          hideStickyDateHeader>
           <MessageList />
           <MessageComposer />
         </Channel>
@@ -81,14 +93,88 @@ function Conversation({ cid }: { cid: string }) {
   );
 }
 
+/**
+ * Back, then who the chat is with: the other Student's photo and name in a Direct Message (tap for their profile),
+ * or the Section Chat's name and how many Students are in it.
+ */
+function ChatHeader({ channel }: { channel: StreamChannel }) {
+  const theme = useTheme();
+  const { client } = useChatContext();
+  const members = useChannelMembersState(channel);
+  // The same title as the Chats list. It updates once the channel loads, which matters when the Message button
+  // opens a chat the list never loaded.
+  const title = useChannelPreviewDisplayName(channel).trim() || 'Chat';
+
+  const others = Object.values(members ?? {}).filter((member) => member.user?.id !== client.userID);
+  // start-direct-message gives every Direct Message an id starting with "dm-".
+  const directMessageWith = channel.id?.startsWith('dm-') && others.length === 1 ? others[0].user : undefined;
+  const memberCount = channel.data?.member_count ?? Object.keys(members ?? {}).length;
+
+  const who = directMessageWith ? (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`${title}, view profile`}
+      onPress={() => router.push({ pathname: '/students/[id]', params: { id: directMessageWith.id } })}
+      style={({ pressed }) => [styles.who, pressed && styles.pressed]}>
+      <ProfilePhoto uri={directMessageWith.image ?? null} size={36} />
+      <ThemedText type="smallBold" numberOfLines={1} style={styles.title}>
+        {title}
+      </ThemedText>
+    </Pressable>
+  ) : (
+    <View style={styles.who} accessible accessibilityRole="header">
+      <View style={[styles.sectionBadge, { backgroundColor: theme.backgroundElement }]}>
+        <SymbolView name={{ ios: 'book.fill', android: 'menu_book', web: 'menu_book' }} size={16} tintColor={theme.accent} />
+      </View>
+      <View style={styles.titles}>
+        <ThemedText type="smallBold" numberOfLines={1} style={styles.title}>
+          {title}
+        </ThemedText>
+        {memberCount > 0 && (
+          <ThemedText type="small" themeColor="textSecondary" numberOfLines={1} style={styles.subtitle}>
+            {memberCount === 1 ? '1 member' : `${memberCount} members`}
+          </ThemedText>
+        )}
+      </View>
+    </View>
+  );
+
+  return (
+    <View style={[styles.header, { borderColor: theme.backgroundSelected }]}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="Back to Chats"
+        onPress={() => router.back()}
+        hitSlop={8}
+        style={({ pressed }) => [styles.back, pressed && styles.pressed]}>
+        <SymbolView
+          name={{ ios: 'chevron.left', android: 'arrow_back', web: 'arrow_back' }}
+          size={20}
+          weight="semibold"
+          tintColor={theme.accent}
+        />
+      </Pressable>
+      {who}
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
   screen: { flex: 1 },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Spacing.three,
-    paddingHorizontal: Spacing.three,
-    paddingVertical: Spacing.two,
+    gap: 4,
+    paddingLeft: 6,
+    paddingRight: 16,
+    paddingVertical: 8,
+    borderBottomWidth: StyleSheet.hairlineWidth,
   },
-  headerTitle: { flex: 1 },
+  back: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  who: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10 },
+  sectionBadge: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
+  titles: { flex: 1, gap: 1 },
+  title: { flexShrink: 1, fontSize: 16 },
+  subtitle: { fontSize: 13, lineHeight: 17 },
+  pressed: { opacity: 0.7 },
 });

@@ -121,7 +121,7 @@ const namedLanguages: Record<string, ReaderLanguage> = {
   hindi: { script: 'Devanagari', language: 'other' },
 };
 
-const localeScripts: Record<string, Script> = {
+const localeScripts: Record<string, Exclude<Script, 'Latin'>> = {
   zh: 'Han', ja: 'Kana', ko: 'Hangul', ru: 'Cyrillic', uk: 'Cyrillic', ar: 'Arabic', ur: 'Arabic',
   fa: 'Arabic', bn: 'Bengali', hi: 'Devanagari', el: 'Greek', he: 'Hebrew', th: 'Thai',
 };
@@ -135,10 +135,8 @@ export function readerLanguage(preferredLanguage: string | null, deviceLocale: s
   return { script: 'Latin', language: (['en', 'es', 'fr', 'ht', 'pt', 'it'] as const).find((l) => l === code) ?? 'other' };
 }
 
-/** Whether to translate this text for this reader automatically, without them asking. */
-export function shouldAutoTranslate(text: string, reader: ReaderLanguage): boolean {
-  const guess = guessLanguage(text);
-  if (guess === null) return false;
+/** Whether text guessed to be in this language is in another language than the reader's. */
+function isAnotherLanguage(guess: Exclude<LanguageGuess, null>, reader: ReaderLanguage): boolean {
   if (guess.script !== reader.script) {
     // Chinese readers also read Han inside Japanese poorly, so Kana vs Han still counts as different.
     return true;
@@ -146,4 +144,33 @@ export function shouldAutoTranslate(text: string, reader: ReaderLanguage): boole
   if (guess.script !== 'Latin') return false; // same non-Latin alphabet: assume the same language
   if (reader.language === 'other') return guess.language === 'en'; // e.g. a German reader: translate English
   return guess.language !== reader.language;
+}
+
+/** Whether to translate this text for this reader automatically, without them asking. */
+export function shouldAutoTranslate(text: string, reader: ReaderLanguage): boolean {
+  const guess = guessLanguage(text);
+  return guess !== null && isAnotherLanguage(guess, reader);
+}
+
+/**
+ * A language code the server saved (detect-message-language), such as "es" or "zh-Hant", in the same shape as
+ * the phone's guess. "und" (reads the same in any language: "ok", emoji, a link) is null.
+ */
+function guessFromCode(code: string): LanguageGuess {
+  if (code === 'und') return null;
+  const base = code.toLowerCase().split('-')[0];
+  if (localeScripts[base]) return { script: localeScripts[base] };
+  const latin = (['en', 'es', 'fr', 'ht', 'pt', 'it'] as const).find((language) => language === base);
+  return { script: 'Latin', language: latin ?? 'other' };
+}
+
+/**
+ * Whether to translate a chat message for this reader automatically. Claude names each message's language on
+ * the server (saved on the message as cuny_language), which beats the phone's guess; until it has, the phone guesses.
+ */
+export function shouldAutoTranslateMessage(message: { text?: string }, reader: ReaderLanguage): boolean {
+  const saved = (message as Record<string, unknown>).cuny_language;
+  if (typeof saved !== 'string') return shouldAutoTranslate(message.text ?? '', reader);
+  const guess = guessFromCode(saved);
+  return guess !== null && isAnotherLanguage(guess, reader);
 }

@@ -1,4 +1,4 @@
-import { createContext, use, useCallback, useEffect, useState, type ReactNode } from 'react';
+import { createContext, use, useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { StreamChat } from 'stream-chat';
 import { Chat, netInfoStatusReporter, OverlayProvider } from 'stream-chat-expo';
@@ -31,6 +31,33 @@ async function fetchChatToken(): Promise<string> {
 }
 
 /**
+ * Stream's colors, mapped onto the app's own, so a chat looks like the rest of CUNY Connect.
+ * The Student's own messages are solid accent blue; everyone else's sit on the same grey as other app surfaces.
+ */
+function chatSemantics(theme: ReturnType<typeof useTheme>) {
+  // On a solid accent bubble, quoted replies and files sit on a lighter wash of the same blue.
+  const onOutgoing = theme.onAccent === '#ffffff' ? 'rgba(255,255,255,0.18)' : 'rgba(0,0,0,0.12)';
+  return {
+    accentPrimary: theme.accent,
+    backgroundCoreApp: theme.background,
+    chatBgOutgoing: theme.accent,
+    chatBorderOutgoing: theme.accent,
+    chatTextOutgoing: theme.onAccent,
+    chatBgAttachmentOutgoing: onOutgoing,
+    chatBorderOnChatOutgoing: onOutgoing,
+    chatReplyIndicatorOutgoing: theme.onAccent,
+    chatBgIncoming: theme.backgroundElement,
+    chatBorderIncoming: theme.backgroundElement,
+    chatTextIncoming: theme.text,
+    chatBgAttachmentIncoming: theme.backgroundSelected,
+    chatTextTimestamp: theme.textSecondary,
+    chatTextUsername: theme.textSecondary,
+    avatarBgDefault: theme.backgroundSelected,
+    avatarTextDefault: theme.textSecondary,
+  };
+}
+
+/**
  * The chat connection for the screens: the connected Stream client (null while signed out or still connecting),
  * whether connecting failed, and a way to try again.
  */
@@ -53,9 +80,10 @@ export function ChatProvider({ children }: { children: ReactNode }) {
     setAttempt((n) => n + 1);
   }, []);
   const theme = useTheme();
+  const chatStyle = useMemo(() => ({ semantics: chatSemantics(theme) }), [theme]);
 
   return (
-    <OverlayProvider value={{ style: { semantics: { accentPrimary: theme.accent } } }}>
+    <OverlayProvider value={{ style: chatStyle }}>
       <ChatConnectionContext value={{ client: student ? client : null, failed: !!student && failed, retry }}>
         {student?.profile && (
           // key: a different Student, or a retry, means a fresh connection.

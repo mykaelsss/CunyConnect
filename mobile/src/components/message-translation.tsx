@@ -1,7 +1,7 @@
 import { useMessageContext } from 'stream-chat-expo';
 
 import { TranslationBlock } from '@/components/translation-block';
-import { shouldAutoTranslate } from '@/lib/language-guess';
+import { shouldAutoTranslateMessage } from '@/lib/language-guess';
 import { canTranslateMessage, useReaderLanguage, useTranslation } from '@/lib/translate';
 
 /**
@@ -14,7 +14,7 @@ export function MessageTranslation() {
   const reader = useReaderLanguage();
   const text = message.text ?? '';
   const translatable = canTranslateMessage(message);
-  const auto = translatable && !isMyMessage && shouldAutoTranslate(text, reader);
+  const auto = translatable && !isMyMessage && shouldAutoTranslateMessage(message, reader);
   const { translation } = useTranslation(translatable ? { messageId: message.id } : null, text, auto);
   return translation ? <TranslationBlock translation={translation} /> : null;
 }
