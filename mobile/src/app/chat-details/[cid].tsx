@@ -8,6 +8,7 @@ import {
   FlatList,
   Linking,
   Pressable,
+  ScrollView,
   StyleSheet,
   Switch,
   TextInput,
@@ -18,6 +19,7 @@ import { convertTimestampToDate, type Channel as StreamChannel, type MessageResp
 import { useChannelPreviewDisplayName, useChatContext } from 'stream-chat-expo';
 
 import { ChoiceChip } from '@/components/choice-chip';
+import { AnnouncementCard, ClubEventRow, OfficerRow, SectionHeading } from '@/components/club-rows';
 import { PhotoViewer } from '@/components/photo-viewer';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
@@ -35,12 +37,16 @@ import {
 } from '@/lib/chat-library';
 import {
   clubIdFromCid,
+  isPastClubEvent,
   loadAnnouncements,
   loadClubEvents,
+  loadOfficers,
   useClubRole,
   type Announcement,
   type ClubEvent,
+  channelImage,
   type ClubRole,
+  type Officer,
 } from '@/lib/club-tools';
 import { hasFilePicker, pickDocuments } from '@/lib/file-picker';
 
@@ -107,10 +113,22 @@ function ChatDetails({ cid }: { cid: string }) {
   // letter would rebuild the header with the search box in it, which drops the keyboard.
   const photoSize = (width - 2 * Spacing.three - 2 * 2) / 3;
   const rows: Row[] = trimmed
-    ? (searchResults ?? []).map((message) => ({ kind: 'result', key: message.id, message }))
+    ? (searchResults ?? []).map((message) => ({
+        kind: 'result',
+        key: message.id,
+        message,
+      }))
     : tab === 'resources'
-      ? resources.map((resource) => ({ kind: 'resource', key: resource.key, resource }))
-      : chunk(shared.photos, 3).map((photos) => ({ kind: 'photos', key: photos[0].key, photos }));
+      ? resources.map((resource) => ({
+          kind: 'resource',
+          key: resource.key,
+          resource,
+        }))
+      : chunk(shared.photos, 3).map((photos) => ({
+          kind: 'photos',
+          key: photos[0].key,
+          photos,
+        }));
 
   const header = (
     <View style={styles.headerBlock}>
@@ -139,17 +157,25 @@ function ChatDetails({ cid }: { cid: string }) {
           {clubId ? (
             <ClubPanel clubId={clubId} role={clubRole} onShowInChat={showInChat} />
           ) : (
-          <SyllabusCard
-            channel={channel}
-            syllabus={shared.syllabus}
-            loading={history === null && !loadError}
-            onShared={(message) => setHistory((current) => [message, ...(current ?? [])])}
-            onShowInChat={showInChat}
-          />
+            <SyllabusCard
+              channel={channel}
+              syllabus={shared.syllabus}
+              loading={history === null && !loadError}
+              onShared={(message) => setHistory((current) => [message, ...(current ?? [])])}
+              onShowInChat={showInChat}
+            />
           )}
           <View style={[styles.tabs, { backgroundColor: theme.backgroundElement }]}>
-            <TabButton label={`Resources (${shared.resources.length})`} selected={tab === 'resources'} onPress={() => setTab('resources')} />
-            <TabButton label={`Photos (${shared.photos.length})`} selected={tab === 'photos'} onPress={() => setTab('photos')} />
+            <TabButton
+              label={`Resources (${shared.resources.length})`}
+              selected={tab === 'resources'}
+              onPress={() => setTab('resources')}
+            />
+            <TabButton
+              label={`Photos (${shared.photos.length})`}
+              selected={tab === 'photos'}
+              onPress={() => setTab('photos')}
+            />
           </View>
           {tab === 'resources' && (
             <View style={styles.chips}>
@@ -204,7 +230,11 @@ function ChatDetails({ cid }: { cid: string }) {
                     accessibilityRole="imagebutton"
                     accessibilityLabel={`Photo from ${photo.senderName}`}
                     onPress={() => setViewing(photo)}>
-                    <Image source={{ uri: photo.uri }} style={{ width: photoSize, height: photoSize }} contentFit="cover" />
+                    <Image
+                      source={{ uri: photo.uri }}
+                      style={{ width: photoSize, height: photoSize }}
+                      contentFit="cover"
+                    />
                   </Pressable>
                 ))}
               </View>
@@ -286,7 +316,15 @@ function SyllabusCard({
   return (
     <View style={[styles.syllabus, { backgroundColor: theme.backgroundElement }]}>
       <View style={[styles.rowIcon, { backgroundColor: theme.background }]}>
-        <SymbolView name={{ ios: 'list.bullet.clipboard', android: 'assignment', web: 'assignment' }} size={20} tintColor={theme.accent} />
+        <SymbolView
+          name={{
+            ios: 'list.bullet.clipboard',
+            android: 'assignment',
+            web: 'assignment',
+          }}
+          size={20}
+          tintColor={theme.accent}
+        />
       </View>
       {syllabus ? (
         <Pressable
@@ -333,9 +371,9 @@ function ClubPanel({
   role: ClubRole | null;
   onShowInChat: (messageId: string) => void;
 }) {
-  const theme = useTheme();
   const [events, setEvents] = useState<ClubEvent[] | null>(null);
   const [announcements, setAnnouncements] = useState<Announcement[] | null>(null);
+  const [officers, setOfficers] = useState<Officer[] | null>(null);
   const officer = Boolean(role?.officerTitle);
   const clubName = role?.clubName ?? undefined;
 
@@ -343,27 +381,57 @@ function ClubPanel({
   useFocusEffect(
     useCallback(() => {
       let live = true;
-      loadClubEvents(clubId).then((list) => live && setEvents(list)).catch(() => live && setEvents([]));
-      loadAnnouncements(clubId).then((list) => live && setAnnouncements(list)).catch(() => live && setAnnouncements([]));
+      loadClubEvents(clubId)
+        .then((list) => live && setEvents(list))
+        .catch(() => live && setEvents([]));
+      loadAnnouncements(clubId)
+        .then((list) => live && setAnnouncements(list))
+        .catch(() => live && setAnnouncements([]));
+      loadOfficers(clubId)
+        .then((list) => live && setOfficers(list))
+        .catch(() => live && setOfficers([]));
       return () => {
         live = false;
       };
     }, [clubId]),
   );
 
+  // Only a preview here, so a busy Club doesn't bury the rest of the screen: the newest 2 Announcements and the next
+  // 3 events, each with "See all" for the full list on its own screen.
+  const upcoming = (events ?? []).filter((event) => !isPastClubEvent(event));
+  const shownEvents = (upcoming.length ? upcoming : (events ?? [])).slice(0, 3);
+
   return (
     <View style={styles.clubPanel}>
       {officer && (
         <View style={styles.officerTools}>
           <ToolButton
-            icon={{ ios: 'envelope.badge.fill', android: 'forward_to_inbox', web: 'forward_to_inbox' }}
+            icon={{
+              ios: 'envelope.badge.fill',
+              android: 'forward_to_inbox',
+              web: 'forward_to_inbox',
+            }}
             label="Email blast"
-            onPress={() => router.push({ pathname: '/email-blast/[clubId]', params: { clubId, clubName: clubName ?? '' } })}
+            onPress={() =>
+              router.push({
+                pathname: '/email-blast/[clubId]',
+                params: { clubId, clubName: clubName ?? '' },
+              })
+            }
           />
           <ToolButton
-            icon={{ ios: 'calendar.badge.plus', android: 'event', web: 'event' }}
+            icon={{
+              ios: 'calendar.badge.plus',
+              android: 'event',
+              web: 'event',
+            }}
             label="Create event"
-            onPress={() => router.push({ pathname: '/host-event', params: { clubId, clubName: clubName ?? '' } })}
+            onPress={() =>
+              router.push({
+                pathname: '/host-event',
+                params: { clubId, clubName: clubName ?? '' },
+              })
+            }
           />
         </View>
       )}
@@ -373,7 +441,34 @@ function ClubPanel({
         </ThemedText>
       )}
 
-      <ThemedText type="smallBold">Announcements</ThemedText>
+      <SectionHeading title="Officers" />
+      {officers === null ? (
+        <ActivityIndicator />
+      ) : officers.length === 0 ? (
+        <ThemedText type="small" themeColor="textSecondary">
+          No officers listed yet.
+        </ThemedText>
+      ) : (
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.officers}>
+          {officers.map((item) => (
+            <OfficerRow key={item.studentId} officer={item} />
+          ))}
+        </ScrollView>
+      )}
+
+      <SectionHeading
+        title="Announcements"
+        count={announcements?.length}
+        onSeeAll={
+          announcements && announcements.length > 2
+            ? () =>
+                router.push({
+                  pathname: '/club-announcements/[clubId]',
+                  params: { clubId },
+                })
+            : undefined
+        }
+      />
       {announcements === null ? (
         <ActivityIndicator />
       ) : announcements.length === 0 ? (
@@ -381,25 +476,26 @@ function ClubPanel({
           No announcements yet.
         </ThemedText>
       ) : (
-        announcements.map((item) => (
-          <Pressable
-            key={item.messageId}
-            accessibilityRole="button"
-            accessibilityHint="Shows this announcement in the chat"
-            onPress={() => onShowInChat(item.messageId)}
-            style={({ pressed }) => [styles.announcement, { backgroundColor: theme.backgroundElement }, pressed && styles.pressed]}>
-            <View style={styles.announcementHead}>
-              <SymbolView name={{ ios: 'megaphone.fill', android: 'campaign', web: 'campaign' }} size={14} tintColor={theme.accent} />
-              <ThemedText type="small" themeColor="textSecondary" numberOfLines={1} style={styles.flex}>
-                {item.senderName ?? 'Officer'} · {shortDate(item.sentAt)}
-              </ThemedText>
-            </View>
-            <ThemedText numberOfLines={4}>{item.text}</ThemedText>
-          </Pressable>
-        ))
+        announcements
+          .slice(0, 2)
+          .map((item) => (
+            <AnnouncementCard key={item.messageId} item={item} lines={2} onPress={() => onShowInChat(item.messageId)} />
+          ))
       )}
 
-      <ThemedText type="smallBold">Events</ThemedText>
+      <SectionHeading
+        title="Events"
+        count={events?.length}
+        onSeeAll={
+          events && events.length > shownEvents.length
+            ? () =>
+                router.push({
+                  pathname: '/club-events/[clubId]',
+                  params: { clubId },
+                })
+            : undefined
+        }
+      />
       {events === null ? (
         <ActivityIndicator />
       ) : events.length === 0 ? (
@@ -407,30 +503,7 @@ function ClubPanel({
           {officer ? 'No events yet. Tap Create event to add one; it shows in the Events tab too.' : 'No events yet.'}
         </ThemedText>
       ) : (
-        events.map((event) => (
-          <Pressable
-            key={event.id}
-            accessibilityRole="button"
-            accessibilityLabel={`${event.title}, ${whenShort(event.startsAt)}`}
-            onPress={() => router.push({ pathname: '/event/[id]', params: { id: event.id } })}
-            style={({ pressed }) => [styles.row, pressed && styles.pressed]}>
-            <View style={[styles.dateBadge, { backgroundColor: theme.backgroundElement }]}>
-              <ThemedText type="small" style={{ color: theme.accent }}>
-                {event.startsAt.toLocaleDateString(undefined, { month: 'short' })}
-              </ThemedText>
-              <ThemedText type="smallBold">{event.startsAt.getDate()}</ThemedText>
-            </View>
-            <View style={styles.flex}>
-              <ThemedText type="smallBold" numberOfLines={2}>
-                {event.title}
-              </ThemedText>
-              <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
-                {whenShort(event.startsAt)} · {event.location}
-              </ThemedText>
-            </View>
-            <SymbolView name={{ ios: 'chevron.right', android: 'chevron_right', web: 'chevron_right' }} size={13} tintColor={theme.textSecondary} />
-          </Pressable>
-        ))
+        shownEvents.map((event) => <ClubEventRow key={event.id} event={event} past={isPastClubEvent(event)} />)
       )}
     </View>
   );
@@ -441,7 +514,11 @@ function ToolButton({
   label,
   onPress,
 }: {
-  icon: { ios: 'envelope.badge.fill' | 'calendar.badge.plus'; android: string; web: string };
+  icon: {
+    ios: 'envelope.badge.fill' | 'calendar.badge.plus';
+    android: string;
+    web: string;
+  };
   label: string;
   onPress: () => void;
 }) {
@@ -459,10 +536,6 @@ function ToolButton({
   );
 }
 
-function whenShort(date: Date) {
-  return date.toLocaleString(undefined, { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
-}
-
 /** The chat's name and member count at the top. */
 function ChatSummary({ channel, club }: { channel: StreamChannel; club: boolean }) {
   const theme = useTheme();
@@ -471,11 +544,20 @@ function ChatSummary({ channel, club }: { channel: StreamChannel; club: boolean 
   return (
     <View style={styles.summary}>
       <View style={[styles.badge, { backgroundColor: theme.backgroundElement }]}>
-        <SymbolView
-          name={club ? { ios: 'person.3.fill', android: 'groups', web: 'groups' } : { ios: 'book.fill', android: 'menu_book', web: 'menu_book' }}
-          size={28}
-          tintColor={theme.accent}
-        />
+        {channelImage(channel) ? (
+          // A Club's logo, when it has one.
+          <Image source={{ uri: channelImage(channel)! }} style={styles.badgeImage} contentFit="cover" />
+        ) : (
+          <SymbolView
+            name={
+              club
+                ? { ios: 'person.3.fill', android: 'groups', web: 'groups' }
+                : { ios: 'book.fill', android: 'menu_book', web: 'menu_book' }
+            }
+            size={28}
+            tintColor={theme.accent}
+          />
+        )}
       </View>
       <ThemedText type="subtitle" style={styles.centered} numberOfLines={2}>
         {title}
@@ -485,13 +567,26 @@ function ChatSummary({ channel, club }: { channel: StreamChannel; club: boolean 
         <Pressable
           accessibilityRole="button"
           accessibilityHint="Shows everyone in this chat"
-          onPress={() => router.push({ pathname: '/chat-members/[cid]', params: { cid: channel.cid } })}
+          onPress={() =>
+            router.push({
+              pathname: '/chat-members/[cid]',
+              params: { cid: channel.cid },
+            })
+          }
           hitSlop={8}
           style={({ pressed }) => [styles.members, pressed && styles.pressed]}>
           <ThemedText type="small" style={{ color: theme.accent }}>
             {memberCount === 1 ? '1 member' : `${memberCount} members`}
           </ThemedText>
-          <SymbolView name={{ ios: 'chevron.right', android: 'chevron_right', web: 'chevron_right' }} size={11} tintColor={theme.accent} />
+          <SymbolView
+            name={{
+              ios: 'chevron.right',
+              android: 'chevron_right',
+              web: 'chevron_right',
+            }}
+            size={11}
+            tintColor={theme.accent}
+          />
         </Pressable>
       )}
     </View>
@@ -520,7 +615,19 @@ function MuteRow({ channel }: { channel: StreamChannel }) {
   return (
     <View style={[styles.muteRow, { backgroundColor: theme.backgroundElement }]}>
       <SymbolView
-        name={muted ? { ios: 'bell.slash.fill', android: 'notifications_off', web: 'notifications_off' } : { ios: 'bell.fill', android: 'notifications', web: 'notifications' }}
+        name={
+          muted
+            ? {
+                ios: 'bell.slash.fill',
+                android: 'notifications_off',
+                web: 'notifications_off',
+              }
+            : {
+                ios: 'bell.fill',
+                android: 'notifications',
+                web: 'notifications',
+              }
+        }
         size={18}
         tintColor={theme.accent}
       />
@@ -555,7 +662,11 @@ function ResourceRow({ resource, onShowInChat }: { resource: SharedResource; onS
   const theme = useTheme();
   const icon =
     resource.kind === 'file'
-      ? ({ ios: 'doc.fill', android: 'description', web: 'description' } as const)
+      ? ({
+          ios: 'doc.fill',
+          android: 'description',
+          web: 'description',
+        } as const)
       : ({ ios: 'link', android: 'link', web: 'link' } as const);
   return (
     <Pressable
@@ -597,7 +708,10 @@ function useChatSearch(
   trimmed: string,
   history: MessageResponse[] | null,
 ): MessageResponse[] | null {
-  const [results, setResults] = useState<{ query: string; messages: MessageResponse[] } | null>(null);
+  const [results, setResults] = useState<{
+    query: string;
+    messages: MessageResponse[];
+  } | null>(null);
 
   useEffect(() => {
     if (!trimmed) return;
@@ -650,30 +764,90 @@ const styles = StyleSheet.create({
   screen: { flex: 1 },
   flex: { flex: 1, gap: 2 },
   list: { paddingHorizontal: Spacing.three, paddingBottom: Spacing.five },
-  headerBlock: { gap: Spacing.three, paddingTop: Spacing.three, paddingBottom: Spacing.two },
+  headerBlock: {
+    gap: Spacing.three,
+    paddingTop: Spacing.three,
+    paddingBottom: Spacing.two,
+  },
   summary: { alignItems: 'center', gap: Spacing.one },
-  badge: { width: 64, height: 64, borderRadius: 32, alignItems: 'center', justifyContent: 'center', marginBottom: Spacing.one },
+  badge: {
+    width: 64,
+    height: 64,
+    borderRadius: 32,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: Spacing.one,
+  },
   centered: { textAlign: 'center' },
+  badgeImage: { width: 64, height: 64, borderRadius: 32 },
   members: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  muteRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three, padding: Spacing.three, borderRadius: 14 },
-  search: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, paddingHorizontal: Spacing.three, borderRadius: 12 },
+  muteRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.three,
+    padding: Spacing.three,
+    borderRadius: 14,
+  },
+  search: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.two,
+    paddingHorizontal: Spacing.three,
+    borderRadius: 12,
+  },
   searchInput: { flex: 1, paddingVertical: 10, fontSize: 16 },
   tabs: { flexDirection: 'row', padding: 3, borderRadius: 10 },
-  tab: { flex: 1, alignItems: 'center', paddingVertical: Spacing.two, borderRadius: 8 },
+  tab: {
+    flex: 1,
+    alignItems: 'center',
+    paddingVertical: Spacing.two,
+    borderRadius: 8,
+  },
   chips: { flexDirection: 'row', gap: Spacing.two },
-  row: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three, paddingVertical: Spacing.two },
-  rowIcon: { width: 44, height: 44, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.three,
+    paddingVertical: Spacing.two,
+  },
+  rowIcon: {
+    width: 44,
+    height: 44,
+    borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   gridRow: { flexDirection: 'row', gap: 2, marginBottom: 2 },
-  syllabus: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three, padding: Spacing.three, borderRadius: 14 },
+  syllabus: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.three,
+    padding: Spacing.three,
+    borderRadius: 14,
+  },
   result: { gap: 2, paddingVertical: Spacing.two },
   clubPanel: { gap: Spacing.two },
   officerTools: { flexDirection: 'row', gap: Spacing.two },
-  tool: { flex: 1, alignItems: 'center', gap: Spacing.one, padding: Spacing.three, borderRadius: 14 },
-  toolIcon: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
-  announcement: { gap: 4, padding: Spacing.three, borderRadius: 12 },
-  announcementHead: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  dateBadge: { width: 44, height: 44, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
-  empty: { textAlign: 'center', paddingVertical: Spacing.five, paddingHorizontal: Spacing.three },
+  tool: {
+    flex: 1,
+    alignItems: 'center',
+    gap: Spacing.one,
+    padding: Spacing.three,
+    borderRadius: 14,
+  },
+  toolIcon: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  officers: { gap: Spacing.two },
+  empty: {
+    textAlign: 'center',
+    paddingVertical: Spacing.five,
+    paddingHorizontal: Spacing.three,
+  },
   loading: { paddingVertical: Spacing.five },
   pressed: { opacity: 0.7 },
 });

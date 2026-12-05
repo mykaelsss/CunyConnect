@@ -112,6 +112,14 @@ function RootNavigator() {
           options={{ presentation: 'modal', headerShown: true, title: 'Host an event' }}
         />
         <Stack.Screen
+          name="club-announcements/[clubId]"
+          options={{ headerShown: true, title: 'Announcements', headerBackTitle: 'Details' }}
+        />
+        <Stack.Screen
+          name="club-events/[clubId]"
+          options={{ headerShown: true, title: 'Club events', headerBackTitle: 'Details' }}
+        />
+        <Stack.Screen
           name="email-blast/[clubId]"
           options={{ presentation: 'modal', headerShown: true, title: 'Email blast' }}
         />

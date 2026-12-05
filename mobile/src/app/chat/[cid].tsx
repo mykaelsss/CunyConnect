@@ -23,7 +23,14 @@ import { ThemedView } from '@/components/themed-view';
 import { useTheme } from '@/hooks/use-theme';
 import { WithChat } from '@/lib/chat';
 import { useChatAlerts } from '@/lib/chat-alerts';
-import { clubIdFromCid, tagAnnouncement, untagAnnouncement, useAnnouncementIds, useClubRole } from '@/lib/club-tools';
+import {
+  channelImage,
+  clubIdFromCid,
+  tagAnnouncement,
+  untagAnnouncement,
+  useAnnouncementIds,
+  useClubRole,
+} from '@/lib/club-tools';
 import { takeJump } from '@/lib/chat-library';
 import { setChatReader, useReaderLanguage, withTranslate } from '@/lib/translate';
 
@@ -34,7 +41,10 @@ const messageActionsWithTranslate = withTranslate(messageActions);
  * Stream reads these once, so they are defined once: left of the text box there is only the photo button,
  * and under each message's text, inside its bubble, its translation.
  */
-const chatComponents = { MessageComposerLeadingView: ChatPhotoButton, MessageContentBottomView: MessageTranslation };
+const chatComponents = {
+  MessageComposerLeadingView: ChatPhotoButton,
+  MessageContentBottomView: MessageTranslation,
+};
 
 const keyboardViewProps = { style: { flex: 1 } };
 
@@ -81,7 +91,12 @@ function Conversation({ cid }: { cid: string }) {
     return (params: Parameters<typeof messageActionsWithTranslate>[0]) => {
       const list = messageActionsWithTranslate(params);
       const { message } = params;
-      if (!message.text?.trim() || message.type === 'deleted' || message.status === 'failed' || message.status === 'sending') {
+      if (
+        !message.text?.trim() ||
+        message.type === 'deleted' ||
+        message.status === 'failed' ||
+        message.status === 'sending'
+      ) {
         return list;
       }
       const tagged = announcementIds.has(message.id);
@@ -151,7 +166,12 @@ function ChatHeader({ channel }: { channel: StreamChannel }) {
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={`${title}, view profile`}
-      onPress={() => router.push({ pathname: '/students/[id]', params: { id: directMessageWith.id } })}
+      onPress={() =>
+        router.push({
+          pathname: '/students/[id]',
+          params: { id: directMessageWith.id },
+        })
+      }
       style={({ pressed }) => [styles.who, pressed && styles.pressed]}>
       <ProfilePhoto uri={directMessageWith.image ?? null} size={36} />
       <ThemedText type="smallBold" numberOfLines={1} style={styles.title}>
@@ -163,11 +183,24 @@ function ChatHeader({ channel }: { channel: StreamChannel }) {
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={`${title}, chat details`}
-      onPress={() => router.push({ pathname: '/chat-details/[cid]', params: { cid: channel.cid } })}
+      onPress={() =>
+        router.push({
+          pathname: '/chat-details/[cid]',
+          params: { cid: channel.cid },
+        })
+      }
       style={({ pressed }) => [styles.who, pressed && styles.pressed]}>
-      <View style={[styles.sectionBadge, { backgroundColor: theme.backgroundElement }]}>
-        <SymbolView name={{ ios: 'book.fill', android: 'menu_book', web: 'menu_book' }} size={16} tintColor={theme.accent} />
-      </View>
+      {channelImage(channel) ? (
+        <ProfilePhoto uri={channelImage(channel)} size={36} />
+      ) : (
+        <View style={[styles.sectionBadge, { backgroundColor: theme.backgroundElement }]}>
+          <SymbolView
+            name={{ ios: 'book.fill', android: 'menu_book', web: 'menu_book' }}
+            size={16}
+            tintColor={theme.accent}
+          />
+        </View>
+      )}
       <View style={styles.titles}>
         <ThemedText type="smallBold" numberOfLines={1} style={styles.title}>
           {title}
@@ -191,7 +224,11 @@ function ChatHeader({ channel }: { channel: StreamChannel }) {
         hitSlop={8}
         style={({ pressed }) => [styles.back, pressed && styles.pressed]}>
         <SymbolView
-          name={{ ios: 'chevron.left', android: 'arrow_back', web: 'arrow_back' }}
+          name={{
+            ios: 'chevron.left',
+            android: 'arrow_back',
+            web: 'arrow_back',
+          }}
           size={20}
           weight="semibold"
           tintColor={theme.accent}
@@ -213,9 +250,20 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
-  back: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  back: {
+    width: 44,
+    height: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   who: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10 },
-  sectionBadge: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
+  sectionBadge: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   titles: { flex: 1, gap: 1 },
   title: { flexShrink: 1, fontSize: 16 },
   subtitle: { fontSize: 13, lineHeight: 17 },

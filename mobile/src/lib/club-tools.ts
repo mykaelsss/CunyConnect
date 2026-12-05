@@ -12,7 +12,11 @@ export function clubIdFromCid(cid: string | undefined): string | null {
 }
 
 /** The signed-in Student's place in a Club: whether they are a Member, and their officer title if they have one. */
-export type ClubRole = { member: boolean; officerTitle: string | null; clubName: string | null };
+export type ClubRole = {
+  member: boolean;
+  officerTitle: string | null;
+  clubName: string | null;
+};
 
 export function useClubRole(clubId: string | null): ClubRole | null {
   const [role, setRole] = useState<ClubRole | null>(null);
@@ -44,7 +48,12 @@ export function useClubRole(clubId: string | null): ClubRole | null {
   return clubId ? role : null;
 }
 
-export type ClubEvent = { id: string; title: string; location: string; startsAt: Date };
+export type ClubEvent = {
+  id: string;
+  title: string;
+  location: string;
+  startsAt: Date;
+};
 
 /** A Club's events, upcoming first then past (most recent first). */
 export async function loadClubEvents(clubId: string): Promise<ClubEvent[]> {
@@ -67,7 +76,12 @@ export async function loadClubEvents(clubId: string): Promise<ClubEvent[]> {
   ];
 }
 
-export type Announcement = { messageId: string; text: string; senderName: string | null; sentAt: Date };
+export type Announcement = {
+  messageId: string;
+  text: string;
+  senderName: string | null;
+  sentAt: Date;
+};
 
 export async function loadAnnouncements(clubId: string): Promise<Announcement[]> {
   const { data } = await supabase
@@ -76,7 +90,14 @@ export async function loadAnnouncements(clubId: string): Promise<Announcement[]>
     .eq('club_id', clubId)
     .order('sent_at', { ascending: false })
     .throwOnError();
-  return (data as { message_id: string; text: string; sender_name: string | null; sent_at: string }[]).map((row) => ({
+  return (
+    data as {
+      message_id: string;
+      text: string;
+      sender_name: string | null;
+      sent_at: string;
+    }[]
+  ).map((row) => ({
     messageId: row.message_id,
     text: row.text,
     senderName: row.sender_name,
@@ -86,7 +107,12 @@ export async function loadAnnouncements(clubId: string): Promise<Announcement[]>
 
 export async function tagAnnouncement(
   clubId: string,
-  message: { id: string; text?: string; user?: { name?: string } | null; created_at?: unknown },
+  message: {
+    id: string;
+    text?: string;
+    user?: { name?: string } | null;
+    created_at?: unknown;
+  },
 ) {
   const sentAt = message.created_at ? new Date(message.created_at as string) : new Date();
   const { error } = await supabase.from('club_announcements').upsert(
@@ -103,7 +129,11 @@ export async function tagAnnouncement(
 }
 
 export async function untagAnnouncement(clubId: string, messageId: string) {
-  const { error } = await supabase.from('club_announcements').delete().eq('club_id', clubId).eq('message_id', messageId);
+  const { error } = await supabase
+    .from('club_announcements')
+    .delete()
+    .eq('club_id', clubId)
+    .eq('message_id', messageId);
   if (error) throw error;
 }
 
@@ -120,7 +150,12 @@ export function useAnnouncementIds(clubId: string | null) {
   return { ids, refresh };
 }
 
-export type BlastResult = { recipients: number; sent: number; demo: number; unsent: number };
+export type BlastResult = {
+  recipients: number;
+  sent: number;
+  demo: number;
+  unsent: number;
+};
 
 /**
  * Emails every Member of the Club from inside the app, through the send-club-email-blast server function, which
@@ -135,4 +170,53 @@ export async function sendEmailBlast(clubId: string, subject: string, body: stri
     throw new Error(detail?.error ?? 'Could not send the email blast.');
   }
   return data!;
+}
+
+/** Officer titles in the order the Officers section lists them; any other title comes after. */
+export const OFFICER_ORDER = ['President', 'Vice President', 'Secretary', 'Treasurer'];
+
+export type Officer = {
+  studentId: string;
+  title: string;
+  name: string | null;
+  photoPath: string | null;
+};
+
+/** A Club's Officers, President first. Everyone signed in can see Club members, so Members see this too. */
+export async function loadOfficers(clubId: string): Promise<Officer[]> {
+  const { data } = await supabase
+    .from('club_members')
+    .select('student_id, officer_title, students (name, photo_path)')
+    .eq('club_id', clubId)
+    .not('officer_title', 'is', null)
+    .throwOnError();
+  const rank = (title: string) => {
+    const index = OFFICER_ORDER.indexOf(title);
+    return index === -1 ? OFFICER_ORDER.length : index;
+  };
+  return (
+    data as unknown as {
+      student_id: string;
+      officer_title: string;
+      students: { name: string | null; photo_path: string | null } | null;
+    }[]
+  )
+    .map((row) => ({
+      studentId: row.student_id,
+      title: row.officer_title,
+      name: row.students?.name ?? null,
+      photoPath: row.students?.photo_path ?? null,
+    }))
+    .sort((a, b) => rank(a.title) - rank(b.title) || a.title.localeCompare(b.title));
+}
+
+/** Whether a Club event is over (6 hours after it starts, like the Events tab). */
+export function isPastClubEvent(event: ClubEvent) {
+  return event.startsAt.getTime() < Date.now() - 6 * 3600 * 1000;
+}
+
+/** A chat's picture (a Club's logo), stored as Stream channel data `image`, or null. */
+export function channelImage(channel: { data?: unknown }): string | null {
+  const image = (channel.data as { image?: unknown } | undefined)?.image;
+  return typeof image === 'string' && image ? image : null;
 }
