@@ -35,30 +35,48 @@ type MessageLike = Pick<MessageResponse, 'id' | 'text' | 'attachments' | 'create
 };
 
 /**
- * Marks the message that shares a Section's Course syllabus. It is a custom field on an ordinary chat message
- * (like an extra column on a messages row), so the newest syllabus wins and no new table is needed.
+ * The Course documents a Section Chat pins in its details: the syllabus and the book needed for the course.
+ * Each is marked by a custom field on an ordinary chat message (like an extra column on a messages row),
+ * so the newest one of each kind wins and no new table is needed.
  */
-export const SYLLABUS_FIELD = 'course_syllabus';
+export const COURSE_DOCS = {
+  syllabus: { field: 'course_syllabus', label: 'Course syllabus' },
+  book: { field: 'course_book', label: 'Book necessary for course' },
+} as const;
+export type CourseDocKind = keyof typeof COURSE_DOCS;
+
+export const SYLLABUS_FIELD = COURSE_DOCS.syllabus.field;
+
+/** Which Course document a message shares, if any. */
+export function courseDocOf(message: MessageLike): CourseDocKind | null {
+  const flags = message as unknown as Record<string, unknown>;
+  const custom = message.custom as Record<string, unknown> | undefined;
+  for (const kind of Object.keys(COURSE_DOCS) as CourseDocKind[]) {
+    const field = COURSE_DOCS[kind].field;
+    if (custom?.[field] === true || flags[field] === true) return kind;
+  }
+  return null;
+}
 
 export function isSyllabusMessage(message: MessageLike): boolean {
-  const flags = message as unknown as Record<string, unknown>;
-  return (message.custom as Record<string, unknown> | undefined)?.[SYLLABUS_FIELD] === true || flags[SYLLABUS_FIELD] === true;
+  return courseDocOf(message) === 'syllabus';
 }
 
 const URL_PATTERN = /https?:\/\/[^\s<>"']+/gi;
 
 /**
  * Sorts a chat's messages into its Photos and its Resources (files and links), newest first,
- * and picks out the newest Course syllabus, which is kept apart from Resources.
+ * and picks out the newest Course syllabus and course book, which are kept apart from Resources.
  */
 export function collectShared(messages: MessageLike[]): {
   photos: SharedPhoto[];
   resources: SharedResource[];
   syllabus: SharedResource | null;
+  book: SharedResource | null;
 } {
   const photos: SharedPhoto[] = [];
   const resources: SharedResource[] = [];
-  let syllabus: SharedResource | null = null;
+  const docs: Record<CourseDocKind, SharedResource | null> = { syllabus: null, book: null };
   // Stream's timestamps are unix nanoseconds (numbers), not ISO strings.
   const newestFirst = [...messages].sort((a, b) => Number(b.created_at ?? 0) - Number(a.created_at ?? 0));
 
@@ -71,11 +89,12 @@ export function collectShared(messages: MessageLike[]): {
     };
     const linked = new Set<string>();
 
-    if (isSyllabusMessage(message)) {
+    const docKind = courseDocOf(message);
+    if (docKind) {
       const file = (message.attachments ?? []).findIndex((attachment) => attachment.asset_url);
       const attachment = message.attachments?.[file];
-      if (!syllabus && attachment?.asset_url) {
-        syllabus = {
+      if (!docs[docKind] && attachment?.asset_url) {
+        docs[docKind] = {
           ...base,
           key: `${message.id}:${file}`,
           kind: 'file',
@@ -130,7 +149,7 @@ export function collectShared(messages: MessageLike[]): {
       resources.push({ ...base, key: `${message.id}:${url}`, kind: 'link', title: hostOf(url), url, detail: url });
     }
   }
-  return { photos, resources, syllabus };
+  return { photos, resources, syllabus: docs.syllabus, book: docs.book };
 }
 
 /**
@@ -168,16 +187,16 @@ export async function searchChat(client: StreamChat, cid: string, query: string)
 export type PickedFile = { uri: string; name: string; mimeType: string; size: number };
 
 /**
- * Shares a Course syllabus in a Section Chat: uploads the file to Stream's CDN, then posts it as a message
- * marked with SYLLABUS_FIELD, so Classmates see it in the chat and under Course syllabus in the chat's details.
+ * Shares a Course document (syllabus or book) in a Section Chat: uploads the file to Stream's CDN, then posts it
+ * as a message marked with that document's field, so Classmates see it in the chat and on its card in the chat's details.
  * Returns the sent message so the details screen can show it straight away.
  */
-export async function shareSyllabus(channel: Channel, file: PickedFile): Promise<MessageResponse> {
+export async function shareCourseDoc(channel: Channel, kind: CourseDocKind, file: PickedFile): Promise<MessageResponse> {
   const upload = await channel.uploadFile({ file: { uri: file.uri, name: file.name, type: file.mimeType } });
   if (!upload.file) throw new Error('Upload failed');
   const sent = await channel.sendMessage({
     message: {
-      text: `Course syllabus: ${file.name}`,
+      text: `${COURSE_DOCS[kind].label}: ${file.name}`,
       attachments: [
         {
           type: 'file',
@@ -186,7 +205,7 @@ export async function shareSyllabus(channel: Channel, file: PickedFile): Promise
           custom: { mime_type: file.mimeType, ...(file.size > 0 ? { file_size: file.size } : {}) },
         },
       ],
-      custom: { [SYLLABUS_FIELD]: true },
+      custom: { [COURSE_DOCS[kind].field]: true },
     },
   });
   return sent.message;

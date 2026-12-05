@@ -1,6 +1,6 @@
 import { Image } from 'expo-image';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
-import { SymbolView } from 'expo-symbols';
+import { SymbolView, type SymbolViewProps } from 'expo-symbols';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
@@ -31,7 +31,9 @@ import {
   loadHistory,
   requestJump,
   searchChat,
-  shareSyllabus,
+  COURSE_DOCS,
+  type CourseDocKind,
+  shareCourseDoc,
   type SharedPhoto,
   type SharedResource,
 } from '@/lib/chat-library';
@@ -157,13 +159,19 @@ function ChatDetails({ cid }: { cid: string }) {
           {clubId ? (
             <ClubPanel clubId={clubId} role={clubRole} onShowInChat={showInChat} />
           ) : (
-            <SyllabusCard
-              channel={channel}
-              syllabus={shared.syllabus}
-              loading={history === null && !loadError}
-              onShared={(message) => setHistory((current) => [message, ...(current ?? [])])}
-              onShowInChat={showInChat}
-            />
+            <>
+              {(['syllabus', 'book'] as const).map((kind) => (
+                <CourseDocCard
+                  key={kind}
+                  kind={kind}
+                  channel={channel}
+                  doc={shared[kind]}
+                  loading={history === null && !loadError}
+                  onShared={(message) => setHistory((current) => [message, ...(current ?? [])])}
+                  onShowInChat={showInChat}
+                />
+              ))}
+            </>
           )}
           <View style={[styles.tabs, { backgroundColor: theme.backgroundElement }]}>
             <TabButton
@@ -267,25 +275,46 @@ function chunk<T>(items: T[], size: number): T[][] {
   return rows;
 }
 
+/** What each Course document card says and shows. */
+const COURSE_DOC_CARD: Record<
+  CourseDocKind,
+  { noun: string; emptyHint: string; icon: SymbolViewProps['name'] }
+> = {
+  syllabus: {
+    noun: 'syllabus',
+    emptyHint: 'Not uploaded yet. Upload the syllabus PDF so Classmates can find it here.',
+    icon: { ios: 'list.bullet.clipboard', android: 'assignment', web: 'assignment' },
+  },
+  book: {
+    noun: 'book',
+    emptyHint: 'Not uploaded yet. Upload the required book (or a photo of its cover) so Classmates can find it here.',
+    icon: { ios: 'book.closed', android: 'menu_book', web: 'menu_book' },
+  },
+};
+
 /**
- * The Section's Course syllabus, kept apart from Resources so it is always one tap away.
- * With none shared yet, any member can upload one; it is posted in the chat too, and the newest one wins.
+ * A Section's Course document (its syllabus or the book needed for the course), kept apart from Resources so it is
+ * always one tap away. With none shared yet, any member can upload one; it is posted in the chat too, and the newest one wins.
  */
-function SyllabusCard({
+function CourseDocCard({
+  kind,
   channel,
-  syllabus,
+  doc: syllabus,
   loading,
   onShared,
   onShowInChat,
 }: {
+  kind: CourseDocKind;
   channel: StreamChannel;
-  syllabus: SharedResource | null;
+  doc: SharedResource | null;
   loading: boolean;
   onShared: (message: MessageResponse) => void;
   onShowInChat: (messageId: string) => void;
 }) {
   const theme = useTheme();
   const [uploading, setUploading] = useState(false);
+  const card = COURSE_DOC_CARD[kind];
+  const label = COURSE_DOCS[kind].label;
   // Like the chat's file button: only offered when the Student may upload here and this app build has the picker.
   const capabilities = channel.data?.own_capabilities;
   const canUpload = hasFilePicker && (!capabilities || capabilities.includes('upload-file'));
@@ -295,9 +324,9 @@ function SyllabusCard({
     if (!file) return;
     setUploading(true);
     try {
-      onShared(await shareSyllabus(channel, file));
+      onShared(await shareCourseDoc(channel, kind, file));
     } catch {
-      Alert.alert("Couldn't upload the syllabus", 'Check your connection and try again.');
+      Alert.alert(`Couldn't upload the ${card.noun}`, 'Check your connection and try again.');
     } finally {
       setUploading(false);
     }
@@ -317,11 +346,7 @@ function SyllabusCard({
     <View style={[styles.syllabus, { backgroundColor: theme.backgroundElement }]}>
       <View style={[styles.rowIcon, { backgroundColor: theme.background }]}>
         <SymbolView
-          name={{
-            ios: 'list.bullet.clipboard',
-            android: 'assignment',
-            web: 'assignment',
-          }}
+          name={card.icon}
           size={20}
           tintColor={theme.accent}
         />
@@ -329,11 +354,11 @@ function SyllabusCard({
       {syllabus ? (
         <Pressable
           accessibilityRole="link"
-          accessibilityLabel={`Open the course syllabus, ${syllabus.title}`}
+          accessibilityLabel={`Open the ${label.toLowerCase()}, ${syllabus.title}`}
           onPress={() => Linking.openURL(syllabus.url).catch(() => {})}
           onLongPress={() => onShowInChat(syllabus.messageId)}
           style={({ pressed }) => [styles.flex, pressed && styles.pressed]}>
-          <ThemedText type="smallBold">Course syllabus</ThemedText>
+          <ThemedText type="smallBold">{label}</ThemedText>
           <ThemedText type="small" numberOfLines={1}>
             {syllabus.title}
           </ThemedText>
@@ -343,12 +368,12 @@ function SyllabusCard({
         </Pressable>
       ) : (
         <View style={styles.flex}>
-          <ThemedText type="smallBold">Course syllabus</ThemedText>
+          <ThemedText type="smallBold">{label}</ThemedText>
           <ThemedText type="small" themeColor="textSecondary">
             {loading
               ? 'Checking this chat...'
               : canUpload
-                ? 'Not uploaded yet. Upload the syllabus PDF so Classmates can find it here.'
+                ? card.emptyHint
                 : 'Not uploaded yet.'}
           </ThemedText>
         </View>
