@@ -1,17 +1,19 @@
 import { router, Stack, useFocusEffect, type Href } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
-import { useCallback, useEffect, useMemo, useRef, useState, type ComponentProps, type ReactNode } from 'react';
-import { ActivityIndicator, Image, Pressable, ScrollView, StyleSheet, View } from 'react-native';
-import type { SearchBarCommands } from 'react-native-screens';
+import { useCallback, useEffect, useMemo, useRef, useState, type ComponentProps, type ComponentRef, type ReactNode } from 'react';
+import { ActivityIndicator, Image, Keyboard, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { ChoiceChip } from '@/components/choice-chip';
 import { postTimestamp } from '@/components/feed-post';
 import { ProfilePhoto } from '@/components/profile-photo';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Fonts, MaxContentWidth, Spacing } from '@/constants/theme';
+import { useColorScheme } from '@/hooks/use-color-scheme';
 import { useSuggestedSearches, type SuggestedSearch, type SuggestionReason } from '@/hooks/use-suggested-searches';
 import { useTheme } from '@/hooks/use-theme';
+import { campusColors } from '@/lib/campus-colors';
+import { useCampuses } from '@/lib/campuses';
 import { useChatClient } from '@/lib/chat';
 import { errorMessage } from '@/lib/error-message';
 import { posterUrl, whenLabel } from '@/lib/events';
@@ -34,6 +36,8 @@ import { profilePhotoUrl } from '@/lib/students';
 
 /** How many of each type show under "All" before "See all". */
 const PREVIEW = 3;
+/** Recent searches shown before "See more". */
+const RECENT_PREVIEW = 4;
 /** Wait this long after the last keystroke before searching. */
 const DEBOUNCE_MS = 250;
 
@@ -48,7 +52,8 @@ type Searched = SearchResults & { query: string };
  */
 export default function SearchTab() {
   const theme = useTheme();
-  const searchBar = useRef<SearchBarCommands>(null);
+  const insets = useSafeAreaInsets();
+  const field = useRef<ComponentRef<typeof TextInput>>(null);
   const [query, setQuery] = useState('');
   const [kind, setKind] = useState<SearchKind | null>(null);
   const [searched, setSearched] = useState<Searched | null>(null);
@@ -56,7 +61,9 @@ export default function SearchTab() {
   const [busy, setBusy] = useState(false);
   const [recent, setRecent] = useState<string[]>(recentSearches);
   const communities = useMyCommunities();
-  const suggestions = useSuggestedSearches(useSignedInStudent());
+  const student = useSignedInStudent();
+  const suggestions = useSuggestedSearches(student);
+  const tint = useCampusTint(student?.homeCampusId);
   // Each search gets a number; a response for an older one is dropped, so fast typing never shows stale results.
   const latest = useRef(0);
 
@@ -109,33 +116,70 @@ export default function SearchTab() {
   );
 
   function searchFor(text: string) {
-    searchBar.current?.setText(text);
     setQuery(text);
+    setKind(null);
+    setRecent(rememberSearch(text));
+    Keyboard.dismiss();
+  }
+
+  /** The Search button: remembers what was typed, or puts the cursor in the field when it's empty. */
+  function submit() {
+    if (!term) {
+      field.current?.focus();
+      return;
+    }
+    setRecent(rememberSearch(term));
+    Keyboard.dismiss();
   }
 
   return (
     <ThemedView style={styles.screen}>
-      <Stack.Screen
-        options={{
-          headerShown: true,
-          title: 'Search',
-          headerLargeTitle: true,
-          headerTransparent: false,
-          headerShadowVisible: false,
-          headerStyle: { backgroundColor: theme.background },
-          headerSearchBarOptions: {
-            ref: searchBar,
-            placeholder: 'People, Events, Posts, Clubs, Courses',
-            autoCapitalize: 'none',
-            hideWhenScrolling: false,
-            onChangeText: (event) => setQuery(event.nativeEvent.text),
-            onSearchButtonPress: () => setRecent(rememberSearch(term)),
-            onCancelButtonPress: () => setQuery(''),
-          },
-        }}
-      />
+      <Stack.Screen options={{ headerShown: false }} />
+      {/* Like TikTok's search: a filled field across the top, with Search beside it in the Home Campus color. */}
+      <View style={[styles.bar, { paddingTop: insets.top + Spacing.two }]}>
+        <View style={[styles.field, { backgroundColor: theme.backgroundElement }]}>
+          <SymbolView name={{ ios: 'magnifyingglass', android: 'search', web: 'search' }} size={17} tintColor={theme.textSecondary} />
+          <TextInput
+            ref={field}
+            value={query}
+            onChangeText={(text) => {
+              setQuery(text);
+              if (!text.trim()) setKind(null);
+            }}
+            onSubmitEditing={submit}
+            placeholder="Search people, Events, Posts, Clubs"
+            placeholderTextColor={theme.textSecondary}
+            returnKeyType="search"
+            autoCapitalize="none"
+            autoCorrect={false}
+            clearButtonMode="never"
+            accessibilityLabel="Search"
+            style={[styles.input, { color: theme.text }]}
+          />
+          {!!query && (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Clear search"
+              onPress={() => {
+                setQuery('');
+                setKind(null);
+                field.current?.focus();
+              }}
+              hitSlop={10}>
+              <SymbolView
+                name={{ ios: 'xmark.circle.fill', android: 'cancel', web: 'cancel' }}
+                size={17}
+                tintColor={theme.textSecondary}
+              />
+            </Pressable>
+          )}
+        </View>
+        <Pressable accessibilityRole="button" onPress={submit} hitSlop={6} style={styles.searchButton}>
+          <ThemedText style={[styles.searchButtonText, { color: tint }]}>Search</ThemedText>
+        </Pressable>
+      </View>
+      {!!term && <ResultTabs kind={kind} onPick={setKind} tint={tint} />}
       <ScrollView
-        contentInsetAdjustmentBehavior="automatic"
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
         contentContainerStyle={styles.content}>
@@ -147,33 +191,17 @@ export default function SearchTab() {
               onForget={(search) => setRecent(forgetSearch(search))}
               onClear={() => setRecent(clearRecentSearches())}
             />
-            <YouMayLike suggestions={suggestions} onPick={searchFor} />
+            <YouMayLike suggestions={suggestions} onPick={searchFor} tint={tint} />
             {!recent.length && !suggestions.length && (
               <View style={styles.message}>
                 <ThemedText themeColor="textSecondary">
-                  Find people, Events, Posts, Clubs, Courses and your chats on your campus.
+                  Find people, Events, Posts, Clubs, Courses and your chats on your Campus.
                 </ThemedText>
               </View>
             )}
           </>
         ) : (
           <>
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              contentContainerStyle={styles.chips}
-              accessibilityRole="radiogroup"
-              accessibilityLabel="Show">
-              <ChoiceChip label="All" selected={kind === null} onPress={() => setKind(null)} />
-              {SEARCH_KINDS.map((item) => (
-                <ChoiceChip
-                  key={item.kind}
-                  label={item.label}
-                  selected={kind === item.kind}
-                  onPress={() => setKind(item.kind)}
-                />
-              ))}
-            </ScrollView>
             {error?.query === term && (
               <View style={styles.message}>
                 <ThemedText accessibilityRole="alert">{error.message}</ThemedText>
@@ -234,6 +262,10 @@ function useMyCommunities(): FoundCommunity[] {
   return communities;
 }
 
+/**
+ * Recent searches as TikTok lists them: no heading, a clock and an ✕ on each, the newest four, then "See more".
+ * Once expanded, "Clear all recent searches" ends the list.
+ */
 function RecentSearches({
   searches,
   onPick,
@@ -246,27 +278,20 @@ function RecentSearches({
   onClear: () => void;
 }) {
   const theme = useTheme();
+  const [expanded, setExpanded] = useState(false);
   if (!searches.length) return null;
+  const shown = expanded ? searches : searches.slice(0, RECENT_PREVIEW);
+  const hidden = searches.length - shown.length;
   return (
-    <View>
-      <View style={styles.groupHeader}>
-        <ThemedText accessibilityRole="header" style={styles.groupTitle}>
-          Recent
-        </ThemedText>
-        <Pressable accessibilityRole="button" onPress={onClear} hitSlop={8} style={styles.headerLink}>
-          <ThemedText type="small" themeColor="accent">
-            Clear
-          </ThemedText>
-        </Pressable>
-      </View>
-      {searches.map((search) => (
-        <View key={search} style={[styles.row, { borderBottomColor: theme.backgroundSelected }]}>
+    <View style={styles.recent}>
+      {shown.map((search) => (
+        <View key={search} style={styles.row}>
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel={`Search for ${search}`}
+            accessibilityLabel={`Recent search, ${search}`}
             onPress={() => onPick(search)}
-            style={({ pressed }) => [styles.rowMain, pressed && styles.pressed]}>
-            <SymbolView name={{ ios: 'clock', android: 'history', web: 'history' }} size={16} tintColor={theme.textSecondary} />
+            style={({ pressed }) => [styles.recentMain, pressed && styles.pressed]}>
+            <SymbolView name={{ ios: 'clock', android: 'history', web: 'history' }} size={17} tintColor={theme.textSecondary} />
             <ThemedText numberOfLines={1} style={styles.flex}>
               {search}
             </ThemedText>
@@ -275,12 +300,37 @@ function RecentSearches({
             accessibilityRole="button"
             accessibilityLabel={`Remove ${search} from recent searches`}
             onPress={() => onForget(search)}
-            hitSlop={8}
             style={styles.remove}>
             <SymbolView name={{ ios: 'xmark', android: 'close', web: 'close' }} size={13} tintColor={theme.textSecondary} />
           </Pressable>
         </View>
       ))}
+      {hidden > 0 ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`See ${hidden} more recent searches`}
+          onPress={() => setExpanded(true)}
+          style={({ pressed }) => [styles.recentFooter, pressed && styles.pressed]}>
+          <ThemedText type="small" themeColor="textSecondary">
+            See more
+          </ThemedText>
+          <SymbolView name={{ ios: 'chevron.down', android: 'expand_more', web: 'expand_more' }} size={11} tintColor={theme.textSecondary} />
+        </Pressable>
+      ) : (
+        expanded && (
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => {
+              setExpanded(false);
+              onClear();
+            }}
+            style={({ pressed }) => [styles.recentFooter, pressed && styles.pressed]}>
+            <ThemedText type="small" themeColor="textSecondary">
+              Clear all recent searches
+            </ThemedText>
+          </Pressable>
+        )
+      )}
     </View>
   );
 }
@@ -296,8 +346,15 @@ const SUGGESTION_ICONS: Record<SuggestionReason, { name: ComponentProps<typeof S
  * "You may like", as in TikTok's search: suggested searches in two columns, each with a small icon for why it's
  * suggested. Trending Events lead, with a flame in the app's warning color.
  */
-function YouMayLike({ suggestions, onPick }: { suggestions: SuggestedSearch[]; onPick: (text: string) => void }) {
-  const theme = useTheme();
+function YouMayLike({
+  suggestions,
+  onPick,
+  tint,
+}: {
+  suggestions: SuggestedSearch[];
+  onPick: (text: string) => void;
+  tint: string;
+}) {
   if (!suggestions.length) return null;
   return (
     <View>
@@ -317,7 +374,7 @@ function YouMayLike({ suggestions, onPick }: { suggestions: SuggestedSearch[]; o
               accessibilityLabel={`Search for ${suggestion.text}, ${icon.label}`}
               onPress={() => onPick(suggestion.text)}
               style={({ pressed }) => [styles.suggestion, pressed && styles.pressed]}>
-              <SymbolView name={icon.name} size={14} tintColor={trending ? HOT : theme.textSecondary} />
+              <SymbolView name={icon.name} size={14} tintColor={trending ? HOT : tint} />
               <ThemedText numberOfLines={1} style={[styles.flex, trending && styles.hotText]}>
                 {suggestion.text}
               </ThemedText>
@@ -331,6 +388,60 @@ function YouMayLike({ suggestions, onPick }: { suggestions: SuggestedSearch[]; o
 
 /** The flame on trending suggestions: a warm orange-red, readable on light and dark backgrounds. */
 const HOT = '#F0542D';
+
+/** The result tabs' names: TikTok's "Top" for everything, and a short name for chats. */
+const TABS: { kind: SearchKind | null; label: string }[] = [
+  { kind: null, label: 'Top' },
+  ...SEARCH_KINDS.map((item) => ({ kind: item.kind, label: item.kind === 'communities' ? 'Chats' : item.label })),
+];
+
+/**
+ * TikTok-style result tabs under the field: plain words that scroll sideways, the open one bold with a bar under
+ * it in the Home Campus color, over a hairline.
+ */
+function ResultTabs({ kind, onPick, tint }: { kind: SearchKind | null; onPick: (kind: SearchKind | null) => void; tint: string }) {
+  const theme = useTheme();
+  return (
+    <View style={[styles.tabsWrap, { borderBottomColor: theme.backgroundSelected }]}>
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        contentContainerStyle={styles.tabs}
+        accessibilityRole="tablist">
+        {TABS.map((tab) => {
+          const selected = tab.kind === kind;
+          return (
+            <Pressable
+              key={tab.label}
+              accessibilityRole="tab"
+              accessibilityState={{ selected }}
+              onPress={() => onPick(tab.kind)}
+              style={styles.tab}>
+              <ThemedText
+                style={[styles.tabText, selected && styles.tabTextSelected]}
+                themeColor={selected ? 'text' : 'textSecondary'}>
+                {tab.label}
+              </ThemedText>
+              <View style={[styles.tabBar, selected && { backgroundColor: tint }]} />
+            </Pressable>
+          );
+        })}
+      </ScrollView>
+    </View>
+  );
+}
+
+/**
+ * The Home Campus's color for Search's few colored marks (the Search button, the open tab, suggestion icons):
+ * its primary color in light mode, and its brighter secondary color in dark mode, where the primary is too dark.
+ */
+function useCampusTint(homeCampusId: string | undefined): string {
+  const scheme = useColorScheme();
+  const { state } = useCampuses();
+  const campus = state.status === 'loaded' ? state.campuses.find((item) => item.id === homeCampusId) : undefined;
+  const colors = campusColors(campus?.shortCode);
+  return scheme === 'dark' ? colors.secondary : colors.primary;
+}
 
 function Results({
   found,
@@ -498,13 +609,12 @@ function ResultRow({
   detailLines?: number;
   onPress: () => void;
 }) {
-  const theme = useTheme();
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={`${label}${aside ? `, ${aside}` : ''}. ${detail}`}
       onPress={onPress}
-      style={({ pressed }) => [styles.row, styles.rowMain, { borderBottomColor: theme.backgroundSelected }, pressed && styles.pressed]}>
+      style={({ pressed }) => [styles.row, styles.rowMain, pressed && styles.pressed]}>
       {lead}
       <View style={styles.flex}>
         <View style={styles.titleLine}>
@@ -562,7 +672,40 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.three,
     paddingBottom: Spacing.six,
   },
-  chips: { gap: Spacing.two, paddingVertical: Spacing.two },
+  bar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.three,
+    paddingHorizontal: Spacing.three,
+    paddingBottom: Spacing.two,
+  },
+  field: {
+    flex: 1,
+    height: 40,
+    borderRadius: 8,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.two,
+    paddingHorizontal: Spacing.three,
+  },
+  input: { flex: 1, fontSize: 16, height: 40, paddingVertical: 0 },
+  searchButton: { minHeight: 44, justifyContent: 'center' },
+  searchButtonText: { fontSize: 16, fontWeight: '600' },
+  tabsWrap: { borderBottomWidth: StyleSheet.hairlineWidth },
+  tabs: { paddingHorizontal: Spacing.two },
+  tab: { minHeight: 44, paddingHorizontal: Spacing.three, justifyContent: 'flex-end', alignItems: 'center' },
+  tabText: { fontSize: 15, fontWeight: '500', paddingBottom: Spacing.two },
+  tabTextSelected: { fontWeight: '700' },
+  tabBar: { alignSelf: 'stretch', height: 2, borderRadius: 1 },
+  recent: { paddingTop: Spacing.two },
+  recentMain: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: Spacing.three, minHeight: 44 },
+  recentFooter: {
+    minHeight: 44,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: Spacing.one,
+  },
   message: { paddingVertical: Spacing.four, gap: Spacing.two, alignItems: 'flex-start' },
   groups: { gap: Spacing.three },
   stale: { opacity: 0.6 },
@@ -573,9 +716,9 @@ const styles = StyleSheet.create({
     paddingTop: Spacing.three,
     paddingBottom: Spacing.one,
   },
-  groupTitle: { fontFamily: Fonts.serif, fontSize: 21, lineHeight: 26 },
+  groupTitle: { fontSize: 16, lineHeight: 22, fontWeight: '700' },
   headerLink: { minHeight: 44, justifyContent: 'center' },
-  row: { flexDirection: 'row', alignItems: 'center', borderBottomWidth: StyleSheet.hairlineWidth },
+  row: { flexDirection: 'row', alignItems: 'center' },
   rowMain: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: Spacing.three, minHeight: 60, paddingVertical: Spacing.two },
   rowTitle: { fontSize: 16 },
   titleLine: { flexDirection: 'row', alignItems: 'baseline', gap: Spacing.two },
