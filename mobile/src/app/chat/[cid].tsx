@@ -29,6 +29,7 @@ import { CatchUpBar } from "@/components/catch-up-bar";
 import { ChatPhotoButton } from "@/components/chat-photo-button";
 import { MessageTranslation } from "@/components/message-translation";
 import { ProfilePhoto } from "@/components/profile-photo";
+import { SharedCard } from "@/components/shared-card";
 import { ThemedText } from "@/components/themed-text";
 import { ThemedView } from "@/components/themed-view";
 import { useTheme } from "@/hooks/use-theme";
@@ -56,11 +57,12 @@ const messageActionsWithTranslate = withTranslate(messageActions);
 
 /**
  * Stream reads these once, so they are defined once: left of the text box there is only the photo button,
- * and under each message's text, inside its bubble, its translation.
+ * above each message's text, a shared Post or event's card, and under it, inside its bubble, its translation.
  */
 const chatComponents = {
   MessageComposerLeadingView: ChatPhotoButton,
   MessageContentBottomView: MessageTranslation,
+  MessageContentTopView: SharedCard,
 };
 
 const keyboardViewProps = { style: { flex: 1 } };

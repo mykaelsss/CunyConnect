@@ -24,6 +24,7 @@ import {
   type EventSummary,
 } from '@/lib/events';
 import { useSignedInStudent } from '@/lib/session';
+import { stageShare } from '@/lib/share';
 import { profilePhotoUrl } from '@/lib/students';
 
 /** One event: its poster and details, who's going, and buttons to go, star it, and invite mutuals. */
@@ -152,6 +153,20 @@ export default function EventScreen() {
             {event.address && (
               <Button label="Directions" variant="secondary" onPress={() => openDirections(event.address!)} />
             )}
+            <Button
+              label="Share to a chat"
+              variant="secondary"
+              onPress={() => {
+                stageShare({
+                  kind: 'event',
+                  id: event.id,
+                  title: event.title,
+                  snippet: `${whenLabel(event.startsAt)} · ${event.location}`,
+                  imageUrl: event.posterUrl ?? undefined,
+                });
+                router.push('/share-to');
+              }}
+            />
             <Button
               label="Invite mutuals"
               variant="secondary"

@@ -18,7 +18,12 @@ function olderThan({ created_at, id }: Cursor) {
  */
 export async function loadPosts(
   student: Student,
-  { before, authorId, campusId }: { before?: Cursor; authorId?: string; campusId?: string } = {},
+  {
+    before,
+    authorId,
+    campusId,
+    postId,
+  }: { before?: Cursor; authorId?: string; campusId?: string; postId?: string } = {},
 ) {
   let query = supabase
     .from('posts')
@@ -26,7 +31,6 @@ export async function loadPosts(
       `id, body, photo_path, photo_width, photo_height, created_at, author:students!posts_author_id_campus_id_fkey(id, name, photo_path),
       likes(count), mine:likes(student_id), myReports:post_reports(post_id), commentTotal:comments(count), replies:comments(${commentFields})`,
     )
-    .eq('campus_id', campusId ?? student.homeCampusId)
     .eq('mine.student_id', student.id)
     .order('created_at', { ascending: false })
     .order('id', { ascending: false })
@@ -37,6 +41,8 @@ export async function loadPosts(
   if (before) {
     query = query.or(olderThan(before));
   }
+  // One Post, opened from a chat it was shared in: found by id on any Campus row-level security lets this Student see.
+  query = postId ? query.eq('id', postId) : query.eq('campus_id', campusId ?? student.homeCampusId);
   if (authorId) {
     query = query.eq('author_id', authorId);
   }
@@ -67,6 +73,11 @@ export async function loadPosts(
 }
 
 export type FeedPost = Awaited<ReturnType<typeof loadPosts>>[number];
+
+/** One Post by id, or null if it was deleted or this Student can't see it. */
+export async function loadPost(student: Student, postId: string): Promise<FeedPost | null> {
+  return (await loadPosts(student, { postId }))[0] ?? null;
+}
 
 export async function publishPost(student: Student, body: string, photo: PickedPhoto | null) {
   let path: string | null = null;

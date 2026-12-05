@@ -12,6 +12,7 @@ import { TranslatableText } from '@/components/translatable-text';
 import { useTheme } from '@/hooks/use-theme';
 import { errorMessage } from '@/lib/error-message';
 import { chooseOption, confirmDestructive } from '@/lib/confirm';
+import { snippetOf, stageShare } from '@/lib/share';
 import {
   addComment,
   COMMENT_PAGE_SIZE,
@@ -38,6 +39,18 @@ function timestamp(value: string) {
 
 const REPORT_REASONS = ['Spam or scam', 'Harassment or hate', 'Inappropriate content'];
 const NO_REASON = 'Something else';
+
+/** Opens "Share to" with this Post staged, so the Student can send it into a chat as a card. */
+function sharePost(post: FeedPost) {
+  stageShare({
+    kind: 'post',
+    id: post.id,
+    title: post.author.name ?? 'Student',
+    snippet: snippetOf(post.body),
+    imageUrl: post.author.photo_path ? profilePhotoUrl(post.author.photo_path) : undefined,
+  });
+  router.push('/share-to');
+}
 
 function openAuthor(id: string) {
   router.push({ pathname: '/student/[id]', params: { id } });
@@ -275,6 +288,20 @@ export function PostCard({
             {post.commentCount
               ? `${post.commentCount} ${post.commentCount === 1 ? 'comment' : 'comments'}`
               : 'Comment'}
+          </ThemedText>
+        </Pressable>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Share this Post to a chat"
+          onPress={() => sharePost(post)}
+          style={({ pressed }) => [styles.action, pressed && styles.pressed]}>
+          <SymbolView
+            name={{ ios: 'square.and.arrow.up', android: 'share', web: 'share' }}
+            size={17}
+            tintColor={theme.textSecondary}
+          />
+          <ThemedText type="small" themeColor="textSecondary">
+            Share
           </ThemedText>
         </Pressable>
       </View>
