@@ -19,7 +19,7 @@ import { Spacing } from '@/constants/theme';
 import { useAsyncData } from '@/hooks/use-async-data';
 import { useTheme } from '@/hooks/use-theme';
 import { requestJump } from '@/lib/chat-library';
-import { searchCommunityMessages, searchGroups } from '@/lib/community-search';
+import { findMessageMatch, searchCommunityMessages, searchGroups } from '@/lib/community-search';
 import { startDirectMessage } from '@/lib/direct-messages';
 import { errorMessage } from '@/lib/error-message';
 import { profilePhotoUrl, searchStudents, type StudentSearchResult } from '@/lib/students';
@@ -293,16 +293,15 @@ function SearchRow({ item, term, onPress, busy, disabled }: {
 
 function MessageExcerpt({ text, term }: { text: string; term: string }) {
   const line = text.replace(/\s+/g, ' ').trim();
-  const match = line.toLowerCase().indexOf(term.toLowerCase());
-  if (match < 0) return <>{line}</>;
+  const match = findMessageMatch(line, term);
+  if (!match) return <>{line}</>;
 
-  const start = Math.max(0, match - 24);
-  const end = match + term.length;
+  const start = Math.max(0, match.start - 24);
   return (
     <>
-      {start > 0 ? '…' : ''}{line.slice(start, match)}
-      <ThemedText type="smallBold" themeColor="accent">{line.slice(match, end)}</ThemedText>
-      {line.slice(end)}
+      {start > 0 ? '…' : ''}{line.slice(start, match.start)}
+      <ThemedText type="smallBold" themeColor="accent">{line.slice(match.start, match.end)}</ThemedText>
+      {line.slice(match.end)}
     </>
   );
 }
