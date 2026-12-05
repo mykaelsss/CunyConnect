@@ -44,7 +44,7 @@ export function CampusSwitcher({
         <SymbolView
           name={{ ios: 'building.columns', android: 'account_balance', web: 'account_balance' }}
           size={16}
-          tintColor="#CEDAFF"
+          tintColor="rgba(255, 255, 255, 0.82)"
         />
         <ThemedText type="smallBold" style={styles.triggerLabel} numberOfLines={1}>
           {selected.name}
@@ -53,7 +53,7 @@ export function CampusSwitcher({
           name={{ ios: 'chevron.down', android: 'expand_more', web: 'expand_more' }}
           size={12}
           weight="semibold"
-          tintColor="#CEDAFF"
+          tintColor="rgba(255, 255, 255, 0.82)"
         />
       </Pressable>
 
@@ -195,7 +195,7 @@ const styles = StyleSheet.create({
     borderRadius: 999,
     backgroundColor: 'rgba(255, 255, 255, 0.12)',
   },
-  triggerLabel: { color: '#E0E8FF', flexShrink: 1 },
+  triggerLabel: { color: 'rgba(255, 255, 255, 0.88)', flexShrink: 1 },
   pressed: { opacity: 0.8 },
   scrim: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(0, 0, 0, 0.4)' },
   sheetWrap: { flex: 1, justifyContent: 'flex-end' },

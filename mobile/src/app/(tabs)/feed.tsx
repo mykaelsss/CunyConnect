@@ -11,6 +11,7 @@ import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Fonts, Spacing } from '@/constants/theme';
 import { usePosts } from '@/hooks/use-posts';
+import { campusColors } from '@/lib/campus-colors';
 import { useCampuses } from '@/lib/campuses';
 
 export default function CampusFeed() {
@@ -23,6 +24,10 @@ export default function CampusFeed() {
   const homeCampusId = student?.homeCampusId;
   const selectedCampusId = viewedCampusId ?? homeCampusId;
   const viewingHome = selectedCampusId === homeCampusId;
+  // The banner wears the school colors of the Campus being viewed.
+  const selectedCampus =
+    campuses.status === 'loaded' ? campuses.campuses.find((campus) => campus.id === selectedCampusId) : undefined;
+  const colors = campusColors(selectedCampus?.shortCode);
   return (
     <ThemedView style={styles.screen}>
       <SafeAreaView style={styles.screen} edges={['top', 'bottom']}>
@@ -35,7 +40,8 @@ export default function CampusFeed() {
           refreshing={busy}
           onRefresh={() => reload()}
           ListHeaderComponent={
-            <View style={styles.header}>
+            <View style={[styles.header, { backgroundColor: colors.primary }]}>
+              <View style={[styles.accent, { backgroundColor: colors.secondary }]} />
               {campuses.status === 'loaded' && selectedCampusId && homeCampusId && (
                 <CampusSwitcher
                   campuses={campuses.campuses}
@@ -57,9 +63,9 @@ export default function CampusFeed() {
                     <SymbolView
                       name={{ ios: 'square.and.pencil', android: 'edit_square', web: 'edit_square' }}
                       size={17}
-                      tintColor="#182E6B"
+                      tintColor={colors.primary}
                     />
-                    <ThemedText type="smallBold" style={styles.composeLabel}>
+                    <ThemedText type="smallBold" style={{ color: colors.primary }}>
                       New post
                     </ThemedText>
                   </Pressable>
@@ -117,15 +123,18 @@ const styles = StyleSheet.create({
     paddingBottom: Spacing.five,
   },
   header: {
-    backgroundColor: '#223D82',
     borderRadius: 18,
+    overflow: 'hidden',
     padding: 18,
+    paddingTop: 22,
     marginTop: Spacing.two,
     marginBottom: Spacing.two,
     gap: 12,
   },
-  campusName: { color: '#E0E8FF', flexShrink: 1 },
-  visiting: { color: '#CEDAFF', flexShrink: 1, textAlign: 'right' },
+  // A thin band of the school's second color along the top edge.
+  accent: { position: 'absolute', top: 0, left: 0, right: 0, height: 4 },
+  campusName: { color: 'rgba(255, 255, 255, 0.88)', flexShrink: 1 },
+  visiting: { color: 'rgba(255, 255, 255, 0.82)', flexShrink: 1, textAlign: 'right' },
   titleRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -143,13 +152,12 @@ const styles = StyleSheet.create({
   },
   compose: {
     minHeight: 44,
-    backgroundColor: '#EDF2FF',
+    backgroundColor: '#FFFFFF',
     borderRadius: 14,
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: 10,
     gap: 6,
   },
-  composeLabel: { color: '#182E6B' },
   pressed: { opacity: 0.8 },
 });
