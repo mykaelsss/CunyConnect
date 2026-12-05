@@ -11,6 +11,7 @@ import { ThemedView } from '@/components/themed-view';
 import { Spacing } from '@/constants/theme';
 import { useAsyncData } from '@/hooks/use-async-data';
 import { useTheme } from '@/hooks/use-theme';
+import { confirmDestructive } from '@/lib/confirm';
 import { errorMessage } from '@/lib/error-message';
 import {
   loadAttendees,
@@ -26,6 +27,9 @@ import {
 import { useSignedInStudent } from '@/lib/session';
 import { stageShare } from '@/lib/share';
 import { profilePhotoUrl } from '@/lib/students';
+
+/** Text on the white Going button: the light theme's accent, readable on white in either theme. */
+const GOING_TEXT = '#1F4FD8';
 
 /** One event: its poster and details, who's going, and buttons to go, star it, and share it. */
 export default function EventScreen() {
@@ -64,6 +68,15 @@ export default function EventScreen() {
     } finally {
       setBusy(false);
     }
+  }
+
+  async function confirmNotGoing() {
+    const confirmed = await confirmDestructive(
+      'Changed your mind?',
+      'You’ll be taken off the going list for this event.',
+      'I’m not going',
+    );
+    if (confirmed) await toggleGoing();
   }
 
   async function toggleStar() {
@@ -163,7 +176,26 @@ export default function EventScreen() {
 
             <View style={styles.actions}>
               <View style={styles.flex}>
-                <Button label={event.going ? 'Going ✓  (tap to undo)' : 'I’m going'} busy={busy} onPress={toggleGoing} />
+                {event.going ? (
+                  // Going: a white button. Tapping it again asks before taking the RSVP back.
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel="Going. Tap to change your RSVP"
+                    accessibilityState={{ selected: true, busy }}
+                    disabled={busy}
+                    onPress={confirmNotGoing}
+                    style={({ pressed }) => [styles.goingButton, { borderColor: theme.backgroundSelected }, pressed && { opacity: 0.8 }]}>
+                    {busy ? (
+                      <ActivityIndicator color={GOING_TEXT} />
+                    ) : (
+                      <ThemedText type="smallBold" style={{ color: GOING_TEXT }}>
+                        Going ✓
+                      </ThemedText>
+                    )}
+                  </Pressable>
+                ) : (
+                  <Button label="I’m going" busy={busy} onPress={toggleGoing} />
+                )}
               </View>
               <Pressable
                 accessibilityRole="button"
@@ -256,6 +288,15 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   title: { fontSize: 28, lineHeight: 34 },
   link: { textDecorationLine: 'underline' },
+  goingButton: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    minHeight: 52,
+    padding: Spacing.three,
+    borderRadius: 12,
+    borderWidth: 1,
+    backgroundColor: '#FFFFFF',
+  },
   iconButton: { width: 52, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
   // Floats on the poster's top-right corner, on a dark disc so the star reads on any poster.
   posterStar: {
