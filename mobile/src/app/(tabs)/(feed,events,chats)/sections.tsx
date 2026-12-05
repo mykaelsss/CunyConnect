@@ -1,4 +1,5 @@
 import { router, useFocusEffect } from 'expo-router';
+import { SymbolView } from 'expo-symbols';
 import { useCallback, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, type ScrollViewInstance, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -139,13 +140,27 @@ function MySectionCard({ section }: { section: MySection }) {
 
   return (
     <View style={[styles.card, { backgroundColor: theme.backgroundElement }]}>
-      <CourseHeading course={section.course} />
+      <View style={styles.cardHeader}>
+        <View style={styles.cardHeading}>
+          <CourseHeading course={section.course} />
+        </View>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`Go to the ${section.course.subject} ${section.course.number} chat`}
+          onPress={() => router.push({ pathname: '/chat/[cid]', params: { cid: section.chatCid } })}
+          hitSlop={8}
+          style={({ pressed }) => [styles.chatButton, { borderColor: theme.accent, opacity: pressed ? 0.6 : 1 }]}>
+          <SymbolView
+            name={{ ios: 'bubble.left.and.bubble.right', android: 'forum', web: 'forum' }}
+            size={16}
+            tintColor={theme.accent}
+          />
+          <ThemedText type="smallBold" themeColor="accent">
+            Chat
+          </ThemedText>
+        </Pressable>
+      </View>
       <SectionDetails section={section} />
-      <Button
-        label="Go to chat"
-        variant="secondary"
-        onPress={() => router.push({ pathname: '/chat/[cid]', params: { cid: section.chatCid } })}
-      />
 
       <View style={styles.classmates}>
         <ThemedText type="smallBold">
@@ -217,6 +232,23 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.two,
+  },
+  cardHeader: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: Spacing.two,
+  },
+  cardHeading: {
+    flex: 1,
+  },
+  chatButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.one,
+    borderWidth: 1,
+    borderRadius: 999,
+    paddingVertical: Spacing.one,
+    paddingHorizontal: Spacing.two,
   },
   showMore: {
     alignSelf: 'flex-start',
