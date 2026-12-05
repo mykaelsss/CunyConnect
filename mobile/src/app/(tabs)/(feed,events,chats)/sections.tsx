@@ -1,6 +1,7 @@
 import { router, useFocusEffect } from 'expo-router';
+import { SymbolView } from 'expo-symbols';
 import { useCallback, useRef, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, type ScrollViewInstance, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/button';
@@ -11,12 +12,11 @@ import { ThemedView } from '@/components/themed-view';
 import { MaxContentWidth, Spacing } from '@/constants/theme';
 import { useAsyncData } from '@/hooks/use-async-data';
 import { useTheme } from '@/hooks/use-theme';
-import { errorMessage } from '@/lib/error-message';
-import { groupByTerm, listMySections, removeSection, type MySection } from '@/lib/sections';
+import { listMySections, termTabs, type MySection, type TermTab } from '@/lib/sections';
 import { useSignedInStudent } from '@/lib/session';
 import { profilePhotoUrl } from '@/lib/students';
 
-/** The Sections the Student has added, grouped by Term, with the Classmates in each. */
+/** The Student's Sections, one tab per Term (opening on the current one), with the Classmates in each. */
 export default function MySectionsTab() {
   const student = useSignedInStudent();
   const studentId = student?.id;
@@ -63,43 +63,103 @@ export default function MySectionsTab() {
               Add the Sections you are enrolled in for this Term or next, to meet your Classmates.
             </ThemedText>
           )}
-          {state.status === 'loaded' &&
-            groupByTerm(state.data).map(({ term, sections }) => (
-              <View key={term.id} style={styles.group}>
-                <ThemedText type="smallBold" themeColor="textSecondary" accessibilityRole="header">
-                  {term.name.toUpperCase()}
-                </ThemedText>
-                {sections.map((section) => (
-                  <MySectionCard key={section.id} section={section} onRemoved={reload} />
-                ))}
-              </View>
-            ))}
+          {state.status === 'loaded' && <TermTabs sections={state.data} />}
         </ScrollView>
       </SafeAreaView>
     </ThemedView>
   );
 }
 
-function MySectionCard({ section, onRemoved }: { section: MySection; onRemoved: () => void }) {
-  const theme = useTheme();
-  const [removing, setRemoving] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+const tabLabels: Record<TermTab['when'], string> = { past: '', current: ' · Now', next: ' · Next' };
 
-  async function onRemove() {
-    setError(null);
-    setRemoving(true);
-    try {
-      await removeSection(section.id);
-      onRemoved();
-    } catch (cause) {
-      setError(errorMessage(cause, 'Could not remove that Section.'));
-      setRemoving(false);
-    }
+/**
+ * One chip per Term, like the Events page's categories: past Terms to the left, next Term to the right.
+ * It opens on the current Term, scrolled into view.
+ */
+function TermTabs({ sections }: { sections: MySection[] }) {
+  const theme = useTheme();
+  const { tabs, openIndex } = termTabs(sections);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const selected = tabs.find((tab) => tab.term.id === selectedId) ?? tabs[openIndex];
+  const chipRow = useRef<ScrollViewInstance>(null);
+  const scrolled = useRef(false);
+
+  if (!selected) {
+    return null;
   }
+  return (
+    <View style={styles.group}>
+      <ScrollView
+        ref={chipRow}
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        contentContainerStyle={styles.chips}>
+        {tabs.map((tab, index) => {
+          const isSelected = tab.term.id === selected.term.id;
+          return (
+            <Pressable
+              key={tab.term.id}
+              accessibilityRole="tab"
+              accessibilityState={{ selected: isSelected }}
+              onPress={() => setSelectedId(tab.term.id)}
+              onLayout={(event) => {
+                if (index === openIndex && !scrolled.current) {
+                  scrolled.current = true;
+                  chipRow.current?.scrollTo({ x: Math.max(event.nativeEvent.layout.x - 40, 0), animated: false });
+                }
+              }}
+              style={({ pressed }) => [
+                styles.chip,
+                {
+                  backgroundColor: isSelected ? theme.backgroundSelected : theme.backgroundElement,
+                  borderColor: isSelected ? theme.text : 'transparent',
+                  opacity: pressed ? 0.8 : 1,
+                },
+              ]}>
+              <ThemedText type="smallBold">{tab.term.name + tabLabels[tab.when]}</ThemedText>
+            </Pressable>
+          );
+        })}
+      </ScrollView>
+      {selected.sections.map((section) => (
+        <MySectionCard key={section.id} section={section} />
+      ))}
+    </View>
+  );
+}
+
+/** A Section with everyone in it. Sections can never be removed, so there is no Remove button. */
+/** How many Classmates a card shows before "Show more". */
+const COLLAPSED_CLASSMATES = 3;
+
+function MySectionCard({ section }: { section: MySection }) {
+  const theme = useTheme();
+  const [expanded, setExpanded] = useState(false);
+  const canExpand = section.classmates.length > COLLAPSED_CLASSMATES;
+  const shown = expanded ? section.classmates : section.classmates.slice(0, COLLAPSED_CLASSMATES);
 
   return (
     <View style={[styles.card, { backgroundColor: theme.backgroundElement }]}>
-      <CourseHeading course={section.course} />
+      <View style={styles.cardHeader}>
+        <View style={styles.cardHeading}>
+          <CourseHeading course={section.course} />
+        </View>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`Go to the ${section.course.subject} ${section.course.number} chat`}
+          onPress={() => router.push({ pathname: '/chat/[cid]', params: { cid: section.chatCid } })}
+          hitSlop={8}
+          style={({ pressed }) => [styles.chatButton, { borderColor: theme.accent, opacity: pressed ? 0.6 : 1 }]}>
+          <SymbolView
+            name={{ ios: 'bubble.left.and.bubble.right', android: 'forum', web: 'forum' }}
+            size={16}
+            tintColor={theme.accent}
+          />
+          <ThemedText type="smallBold" themeColor="accent">
+            Chat
+          </ThemedText>
+        </Pressable>
+      </View>
       <SectionDetails section={section} />
 
       <View style={styles.classmates}>
@@ -108,7 +168,7 @@ function MySectionCard({ section, onRemoved }: { section: MySection; onRemoved: 
             ? 'No Classmates here yet'
             : `${section.classmates.length} ${section.classmates.length === 1 ? 'Classmate' : 'Classmates'}`}
         </ThemedText>
-        {section.classmates.map((classmate) => (
+        {shown.map((classmate) => (
           <Pressable
             key={classmate.id}
             accessibilityRole="button"
@@ -119,14 +179,19 @@ function MySectionCard({ section, onRemoved }: { section: MySection; onRemoved: 
             <ThemedText>{classmate.name ?? 'New Student'}</ThemedText>
           </Pressable>
         ))}
+        {canExpand && (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityState={{ expanded }}
+            onPress={() => setExpanded((value) => !value)}
+            hitSlop={8}
+            style={({ pressed }) => [styles.showMore, { opacity: pressed ? 0.6 : 1 }]}>
+            <ThemedText type="smallBold" themeColor="accent">
+              {expanded ? 'Show less' : `Show more (${section.classmates.length - COLLAPSED_CLASSMATES})`}
+            </ThemedText>
+          </Pressable>
+        )}
       </View>
-
-      {error && (
-        <ThemedText themeColor="danger" accessibilityRole="alert">
-          {error}
-        </ThemedText>
-      )}
-      <Button label="Remove Section" variant="secondary" onPress={onRemove} busy={removing} />
     </View>
   );
 }
@@ -151,6 +216,15 @@ const styles = StyleSheet.create({
     padding: Spacing.three,
     borderRadius: 16,
   },
+  chips: {
+    gap: Spacing.two,
+  },
+  chip: {
+    paddingVertical: 9,
+    paddingHorizontal: 16,
+    borderRadius: 999,
+    borderWidth: 1.5,
+  },
   classmates: {
     gap: Spacing.two,
   },
@@ -158,5 +232,26 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.two,
+  },
+  cardHeader: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: Spacing.two,
+  },
+  cardHeading: {
+    flex: 1,
+  },
+  chatButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.one,
+    borderWidth: 1,
+    borderRadius: 999,
+    paddingVertical: Spacing.one,
+    paddingHorizontal: Spacing.two,
+  },
+  showMore: {
+    alignSelf: 'flex-start',
+    paddingVertical: Spacing.one,
   },
 });

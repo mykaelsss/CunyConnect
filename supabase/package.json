@@ -10,6 +10,7 @@
     "seed:scrape": "node scripts/scrape-global-search.ts",
     "seed:demo": "node --env-file=functions/.env scripts/seed-demo-chats.ts",
     "seed:demo-chats": "npm run seed:demo",
+    "seed:my-sections": "node --env-file=functions/.env scripts/seed-my-sections.ts",
     "seed:demo-events": "node scripts/seed-demo-events.ts",
     "import:bmcc-calendar": "node --env-file=.env.hosted scripts/import-bmcc-calendar.ts",
     "gen:types": "supabase gen types typescript --local --schema public | prettier --stdin-filepath database.types.ts --single-quote --print-width 100 > ../mobile/src/lib/database.types.ts",
