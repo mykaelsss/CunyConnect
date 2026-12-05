@@ -9,7 +9,7 @@
     "userInterfaceStyle": "automatic",
     "ios": {
       "icon": "./assets/expo.icon",
-      "bundleIdentifier": "com.anonymous.cuny-connect"
+      "bundleIdentifier": "com.mykaelsss.cunyconnect"
     },
     "android": {
       "adaptiveIcon": {
