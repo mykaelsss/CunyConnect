@@ -935,6 +935,15 @@ export type Database = {
         }[];
       };
       record_event_view: { Args: { event_id: string }; Returns: undefined };
+      profile_in_common: {
+        Args: { other_id: string };
+        Returns: {
+          detail: string | null;
+          id: string;
+          kind: string;
+          label: string;
+        }[];
+      };
       search_students: {
         Args: { query: string };
         Returns: {

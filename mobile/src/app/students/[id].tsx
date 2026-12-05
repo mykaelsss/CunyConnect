@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { ActivityIndicator, ScrollView, StyleSheet, View } from 'react-native';
 
 import { Button } from '@/components/button';
+import { InCommon } from '@/components/in-common';
 import { StudentProfile } from '@/components/student-profile';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
@@ -39,6 +40,7 @@ export default function StudentProfileScreen() {
             <>
               <StudentProfile profile={state.data.profile} homeCampusId={state.data.homeCampusId} />
               <MessageButton student={state.data} />
+              <InCommon studentId={state.data.id} />
             </>
           ) : (
             <ThemedText themeColor="textSecondary">This Student has not set up their profile yet.</ThemedText>
