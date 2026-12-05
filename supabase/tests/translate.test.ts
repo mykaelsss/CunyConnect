@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   cacheKey,
+  SAME_LANGUAGE,
   translateText,
   type TranslateServices,
   type TranslationSource,
@@ -33,6 +34,7 @@ function fakeServices(texts: Record<string, string>, preferred: string | null = 
     },
     async translate(text, language) {
       claudeCalls.push(text);
+      if (text.startsWith(`(${language})`)) return SAME_LANGUAGE;
       return `[${language}] ${text}`;
     },
   };
@@ -94,5 +96,22 @@ describe('Translate', () => {
     });
     await expect(translateText(fake.services, studentId, { commentId })).rejects.toMatchObject({ status: 400 });
     expect(fake.claudeCalls).toHaveLength(0);
+  });
+
+  it('answers "same language" when the text needs no translation, and remembers that', async () => {
+    const fake = fakeServices({ [`post:${postId}`]: '(Spanish) Hola a todos' }, 'Spanish');
+
+    const first = await translateText(fake.services, studentId, { postId });
+    const second = await translateText(fake.services, studentId, { postId });
+
+    expect(first).toMatchObject({ sameLanguage: true, translatedText: '(Spanish) Hola a todos', cached: false });
+    expect(second).toMatchObject({ sameLanguage: true, cached: true });
+    expect(fake.claudeCalls).toHaveLength(1);
+  });
+
+  it('says sameLanguage is false for a real translation', async () => {
+    const fake = fakeServices({ [`comment:${commentId}`]: 'Hello' });
+    const result = await translateText(fake.services, studentId, { commentId, language: 'Spanish' });
+    expect(result.sameLanguage).toBe(false);
   });
 });

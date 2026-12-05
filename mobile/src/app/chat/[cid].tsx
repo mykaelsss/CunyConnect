@@ -9,17 +9,22 @@ import {
   messageActions,
   useChannelPreviewDisplayName,
   useChatContext,
+  WithComponents,
 } from 'stream-chat-expo';
 
+import { MessageTranslation } from '@/components/message-translation';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Spacing } from '@/constants/theme';
 import { WithChat } from '@/lib/chat';
 import { useChatAlerts } from '@/lib/chat-alerts';
-import { withTranslate } from '@/lib/translate';
+import { setChatReader, useReaderLanguage, withTranslate } from '@/lib/translate';
 
-/** Stream's long-press menu plus Translate (#17). Defined once, so Channel gets the same function every render. */
+/** Stream's long-press menu plus Translate / Hide translation (#17). Defined once, so Channel gets the same function every render. */
 const messageActionsWithTranslate = withTranslate(messageActions);
+
+/** Puts the translation under each message's text, inside its bubble. Read once at mount, so it's a constant. */
+const translationComponents = { MessageContentBottomView: MessageTranslation };
 
 /** One conversation. The route is /chat/messaging:test-chat, like /chats/:cid in Rails routes. */
 export default function ChatScreen() {
@@ -53,6 +58,7 @@ function Conversation({ cid }: { cid: string }) {
   // The same title as the Chats list: a Section Chat's name, or the other Student's name in a Direct Message.
   // It updates once the channel loads, which matters when the Message button opens a chat the list never loaded.
   const title = useChannelPreviewDisplayName(channel).trim() || 'Chat';
+  setChatReader(useReaderLanguage());
 
   return (
     <>
@@ -65,10 +71,12 @@ function Conversation({ cid }: { cid: string }) {
           {title}
         </ThemedText>
       </View>
-      <Channel channel={channel} messageActions={messageActionsWithTranslate}>
-        <MessageList />
-        <MessageComposer />
-      </Channel>
+      <WithComponents overrides={translationComponents}>
+        <Channel channel={channel} messageActions={messageActionsWithTranslate}>
+          <MessageList />
+          <MessageComposer />
+        </Channel>
+      </WithComponents>
     </>
   );
 }
