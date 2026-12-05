@@ -5,6 +5,7 @@ import { FlatList, Pressable, RefreshControl, ScrollView, StyleSheet, View } fro
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { EventCard } from '@/components/event-card';
+import { ProfileMenu } from '@/components/profile-menu';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Fonts, Spacing } from '@/constants/theme';
@@ -51,6 +52,9 @@ export default function Events() {
   return (
     <ThemedView style={styles.screen}>
       <SafeAreaView style={styles.screen} edges={['top']}>
+        <View style={styles.menuBar}>
+          <ProfileMenu />
+        </View>
         <ScrollView
           contentContainerStyle={styles.content}
           refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void reload({ pulled: true })} />}>
@@ -197,6 +201,7 @@ function EventRow({
 }
 
 const styles = StyleSheet.create({
+  menuBar: { alignItems: 'flex-start', paddingHorizontal: Spacing.two },
   screen: { flex: 1 },
   content: { paddingBottom: Spacing.six },
   inset: { paddingHorizontal: 20 },
