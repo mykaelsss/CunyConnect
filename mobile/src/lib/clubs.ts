@@ -88,6 +88,12 @@ export async function requestToJoinClub(clubId: string): Promise<void> {
   if (error) throw error;
 }
 
+/** Withdraws the signed-in Student's Join Request while it is Pending approval. */
+export async function withdrawJoinRequest(clubId: string, studentId: string): Promise<void> {
+  const { error } = await supabase.from('club_join_requests').delete().eq('club_id', clubId).eq('student_id', studentId);
+  if (error) throw error;
+}
+
 /** Stars or unstars a Club (Interested) for the signed-in Student. */
 export async function setClubStar(clubId: string, studentId: string, on: boolean): Promise<void> {
   const { error } = on
