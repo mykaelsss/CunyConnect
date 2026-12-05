@@ -57,6 +57,20 @@ export function nodeChatAdapter(stream: StreamChat): ChatAdapter {
     async removeMembers(channelId, userIds) {
       await stream.channel('messaging', channelId).removeMembers(userIds);
     },
+    async channelInfo(channelId) {
+      const [channel] = await stream.queryChannels({ type: 'messaging', id: channelId }, {}, { limit: 1, state: false });
+      if (!channel) return null;
+      const memberIds: string[] = [];
+      for (let offset = 0; ; offset += 100) {
+        const { members } = await channel.queryMembers({}, {}, { limit: 100, offset });
+        memberIds.push(...members.flatMap((member) => (member.user_id ? [member.user_id] : [])));
+        if (members.length < 100) break;
+      }
+      return { createdById: (channel.data?.created_by as { id?: string } | undefined)?.id ?? '', memberIds };
+    },
+    async deleteChannel(channelId) {
+      await stream.channel('messaging', channelId).delete({ hard_delete: true });
+    },
     async blockedUserIds(userId) {
       const { blocks } = await stream.getBlockedUsers(userId);
       return blocks.map((block) => block.blocked_user_id);
