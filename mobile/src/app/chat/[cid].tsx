@@ -32,6 +32,7 @@ import {
 import { CatchUpBar } from "@/components/catch-up-bar";
 import { ChatPhotoButton } from "@/components/chat-photo-button";
 import { ProfilePhoto } from "@/components/profile-photo";
+import { SharedCard } from "@/components/shared-card";
 import { ThemedText } from "@/components/themed-text";
 import { ThemedView } from "@/components/themed-view";
 import { useTheme } from "@/hooks/use-theme";
@@ -59,11 +60,21 @@ const messageActionsWithTranslate = withTranslate(messageActions);
 
 /**
  * Stream reads these once, so they are defined once: left of the text box there is only the photo button,
- * and inside each message's bubble, its translation and what CUNYConnect's messages offer (#65).
+ * and inside each message's bubble: a shared Post or event's card, what CUNYConnect's messages offer (#65),
+ * and its translation.
  */
+function MessageTop() {
+  return (
+    <>
+      <AssistantMessageTop />
+      <SharedCard />
+    </>
+  );
+}
+
 const chatComponents = {
   MessageComposerLeadingView: ChatPhotoButton,
-  MessageContentTopView: AssistantMessageTop,
+  MessageContentTopView: MessageTop,
   MessageContentBottomView: AssistantMessageBottom,
 };
 

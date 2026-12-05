@@ -138,6 +138,10 @@ function RootNavigator() {
           options={{ presentation: 'modal', headerShown: true, title: 'Forward to a Student' }}
         />
         <Stack.Screen
+          name="share-to"
+          options={{ presentation: 'modal', headerShown: true, title: 'Share to a chat' }}
+        />
+        <Stack.Screen
           name="students/[id]"
           // Opens from a tab (such as a Classmate in My Sections); without this the back button reads "(tabs)".
           options={{ headerShown: true, title: 'Profile', headerBackTitle: 'Back' }}

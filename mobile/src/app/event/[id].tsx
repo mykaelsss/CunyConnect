@@ -11,6 +11,7 @@ import { ThemedView } from '@/components/themed-view';
 import { Spacing } from '@/constants/theme';
 import { useAsyncData } from '@/hooks/use-async-data';
 import { useTheme } from '@/hooks/use-theme';
+import { confirmDestructive } from '@/lib/confirm';
 import { errorMessage } from '@/lib/error-message';
 import {
   loadAttendees,
@@ -24,9 +25,13 @@ import {
   type EventSummary,
 } from '@/lib/events';
 import { useSignedInStudent } from '@/lib/session';
+import { stageShare } from '@/lib/share';
 import { profilePhotoUrl } from '@/lib/students';
 
-/** One event: its poster and details, who's going, and buttons to go, star it, and invite mutuals. */
+/** Text on the white Going button: the light theme's accent, readable on white in either theme. */
+const GOING_TEXT = '#1F4FD8';
+
+/** One event: its poster and details, who's going, and buttons to go, star it, and share it. */
 export default function EventScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const student = useSignedInStudent();
@@ -65,6 +70,15 @@ export default function EventScreen() {
     }
   }
 
+  async function confirmNotGoing() {
+    const confirmed = await confirmDestructive(
+      'Changed your mind?',
+      'You’ll be taken off the going list for this event.',
+      'I’m not going',
+    );
+    if (confirmed) await toggleGoing();
+  }
+
   async function toggleStar() {
     if (!event || !student) return;
     const interested = !event.interested;
@@ -75,6 +89,18 @@ export default function EventScreen() {
       setEvent(event);
       setError(errorMessage(cause, 'Could not save your star.'));
     }
+  }
+
+  function shareEvent() {
+    if (!event) return;
+    stageShare({
+      kind: 'event',
+      id: event.id,
+      title: event.title,
+      snippet: `${whenLabel(event.startsAt)} · ${event.location}`,
+      imageUrl: event.posterUrl ?? undefined,
+    });
+    router.push('/share-to');
   }
 
   const posterSize = Math.min(width - 40, 520);
@@ -98,7 +124,26 @@ export default function EventScreen() {
         )}
         {event && (
           <>
-            <EventPoster event={event} size={posterSize} radius={20} />
+            <View>
+              <EventPoster event={event} size={posterSize} radius={20} />
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={event.interested ? 'Remove from Interested' : 'Mark as Interested'}
+                accessibilityState={{ selected: event.interested }}
+                onPress={toggleStar}
+                hitSlop={8}
+                style={({ pressed }) => [styles.posterStar, pressed && { opacity: 0.8, transform: [{ scale: 0.94 }] }]}>
+                <SymbolView
+                  name={
+                    event.interested
+                      ? { ios: 'star.fill', android: 'star', web: 'star' }
+                      : { ios: 'star', android: 'star_outline', web: 'star_outline' }
+                  }
+                  size={34}
+                  tintColor={event.interested ? '#F5B700' : '#FFFFFF'}
+                />
+              </Pressable>
+            </View>
 
             {event.invitedBy && (
               <View style={[styles.invite, { backgroundColor: theme.backgroundElement }]}>
@@ -113,7 +158,8 @@ export default function EventScreen() {
             <Detail icon={{ ios: 'calendar', android: 'calendar_today', web: 'calendar_today' }} text={whenLabel(event.startsAt)} />
             <Detail
               icon={{ ios: 'mappin.and.ellipse', android: 'location_on', web: 'location_on' }}
-              text={`${event.location} · ${event.campusShortCode}${event.address ? `\n${event.address}` : ''}`}
+              text={`${event.location} · ${event.campusShortCode}`}
+              link={event.address ? { text: event.address, onPress: () => openDirections(event.address!) } : undefined}
             />
             <Detail
               icon={{ ios: 'globe', android: 'public', web: 'public' }}
@@ -130,33 +176,39 @@ export default function EventScreen() {
 
             <View style={styles.actions}>
               <View style={styles.flex}>
-                <Button label={event.going ? 'Going ✓  (tap to undo)' : 'I’m going'} busy={busy} onPress={toggleGoing} />
+                {event.going ? (
+                  // Going: a white button. Tapping it again asks before taking the RSVP back.
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel="Going. Tap to change your RSVP"
+                    accessibilityState={{ selected: true, busy }}
+                    disabled={busy}
+                    onPress={confirmNotGoing}
+                    style={({ pressed }) => [styles.goingButton, { borderColor: theme.backgroundSelected }, pressed && { opacity: 0.8 }]}>
+                    {busy ? (
+                      <ActivityIndicator color={GOING_TEXT} />
+                    ) : (
+                      <ThemedText type="smallBold" style={{ color: GOING_TEXT }}>
+                        Going ✓
+                      </ThemedText>
+                    )}
+                  </Pressable>
+                ) : (
+                  <Button label="I’m going" busy={busy} onPress={toggleGoing} />
+                )}
               </View>
               <Pressable
                 accessibilityRole="button"
-                accessibilityLabel={event.interested ? 'Remove from Interested' : 'Mark as Interested'}
-                accessibilityState={{ selected: event.interested }}
-                onPress={toggleStar}
-                style={({ pressed }) => [styles.star, { backgroundColor: theme.backgroundElement }, pressed && { opacity: 0.8 }]}>
+                accessibilityLabel="Share this event to a chat"
+                onPress={shareEvent}
+                style={({ pressed }) => [styles.iconButton, { backgroundColor: theme.backgroundElement }, pressed && { opacity: 0.8 }]}>
                 <SymbolView
-                  name={
-                    event.interested
-                      ? { ios: 'star.fill', android: 'star', web: 'star' }
-                      : { ios: 'star', android: 'star_outline', web: 'star_outline' }
-                  }
-                  size={24}
-                  tintColor={event.interested ? '#F5B700' : theme.text}
+                  name={{ ios: 'square.and.arrow.up', android: 'share', web: 'share' }}
+                  size={22}
+                  tintColor={theme.text}
                 />
               </Pressable>
             </View>
-            {event.address && (
-              <Button label="Directions" variant="secondary" onPress={() => openDirections(event.address!)} />
-            )}
-            <Button
-              label="Invite mutuals"
-              variant="secondary"
-              onPress={() => router.push({ pathname: '/invite/[id]', params: { id: event.id } })}
-            />
             {error && (
               <ThemedText themeColor="danger" accessibilityRole="alert">
                 {error}
@@ -198,12 +250,33 @@ export default function EventScreen() {
   );
 }
 
-function Detail({ icon, text }: { icon: { ios: string; android: string; web: string }; text: string }) {
+/** One line of the event's details. With a link, a tappable line under it, such as the address that opens Maps. */
+function Detail({
+  icon,
+  text,
+  link,
+}: {
+  icon: { ios: string; android: string; web: string };
+  text: string;
+  link?: { text: string; onPress: () => void };
+}) {
   const theme = useTheme();
   return (
     <View style={styles.detail}>
       <SymbolView name={icon as React.ComponentProps<typeof SymbolView>['name']} size={18} tintColor={theme.textSecondary} />
-      <ThemedText style={styles.flex}>{text}</ThemedText>
+      <View style={styles.flex}>
+        <ThemedText>{text}</ThemedText>
+        {link && (
+          <ThemedText
+            accessibilityRole="link"
+            accessibilityHint="Opens directions in Maps"
+            themeColor="accent"
+            style={styles.link}
+            onPress={link.onPress}>
+            {link.text}
+          </ThemedText>
+        )}
+      </View>
     </View>
   );
 }
@@ -214,7 +287,29 @@ const styles = StyleSheet.create({
   gap: { gap: Spacing.two },
   flex: { flex: 1 },
   title: { fontSize: 28, lineHeight: 34 },
-  star: { width: 52, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
+  link: { textDecorationLine: 'underline' },
+  goingButton: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    minHeight: 52,
+    padding: Spacing.three,
+    borderRadius: 12,
+    borderWidth: 1,
+    backgroundColor: '#FFFFFF',
+  },
+  iconButton: { width: 52, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
+  // Floats on the poster's top-right corner, on a dark disc so the star reads on any poster.
+  posterStar: {
+    position: 'absolute',
+    top: 12,
+    right: 12,
+    width: 56,
+    height: 56,
+    borderRadius: 28,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'rgba(0,0,0,0.55)',
+  },
   invite: { flexDirection: 'row', alignItems: 'center', gap: 8, padding: 12, borderRadius: 12 },
   detail: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   actions: { flexDirection: 'row', alignItems: 'stretch', gap: 10, marginTop: Spacing.two },

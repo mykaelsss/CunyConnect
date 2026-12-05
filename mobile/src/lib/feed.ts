@@ -15,7 +15,8 @@ function olderThan({ created_at, id }: Cursor) {
  * A page of Posts on one Campus, newest first, starting after `before` if given.
  * Defaults to the Student's Home Campus; pass `campusId` to browse another Campus.
  * With `authorId`, only the Posts that Student wrote, as shown on their profile.
- * With `postId`, just that Post (on the Post screen opened from Search).
+ * With `postId`, just that Post, on any Campus row-level security lets this Student see
+ * (the Post screen, opened from Search or from a Post shared in a chat).
  */
 export async function loadPosts(
   student: Student,
@@ -32,7 +33,6 @@ export async function loadPosts(
       `id, body, photo_path, photo_width, photo_height, created_at, author:students!posts_author_id_campus_id_fkey(id, name, photo_path),
       likes(count), mine:likes(student_id), myReports:post_reports(post_id), commentTotal:comments(count), replies:comments(${commentFields})`,
     )
-    .eq('campus_id', campusId ?? student.homeCampusId)
     .eq('mine.student_id', student.id)
     .order('created_at', { ascending: false })
     .order('id', { ascending: false })
@@ -43,11 +43,9 @@ export async function loadPosts(
   if (before) {
     query = query.or(olderThan(before));
   }
+  query = postId ? query.eq('id', postId) : query.eq('campus_id', campusId ?? student.homeCampusId);
   if (authorId) {
     query = query.eq('author_id', authorId);
-  }
-  if (postId) {
-    query = query.eq('id', postId);
   }
   const { data } = await query.throwOnError();
   const paths = data.flatMap((post) => (post.photo_path ? [post.photo_path] : []));
