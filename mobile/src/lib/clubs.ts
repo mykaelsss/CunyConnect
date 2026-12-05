@@ -60,31 +60,46 @@ export async function getClubDirectory(campusId: string): Promise<DirectoryClub[
   }
 }
 
-export type ClubChoices = { joined: Set<string>; starred: Set<string> };
+/**
+ * The signed-in Student's Clubs: joined (with any officer title, null for an ordinary Member), asked to join
+ * (Pending approval) and starred (Interested).
+ */
+export type ClubChoices = { joined: Map<string, string | null>; pending: Set<string>; starred: Set<string> };
 
-/** The Clubs this Student joined (My Clubs) and starred (Interested). */
 export async function getClubChoices(studentId: string): Promise<ClubChoices> {
-  const [members, interests] = await Promise.all([
-    supabase.from('club_members').select('club_id').eq('student_id', studentId),
+  const [members, requests, interests] = await Promise.all([
+    supabase.from('club_members').select('club_id, officer_title').eq('student_id', studentId),
+    supabase.from('club_join_requests').select('club_id').eq('student_id', studentId),
     supabase.from('club_interests').select('club_id').eq('student_id', studentId),
   ]);
   if (members.error) throw members.error;
+  if (requests.error) throw requests.error;
   if (interests.error) throw interests.error;
   return {
-    joined: new Set(members.data.map((row) => row.club_id)),
+    joined: new Map(members.data.map((row) => [row.club_id, row.officer_title])),
+    pending: new Set(requests.data.map((row) => row.club_id)),
     starred: new Set(interests.data.map((row) => row.club_id)),
   };
 }
 
-/** Join or leave (club_members), or star or unstar (club_interests), a Club for the signed-in Student. */
-export async function setClubChoice(
-  table: 'club_members' | 'club_interests',
-  clubId: string,
-  studentId: string,
-  on: boolean,
-): Promise<void> {
-  const { error } = on
-    ? await supabase.from(table).upsert({ club_id: clubId }, { ignoreDuplicates: true })
-    : await supabase.from(table).delete().eq('club_id', clubId).eq('student_id', studentId);
+/** Sends a Join Request for the signed-in Student. Asking again changes nothing. */
+export async function requestToJoinClub(clubId: string): Promise<void> {
+  const { error } = await supabase.from('club_join_requests').upsert({ club_id: clubId }, { ignoreDuplicates: true });
   if (error) throw error;
+}
+
+/** Stars or unstars a Club (Interested) for the signed-in Student. */
+export async function setClubStar(clubId: string, studentId: string, on: boolean): Promise<void> {
+  const { error } = on
+    ? await supabase.from('club_interests').upsert({ club_id: clubId }, { ignoreDuplicates: true })
+    : await supabase.from('club_interests').delete().eq('club_id', clubId).eq('student_id', studentId);
+  if (error) throw error;
+}
+
+/**
+ * The Club Chat's Stream channel id (cid), such as "messaging:club-0b6c…". Must match clubChatId in
+ * supabase/functions/_shared/club-chat.ts.
+ */
+export function clubChatCid(clubId: string): string {
+  return `messaging:club-${clubId}`;
 }
