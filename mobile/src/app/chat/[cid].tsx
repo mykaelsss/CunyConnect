@@ -1,6 +1,6 @@
-import { router, useLocalSearchParams } from 'expo-router';
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
-import { useMemo } from 'react';
+import { useCallback, useMemo } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { Channel as StreamChannel } from 'stream-chat';
@@ -16,28 +16,37 @@ import {
 } from 'stream-chat-expo';
 
 import { ChatPhotoButton } from '@/components/chat-photo-button';
-import { ChatTranslateLink } from '@/components/chat-translate-link';
+import { MessageTranslation } from '@/components/message-translation';
 import { ProfilePhoto } from '@/components/profile-photo';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { useTheme } from '@/hooks/use-theme';
 import { WithChat } from '@/lib/chat';
-import { withTranslate } from '@/lib/translate';
+import { useChatAlerts } from '@/lib/chat-alerts';
+import { setChatReader, useReaderLanguage, withTranslate } from '@/lib/translate';
 
-/** Stream's long-press menu plus Translate (#17), which the link in each message also offers. Defined once, so Channel gets the same function every render. */
+/** Stream's long-press menu plus Translate / Hide translation (#17). Defined once, so Channel gets the same function every render. */
 const messageActionsWithTranslate = withTranslate(messageActions);
 
 /**
  * Stream reads these once, so they are defined once: left of the text box there is only the photo button,
- * and inside other Students' messages there is a Translate link.
+ * and under each message's text, inside its bubble, its translation.
  */
-const chatComponents = { MessageComposerLeadingView: ChatPhotoButton, MessageContentBottomView: ChatTranslateLink };
+const chatComponents = { MessageComposerLeadingView: ChatPhotoButton, MessageContentBottomView: MessageTranslation };
 
 const keyboardViewProps = { style: { flex: 1 } };
 
 /** One conversation. The route is /chat/messaging:test-chat, like /chats/:cid in Rails routes. */
 export default function ChatScreen() {
   const { cid } = useLocalSearchParams<{ cid: string }>();
+  const { setOpenChat } = useChatAlerts();
+  // While this chat is on screen, its new messages raise no banner. Focus, not mount, so a screen pushed on top clears it.
+  useFocusEffect(
+    useCallback(() => {
+      setOpenChat(cid);
+      return () => setOpenChat(null);
+    }, [cid, setOpenChat]),
+  );
   return (
     <ThemedView style={styles.screen}>
       {/* No bottom edge: Stream's composer pads itself clear of the home indicator. */}
@@ -58,6 +67,7 @@ function Conversation({ cid }: { cid: string }) {
     const [type, id] = cid.split(':');
     return client.channel(type, id);
   }, [client, cid]);
+  setChatReader(useReaderLanguage());
 
   return (
     <>

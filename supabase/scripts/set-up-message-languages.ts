@@ -18,11 +18,20 @@ if (!functionUrl.startsWith('https://')) {
 const apiSecret = required('STREAM_API_SECRET');
 const stream = streamServerClient();
 
+// Stream's webhooks are a list of event hooks, and saving replaces the whole list: keep every other hook and swap in
+// this one, so a re-run never adds a duplicate.
+type EventHook = { id?: string; hook_type: string; enabled: boolean; webhook_url?: string; event_types?: string[] };
+const { app } = await stream.getAppSettings();
+const otherHooks = ((app as { event_hooks?: EventHook[] }).event_hooks ?? []).filter(
+  (hook) => hook.webhook_url !== functionUrl,
+);
 await stream.updateAppSettings({
-  webhook_url: functionUrl,
-  // Only the events the function reads, so Stream does not call it for typing, reactions and the rest.
-  webhook_events: ['message.new', 'message.updated'],
-});
+  event_hooks: [
+    ...otherHooks,
+    // Only the events the function reads, so Stream does not call it for typing, reactions and the rest.
+    { hook_type: 'webhook', enabled: true, webhook_url: functionUrl, event_types: ['message.new', 'message.updated'] },
+  ],
+} as Parameters<typeof stream.updateAppSettings>[0]);
 console.log(`Stream now sends new and edited messages to ${functionUrl}`);
 
 // The existing messages: the function is sent the same signed message.new event Stream would have sent.

@@ -4,10 +4,12 @@ import { StreamChat } from 'stream-chat';
 import { Chat, netInfoStatusReporter, OverlayProvider } from 'stream-chat-expo';
 
 import { Button } from '@/components/button';
+import { MessageBanner } from '@/components/message-banner';
 import { ThemedText } from '@/components/themed-text';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 
+import { ChatAlertsProvider } from './chat-alerts';
 import { useSignedInStudent } from './session';
 import { profilePhotoUrl } from './students';
 import { supabase } from './supabase';
@@ -94,7 +96,12 @@ export function ChatProvider({ children }: { children: ReactNode }) {
             onFailed={setFailed}
           />
         )}
-        {children}
+        <ChatAlertsProvider client={student ? client : null}>
+          <View style={styles.app}>
+            {children}
+            <MessageBanner />
+          </View>
+        </ChatAlertsProvider>
       </ChatConnectionContext>
     </OverlayProvider>
   );
@@ -198,6 +205,7 @@ export function WithChat({ children }: { children: ReactNode }) {
 }
 
 const styles = StyleSheet.create({
+  app: { flex: 1 },
   centered: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   failed: { gap: Spacing.three, paddingHorizontal: Spacing.four },
   failedText: { textAlign: 'center' },
