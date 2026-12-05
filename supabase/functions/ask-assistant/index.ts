@@ -220,6 +220,14 @@ serveForStudent((studentId, body) =>
           message: { text, user_id: ASSISTANT.id, quoted_message_id: quotedMessageId, mentioned_users: [mentionedId] },
         });
       },
+
+      async typing(cid, typing) {
+        await ensureAssistantUser();
+        const [type, id] = cid.split(':');
+        await stream.post(`${stream.baseURL}/channels/${type}/${encodeURIComponent(id)}/event`, {
+          event: { type: typing ? 'typing.start' : 'typing.stop', user_id: ASSISTANT.id },
+        });
+      },
     },
     studentId,
     body,

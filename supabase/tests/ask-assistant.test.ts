@@ -1,5 +1,5 @@
 // @CUNYConnect in a Section Chat (#64): the rules, with fake services in place of Stream, the database and Claude.
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import {
   ASSISTANT,
@@ -42,8 +42,18 @@ function message(overrides: Partial<ChatMessage> & { id: string }): ChatMessage 
   };
 }
 
-function fakeServices(messages: ChatMessage[], options: { blocked?: string[]; failClaude?: boolean } = {}) {
+type FakeOptions = {
+  blocked?: string[];
+  failClaude?: boolean;
+  failTyping?: boolean;
+  /** Claude takes this long to answer. */
+  claudeMs?: number;
+};
+
+function fakeServices(messages: ChatMessage[], options: FakeOptions = {}) {
   const answered = new Set<string>();
+  /** What the chat showed, in order: "typing", "stopped typing" and "reply". */
+  const shown: string[] = [];
   const used = new Map<string, number>();
   const questions: AssistantQuestion[] = [];
   const replies: Parameters<AssistantServices['postReply']>[0][] = [];
@@ -86,14 +96,20 @@ function fakeServices(messages: ChatMessage[], options: { blocked?: string[]; fa
     },
     async answer(question) {
       questions.push(question);
+      if (options.claudeMs) await new Promise((resolve) => setTimeout(resolve, options.claudeMs));
       if (options.failClaude) throw new Error('Claude is down');
       return 'The midterm is on March 3, according to Bea.';
     },
     async postReply(reply) {
       replies.push(reply);
+      shown.push('reply');
+    },
+    async typing(cid, typing) {
+      if (options.failTyping) throw new Error('Stream refused the event');
+      if (cid === sectionChat) shown.push(typing ? 'typing' : 'stopped typing');
     },
   };
-  return { services, questions, replies, used, answered };
+  return { services, questions, replies, used, answered, shown };
 }
 
 const question = (overrides: Partial<ChatMessage> = {}) =>
@@ -225,6 +241,57 @@ describe('@CUNYConnect in a Section Chat', () => {
     expect(fake.used.get(asker)).toBe(0);
     expect(fake.answered.size).toBe(0);
     expect(fake.replies).toEqual([]);
+  });
+
+  describe('while it answers', () => {
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it('shows CUNYConnect typing until the reply is posted, even when Claude takes a while', async () => {
+      vi.useFakeTimers();
+      const fake = fakeServices([question()], { claudeMs: 7_000 });
+
+      const asking = askAssistant(fake.services, asker, { messageId: 'q1' });
+      await vi.advanceTimersByTimeAsync(7_000);
+      await asking;
+
+      // Stream hides a typing indicator 7 seconds after the last event, so it is shown again every 3 seconds.
+      expect(fake.shown).toEqual(['typing', 'typing', 'typing', 'reply', 'stopped typing']);
+      await vi.advanceTimersByTimeAsync(10_000);
+      expect(fake.shown.at(-1)).toBe('stopped typing');
+    });
+
+    it('stops typing when Claude fails', async () => {
+      const fake = fakeServices([question()], { failClaude: true });
+
+      await expect(askAssistant(fake.services, asker, { messageId: 'q1' })).rejects.toThrow('Claude is down');
+
+      expect(fake.shown).toEqual(['typing', 'stopped typing']);
+    });
+
+    it('still answers when the typing indicator cannot be shown', async () => {
+      const fake = fakeServices([question()], { failTyping: true });
+
+      expect(await askAssistant(fake.services, asker, { messageId: 'q1' })).toEqual({ status: 'answered' });
+      expect(fake.replies).toHaveLength(1);
+    });
+
+    it('does not show typing for a question it will not answer', async () => {
+      const messages = Array.from({ length: assistantSettings.dailyQuestions + 1 }, (_, i) => question({ id: `q${i}` }));
+      const fake = fakeServices(messages);
+      for (let i = 0; i < assistantSettings.dailyQuestions; i++) {
+        await askAssistant(fake.services, asker, { messageId: `q${i}` });
+      }
+      fake.shown.length = 0;
+
+      await expect(
+        askAssistant(fake.services, asker, { messageId: `q${assistantSettings.dailyQuestions}` }),
+      ).rejects.toMatchObject({ status: 429 });
+      await askAssistant(fake.services, asker, { messageId: 'q0' });
+
+      expect(fake.shown).toEqual([]);
+    });
   });
 
   it('asks for a message id', async () => {
