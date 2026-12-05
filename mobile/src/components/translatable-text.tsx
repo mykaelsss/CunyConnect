@@ -59,7 +59,7 @@ export function TranslatableText({
         <View style={styles.row}>
           {showTranslation && (
             <ThemedText type="small" themeColor="textSecondary">
-              Translated ·
+              Translated with AI ·
             </ThemedText>
           )}
           <Pressable

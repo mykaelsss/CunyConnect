@@ -58,3 +58,18 @@ node --env-file=functions/.env --env-file=.env.hosted scripts/sync-section-chats
 The hosted project and everyone's local Supabase share one Stream app, and Section Chat ids are the same in both.
 So run `seed-demo-chats.ts` and `sync-section-chats.ts` against hosted only, never against local Supabase.
 A local run adds chats for local-only Students to the shared Stream app, which shows up as duplicate Direct Messages for the seeded Students, and a local sync removes the hosted Students from Section Chats.
+
+## Message languages (the Translate link in chats)
+
+A chat message shows the Translate link only when it is in a language other than the reader's.
+Stream calls the `detect-message-language` server function as a webhook for each new or edited message, and the function saves the language Claude names on the message.
+It needs the `STREAM_API_KEY`, `STREAM_API_SECRET` and `ANTHROPIC_API_KEY` secrets on the project it is deployed to.
+Set it up once, then re-run the script any time to fill in messages that have no language:
+
+```sh
+npx supabase functions deploy detect-message-language --no-verify-jwt
+DETECT_LANGUAGE_URL=https://<project-ref>.supabase.co/functions/v1/detect-message-language \
+  node --env-file=functions/.env scripts/set-up-message-languages.ts
+```
+
+The Stream app is shared, so its webhook points at one hosted function for everyone; never point it at a local one.

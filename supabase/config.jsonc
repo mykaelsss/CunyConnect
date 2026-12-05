@@ -481,6 +481,13 @@
     // },
   },
 
+  "functions": {
+    // Stream calls this one as a webhook, with no Supabase sign-in; it checks Stream's signature itself.
+    "detect-message-language": {
+      "verify_jwt": false
+    }
+  },
+
   "analytics": {
     "enabled": true,
     "port": 54327,
