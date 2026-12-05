@@ -18,9 +18,7 @@ Students can also describe their Student Type (freshman, transfer, international
 
 ## Stack
 
-The repository uses npm workspaces and a single lockfile for the universal Expo app and Supabase tooling.
-
-- **Mobile and web app:** [Expo](https://expo.dev) (React Native, React Native Web, TypeScript, Expo Router), in [`mobile/`](mobile/). Both platforms share the routes, account, and UI components.
+- **Mobile app:** [Expo](https://expo.dev) (React Native, TypeScript, Expo Router), in [`mobile/`](mobile/).
 - **Backend:** [Supabase](https://supabase.com) for Students, Campuses, Courses, Sections, Posts and everything else outside of chat, in [`supabase/`](supabase/) (migrations, seed data, server functions and tests).
 - **Chat:** [Stream Chat](https://getstream.io/chat/) for Section Chats and Direct Messages.
 
@@ -36,7 +34,7 @@ After that they sign in with their email and password, or have a code emailed to
 A forgotten password is reset with an emailed code.
 In My Sections they find their Home Campus's Courses by subject and number, add the Sections they are enrolled in for Fall 2026 or Spring 2027, and see their Classmates in each.
 Students can post photos and text, like Posts, and comment in their Home Campus Feed.
-Communities includes Section Chats, Club Chats, and Direct Messages.
+The Chats tab is still a placeholder.
 
 ## Getting started
 
@@ -44,16 +42,15 @@ Communities includes Section Chats, Club Chats, and Direct Messages.
 
 - [Node.js](https://nodejs.org) (LTS) and npm.
 - [Docker](https://www.docker.com/products/docker-desktop/), running, for local Supabase.
-- For native development, the iOS simulator (Xcode) or an Expo development build on a phone. A browser is sufficient for web development.
+- The iOS simulator (Xcode) or the [Expo Go](https://expo.dev/go) app on a phone.
 
 The Supabase CLI is a dev dependency of `supabase/`, so there is nothing else to install globally.
 
 ### One-time setup
 
 ```sh
-npm ci
-cp mobile/.env.example mobile/.env
-npm run db:start
+cd supabase && npm install && npm run db:start
+cd ../mobile && npm install && cp .env.example .env
 ```
 
 `npm run db:start` starts local Supabase in Docker, applies the migrations and loads `supabase/seed.sql`.
@@ -67,17 +64,12 @@ Every `.env` file is gitignored; only the `.env.example` files are committed.
 
 ### Run the app
 
-| Target | Command from the repository root |
-| --- | --- |
-| Browser | `npm run dev:web` |
-| iOS or Android | `npm run dev:mobile` |
-| Production browser build | `npm run build:web` |
+```sh
+cd mobile && npm start
+```
 
-Open the local URL printed by Expo for the browser. The web app uses a sidebar on desktop and bottom tabs on smaller screens.
-For native development, press `i` or `a` to launch a simulator or connect a device with the development build.
-Both targets read `mobile/.env` and use the same Supabase and Stream projects.
-
-The web build writes to `mobile/dist/`. For a hosted build, set the public environment variables before building and use a static host that serves `index.html` for application routes such as `/post/<id>`. Serve bundled files directly. Supabase and Stream server secrets stay in the backend.
+Press `i` to open the iOS simulator, or scan the QR code with Expo Go on a phone.
+Local Supabase must be running (`npm run db:start` in `supabase/`).
 
 Local Supabase sends no real email.
 Sign-up, sign-in and password reset codes land in Mailpit at http://127.0.0.1:54324, for any address ending in `cuny.edu`.

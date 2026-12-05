@@ -2,6 +2,7 @@ import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import type { Channel } from 'stream-chat';
+import { useChatContext } from 'stream-chat-expo';
 
 import { ProfilePhoto } from '@/components/profile-photo';
 import { TextField } from '@/components/text-field';
@@ -10,7 +11,6 @@ import { ThemedView } from '@/components/themed-view';
 import { MaxContentWidth, Spacing } from '@/constants/theme';
 import { useAsyncData } from '@/hooks/use-async-data';
 import { WithChat } from '@/lib/chat';
-import { useConnectedChatClient } from '@/lib/chat-platform';
 import { channelImage } from '@/lib/club-tools';
 import { startDirectMessage } from '@/lib/direct-messages';
 import { inviteClassmate } from '@/lib/events';
@@ -71,7 +71,7 @@ function chatPhoto(channel: Channel, myId: string | undefined): string | null {
 }
 
 function ShareTo() {
-  const client = useConnectedChatClient();
+  const { client } = useChatContext();
   const [item] = useState(peekShare);
   const [query, setQuery] = useState('');
   const [searchedQuery, setSearchedQuery] = useState('');
