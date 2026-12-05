@@ -217,6 +217,8 @@ export function isPastClubEvent(event: ClubEvent) {
 
 /** A chat's picture (a Club's logo), stored as Stream channel data `image`, or null. */
 export function channelImage(channel: { data?: unknown }): string | null {
-  const image = (channel.data as { image?: unknown } | undefined)?.image;
+  // stream-chat v10 keeps custom channel fields under data.custom; older responses put them at the top level.
+  const data = channel.data as { image?: unknown; custom?: { image?: unknown } } | undefined;
+  const image = data?.custom?.image ?? data?.image;
   return typeof image === 'string' && image ? image : null;
 }
