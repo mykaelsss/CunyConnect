@@ -196,21 +196,22 @@ export function termNameOn(date: Date): string {
   return `${season} ${date.getFullYear()}`;
 }
 
+export type TermTab = TermGroup & { when: 'past' | 'current' | 'next' };
+
 /**
- * My Sections split around the current Term: every earlier Term (newest first), the current Term,
- * and the Terms after it, which a Student only has once they have registered for next Term.
+ * My Sections as one tab per Term in calendar order (past Terms on the left, next Term on the right), and the
+ * tab to open first: the current Term, else the nearest Term before it, else the first. A next Term only
+ * appears once the Student has registered for it, since only Terms with Sections get a tab.
  */
-export function groupByTimeline(
-  sections: MySection[],
-  today: Date = new Date(),
-): { past: TermGroup[]; current: TermGroup | null; next: TermGroup[] } {
+export function termTabs(sections: MySection[], today: Date = new Date()): { tabs: TermTab[]; openIndex: number } {
   const now = termOrder(termNameOn(today));
-  const groups = groupByTerm(sections);
-  return {
-    past: groups.filter((group) => termOrder(group.term.name) < now).reverse(),
-    current: groups.find((group) => termOrder(group.term.name) === now) ?? null,
-    next: groups.filter((group) => termOrder(group.term.name) > now),
-  };
+  const tabs = groupByTerm(sections).map((group): TermTab => {
+    const order = termOrder(group.term.name);
+    return { ...group, when: order < now ? 'past' : order === now ? 'current' : 'next' };
+  });
+  const current = tabs.findIndex((tab) => tab.when === 'current');
+  const lastPast = tabs.map((tab) => tab.when).lastIndexOf('past');
+  return { tabs, openIndex: current >= 0 ? current : Math.max(lastPast, 0) };
 }
 
 /** Enrolls the signed-in Student in a Section on their Home Campus, through the add-section server function. */

@@ -1,6 +1,6 @@
 import { router, useFocusEffect } from 'expo-router';
-import { useCallback, useRef } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { useCallback, useRef, useState } from 'react';
+import { ActivityIndicator, Pressable, ScrollView, type ScrollViewInstance, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/button';
@@ -11,11 +11,11 @@ import { ThemedView } from '@/components/themed-view';
 import { MaxContentWidth, Spacing } from '@/constants/theme';
 import { useAsyncData } from '@/hooks/use-async-data';
 import { useTheme } from '@/hooks/use-theme';
-import { groupByTimeline, listMySections, type MySection, type TermGroup } from '@/lib/sections';
+import { listMySections, termTabs, type MySection, type TermTab } from '@/lib/sections';
 import { useSignedInStudent } from '@/lib/session';
 import { profilePhotoUrl } from '@/lib/students';
 
-/** The Student's Sections in Past, Current and Next Terms, with the Classmates in each. */
+/** The Student's Sections, one tab per Term (opening on the current one), with the Classmates in each. */
 export default function MySectionsTab() {
   const student = useSignedInStudent();
   const studentId = student?.id;
@@ -62,43 +62,65 @@ export default function MySectionsTab() {
               Add the Sections you are enrolled in for this Term or next, to meet your Classmates.
             </ThemedText>
           )}
-          {state.status === 'loaded' && <Timeline sections={state.data} />}
+          {state.status === 'loaded' && <TermTabs sections={state.data} />}
         </ScrollView>
       </SafeAreaView>
     </ThemedView>
   );
 }
 
-/** Next Term (once registered), then the current Term, then every past Term, newest first. */
-function Timeline({ sections }: { sections: MySection[] }) {
-  const { past, current, next } = groupByTimeline(sections);
-  return (
-    <>
-      {next.map((group) => (
-        <TermSection key={group.term.id} label="Next Term" group={group} />
-      ))}
-      {current && <TermSection label="Current Term" group={current} />}
-      {past.length > 0 && (
-        <View style={styles.group}>
-          <ThemedText type="subtitle" accessibilityRole="header">
-            Past Terms
-          </ThemedText>
-          {past.map((group) => (
-            <TermSection key={group.term.id} group={group} />
-          ))}
-        </View>
-      )}
-    </>
-  );
-}
+const tabLabels: Record<TermTab['when'], string> = { past: '', current: ' · Now', next: ' · Next' };
 
-function TermSection({ label, group }: { label?: string; group: TermGroup }) {
+/**
+ * One chip per Term, like the Events page's categories: past Terms to the left, next Term to the right.
+ * It opens on the current Term, scrolled into view.
+ */
+function TermTabs({ sections }: { sections: MySection[] }) {
+  const theme = useTheme();
+  const { tabs, openIndex } = termTabs(sections);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const selected = tabs.find((tab) => tab.term.id === selectedId) ?? tabs[openIndex];
+  const chipRow = useRef<ScrollViewInstance>(null);
+  const scrolled = useRef(false);
+
+  if (!selected) {
+    return null;
+  }
   return (
     <View style={styles.group}>
-      <ThemedText type="smallBold" themeColor="textSecondary" accessibilityRole="header">
-        {(label ? `${label} · ${group.term.name}` : group.term.name).toUpperCase()}
-      </ThemedText>
-      {group.sections.map((section) => (
+      <ScrollView
+        ref={chipRow}
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        contentContainerStyle={styles.chips}>
+        {tabs.map((tab, index) => {
+          const isSelected = tab.term.id === selected.term.id;
+          return (
+            <Pressable
+              key={tab.term.id}
+              accessibilityRole="tab"
+              accessibilityState={{ selected: isSelected }}
+              onPress={() => setSelectedId(tab.term.id)}
+              onLayout={(event) => {
+                if (index === openIndex && !scrolled.current) {
+                  scrolled.current = true;
+                  chipRow.current?.scrollTo({ x: Math.max(event.nativeEvent.layout.x - 40, 0), animated: false });
+                }
+              }}
+              style={({ pressed }) => [
+                styles.chip,
+                {
+                  backgroundColor: isSelected ? theme.backgroundSelected : theme.backgroundElement,
+                  borderColor: isSelected ? theme.text : 'transparent',
+                  opacity: pressed ? 0.8 : 1,
+                },
+              ]}>
+              <ThemedText type="smallBold">{tab.term.name + tabLabels[tab.when]}</ThemedText>
+            </Pressable>
+          );
+        })}
+      </ScrollView>
+      {selected.sections.map((section) => (
         <MySectionCard key={section.id} section={section} />
       ))}
     </View>
@@ -155,6 +177,15 @@ const styles = StyleSheet.create({
     gap: Spacing.three,
     padding: Spacing.three,
     borderRadius: 16,
+  },
+  chips: {
+    gap: Spacing.two,
+  },
+  chip: {
+    paddingVertical: 9,
+    paddingHorizontal: 16,
+    borderRadius: 999,
+    borderWidth: 1.5,
   },
   classmates: {
     gap: Spacing.two,
