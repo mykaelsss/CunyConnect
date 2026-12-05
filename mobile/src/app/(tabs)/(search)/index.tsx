@@ -10,11 +10,13 @@ import { ProfilePhoto } from '@/components/profile-photo';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Fonts, MaxContentWidth, Spacing } from '@/constants/theme';
+import { useSuggestedSearches, type SuggestedSearch, type SuggestionReason } from '@/hooks/use-suggested-searches';
 import { useTheme } from '@/hooks/use-theme';
 import { useChatClient } from '@/lib/chat';
 import { errorMessage } from '@/lib/error-message';
 import { posterUrl, whenLabel } from '@/lib/events';
 import { postPlainText } from '@/lib/post-markdown';
+import { useSignedInStudent } from '@/lib/session';
 import {
   clearRecentSearches,
   communityOf,
@@ -54,6 +56,7 @@ export default function SearchTab() {
   const [busy, setBusy] = useState(false);
   const [recent, setRecent] = useState<string[]>(recentSearches);
   const communities = useMyCommunities();
+  const suggestions = useSuggestedSearches(useSignedInStudent());
   // Each search gets a number; a response for an older one is dropped, so fast typing never shows stale results.
   const latest = useRef(0);
 
@@ -137,12 +140,22 @@ export default function SearchTab() {
         keyboardDismissMode="on-drag"
         contentContainerStyle={styles.content}>
         {!term ? (
-          <RecentSearches
-            searches={recent}
-            onPick={searchFor}
-            onForget={(search) => setRecent(forgetSearch(search))}
-            onClear={() => setRecent(clearRecentSearches())}
-          />
+          <>
+            <RecentSearches
+              searches={recent}
+              onPick={searchFor}
+              onForget={(search) => setRecent(forgetSearch(search))}
+              onClear={() => setRecent(clearRecentSearches())}
+            />
+            <YouMayLike suggestions={suggestions} onPick={searchFor} />
+            {!recent.length && !suggestions.length && (
+              <View style={styles.message}>
+                <ThemedText themeColor="textSecondary">
+                  Find people, Events, Posts, Clubs, Courses and your chats on your campus.
+                </ThemedText>
+              </View>
+            )}
+          </>
         ) : (
           <>
             <ScrollView
@@ -233,15 +246,7 @@ function RecentSearches({
   onClear: () => void;
 }) {
   const theme = useTheme();
-  if (!searches.length) {
-    return (
-      <View style={styles.message}>
-        <ThemedText themeColor="textSecondary">
-          Find people, Events, Posts, Clubs, Courses and your chats on your campus.
-        </ThemedText>
-      </View>
-    );
-  }
+  if (!searches.length) return null;
   return (
     <View>
       <View style={styles.groupHeader}>
@@ -279,6 +284,53 @@ function RecentSearches({
     </View>
   );
 }
+
+const SUGGESTION_ICONS: Record<SuggestionReason, { name: ComponentProps<typeof SymbolView>['name']; label: string }> = {
+  trending: { name: { ios: 'flame.fill', android: 'local_fire_department', web: 'local_fire_department' }, label: 'Trending Event' },
+  course: { name: { ios: 'book.closed', android: 'menu_book', web: 'menu_book' }, label: 'Your Course' },
+  major: { name: { ios: 'graduationcap', android: 'school', web: 'school' }, label: 'Your major' },
+  club: { name: { ios: 'person.3', android: 'groups', web: 'groups' }, label: 'Club' },
+};
+
+/**
+ * "You may like", as in TikTok's search: suggested searches in two columns, each with a small icon for why it's
+ * suggested. Trending Events lead, with a flame in the app's warning color.
+ */
+function YouMayLike({ suggestions, onPick }: { suggestions: SuggestedSearch[]; onPick: (text: string) => void }) {
+  const theme = useTheme();
+  if (!suggestions.length) return null;
+  return (
+    <View>
+      <View style={styles.groupHeader}>
+        <ThemedText accessibilityRole="header" style={styles.groupTitle}>
+          You may like
+        </ThemedText>
+      </View>
+      <View style={styles.suggestions}>
+        {suggestions.map((suggestion) => {
+          const icon = SUGGESTION_ICONS[suggestion.reason];
+          const trending = suggestion.reason === 'trending';
+          return (
+            <Pressable
+              key={suggestion.text}
+              accessibilityRole="button"
+              accessibilityLabel={`Search for ${suggestion.text}, ${icon.label}`}
+              onPress={() => onPick(suggestion.text)}
+              style={({ pressed }) => [styles.suggestion, pressed && styles.pressed]}>
+              <SymbolView name={icon.name} size={14} tintColor={trending ? HOT : theme.textSecondary} />
+              <ThemedText numberOfLines={1} style={[styles.flex, trending && styles.hotText]}>
+                {suggestion.text}
+              </ThemedText>
+            </Pressable>
+          );
+        })}
+      </View>
+    </View>
+  );
+}
+
+/** The flame on trending suggestions: a warm orange-red, readable on light and dark backgrounds. */
+const HOT = '#F0542D';
 
 function Results({
   found,
@@ -529,6 +581,16 @@ const styles = StyleSheet.create({
   titleLine: { flexDirection: 'row', alignItems: 'baseline', gap: Spacing.two },
   flex: { flex: 1 },
   remove: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  suggestions: { flexDirection: 'row', flexWrap: 'wrap', columnGap: Spacing.three },
+  suggestion: {
+    width: '47%',
+    flexGrow: 1,
+    minHeight: 44,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.two,
+  },
+  hotText: { fontWeight: '600' },
   lead: { width: 40, height: 40, borderRadius: 10 },
   dateLead: { alignItems: 'center', justifyContent: 'center' },
   dateMonth: { fontSize: 10, lineHeight: 12, fontWeight: '600' },
