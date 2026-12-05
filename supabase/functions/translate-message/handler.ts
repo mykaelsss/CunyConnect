@@ -17,9 +17,16 @@ export type TranslateServices = {
   /** A translation made earlier of exactly this text, or null. */
   cachedTranslation(cacheKey: string, language: string, sourceText: string): Promise<string | null>;
   rememberTranslation(cacheKey: string, language: string, sourceText: string, translatedText: string): Promise<void>;
-  /** Asks Claude. */
+  /** Asks Claude. Returns SAME_LANGUAGE when the text is already in that language. */
   translate(text: string, language: string): Promise<string>;
 };
+
+/**
+ * What Claude answers, and what the cache stores, when the text is already in the reader's language.
+ * The app guesses on the phone which text needs translating; when it guesses wrong, this keeps the
+ * answer short (a few tokens, not the whole text again) and makes the next check free.
+ */
+export const SAME_LANGUAGE = '<<SAME_LANGUAGE>>';
 
 const languagePattern = /^[\p{L} ()_-]{2,40}$/u;
 
@@ -56,7 +63,17 @@ export async function translateText(
   services: TranslateServices,
   studentId: string,
   body: Record<string, unknown>,
-): Promise<{ id: string; kind: TranslationSource['kind']; messageId?: string; language: string; translatedText: string; cached: boolean }> {
+): Promise<{
+  id: string;
+  kind: TranslationSource['kind'];
+  messageId?: string;
+  language: string;
+  /** The translation, or the text itself when sameLanguage is true. */
+  translatedText: string;
+  /** True when the text was already in the reader's language, so there is nothing to show. */
+  sameLanguage: boolean;
+  cached: boolean;
+}> {
   const source = translationSource(body);
   // The app sends the device language; a Preferred Language set on the profile wins.
   const deviceLanguage =
@@ -79,11 +96,15 @@ export async function translateText(
     language,
   };
   const key = cacheKey(source);
+  const answer = (translated: string, cached: boolean) => {
+    const sameLanguage = translated.trim() === SAME_LANGUAGE || translated.trim() === sourceText.trim();
+    return { ...result, translatedText: sameLanguage ? sourceText : translated, sameLanguage, cached };
+  };
   const cached = await services.cachedTranslation(key, language, sourceText);
   if (cached !== null) {
-    return { ...result, translatedText: cached, cached: true };
+    return answer(cached, true);
   }
   const translatedText = await services.translate(sourceText, language);
   await services.rememberTranslation(key, language, sourceText, translatedText);
-  return { ...result, translatedText, cached: false };
+  return answer(translatedText, false);
 }

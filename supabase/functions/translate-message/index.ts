@@ -5,7 +5,7 @@ import Anthropic from 'npm:@anthropic-ai/sdk';
 import { StreamChat } from 'npm:stream-chat@8';
 
 import { database, ServerFunctionError, serveForStudent } from '../_shared/server-function.ts';
-import { translateText } from './handler.ts';
+import { SAME_LANGUAGE, translateText } from './handler.ts';
 
 const anthropic = new Anthropic({ apiKey: Deno.env.get('ANTHROPIC_API_KEY') });
 const stream = StreamChat.getInstance(Deno.env.get('STREAM_API_KEY')!, Deno.env.get('STREAM_API_SECRET')!);
@@ -13,7 +13,8 @@ const stream = StreamChat.getInstance(Deno.env.get('STREAM_API_KEY')!, Deno.env.
 const instructions = `You translate chat messages, posts and comments between university students.
 Translate the message the user sends into the language they name. Reply with the translation only: no quotes, notes or explanations.
 Keep these exactly as written: people's names, course codes such as PSYCH 100 or CSCI 13500, room numbers, links, email addresses, @mentions, emoji and code.
-Keep the tone and formatting (line breaks, lists, markdown). If the message is already in that language, reply with it unchanged.`;
+Keep the tone and formatting (line breaks, lists, markdown).
+If the message is already in that language, or has no words to translate (only names, emoji, numbers or links), reply with exactly ${SAME_LANGUAGE} and nothing else.`;
 
 serveForStudent((studentId, body) =>
   translateText(
