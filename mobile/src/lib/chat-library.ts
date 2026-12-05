@@ -259,3 +259,43 @@ function fileDetail(attachment: Attachment) {
   if (kind) parts.push(kind.toUpperCase());
   return parts.join(' · ') || 'File';
 }
+
+/**
+ * Forwarding Resources: the details screen stages the picked Resources here and the forward screen takes them,
+ * the same flash-style hand-off as "Show in chat".
+ */
+let pendingForward: { fromName: string; resources: SharedResource[] } | null = null;
+
+export function stageForward(fromName: string, resources: SharedResource[]) {
+  pendingForward = { fromName, resources };
+}
+
+export function peekForward() {
+  return pendingForward;
+}
+
+export function clearForward() {
+  pendingForward = null;
+}
+
+/** The picked Resources as plain text, one per line, for the phone's share sheet (Messages, email...). */
+export function forwardText(fromName: string, resources: SharedResource[]): string {
+  const lines = resources.map((resource) => `• ${resource.title}\n  ${resource.url}`);
+  return [`From ${fromName} on CUNYConnect:`, ...lines].join('\n');
+}
+
+/**
+ * Sends the picked Resources into another chat as one message: files go along as file attachments
+ * (Stream keeps them on its CDN, so nothing is uploaded again) and links are listed in the text.
+ */
+export async function forwardResources(channel: Channel, fromName: string, resources: SharedResource[]) {
+  const files = resources.filter((resource) => resource.kind === 'file');
+  const links = resources.filter((resource) => resource.kind === 'link');
+  const text = [`Forwarded from ${fromName}:`, ...links.map((link) => `${link.title}: ${link.url}`)].join('\n');
+  await channel.sendMessage({
+    message: {
+      text,
+      attachments: files.map((file) => ({ type: 'file', asset_url: file.url, title: file.title, custom: {} })),
+    },
+  });
+}

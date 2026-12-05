@@ -9,6 +9,7 @@ import {
   Linking,
   Pressable,
   ScrollView,
+  Share,
   StyleSheet,
   Switch,
   TextInput,
@@ -18,6 +19,7 @@ import {
 import { convertTimestampToDate, type Channel as StreamChannel, type MessageResponse } from 'stream-chat';
 import { useChannelPreviewDisplayName, useChatContext } from 'stream-chat-expo';
 
+import { Button } from '@/components/button';
 import { ChoiceChip } from '@/components/choice-chip';
 import { AnnouncementCard, ClubEventRow, OfficerRow, SectionHeading } from '@/components/club-rows';
 import { PhotoViewer } from '@/components/photo-viewer';
@@ -34,6 +36,8 @@ import {
   COURSE_DOCS,
   type CourseDocKind,
   shareCourseDoc,
+  forwardText,
+  stageForward,
   type SharedPhoto,
   type SharedResource,
 } from '@/lib/chat-library';
@@ -88,6 +92,10 @@ function ChatDetails({ cid }: { cid: string }) {
   const [filter, setFilter] = useState<ResourceFilter>('all');
   const [query, setQuery] = useState('');
   const [viewing, setViewing] = useState<SharedPhoto | null>(null);
+  // Select mode: tick the syllabus, book and Resources to forward several at once (keyed by SharedResource.key).
+  const [selecting, setSelecting] = useState(false);
+  const [selected, setSelected] = useState<Record<string, SharedResource>>({});
+  const chatName = useChannelPreviewDisplayName(channel) || 'a CUNYConnect chat';
   const clubId = clubIdFromCid(cid);
   const clubRole = useClubRole(clubId);
 
@@ -105,6 +113,39 @@ function ChatDetails({ cid }: { cid: string }) {
   const resources = shared.resources.filter((resource) => filter === 'all' || resource.kind === filter);
   const trimmed = query.trim();
   const searchResults = useChatSearch(client, cid, trimmed, history);
+
+  const picked = Object.values(selected);
+  const toggle = (resource: SharedResource) =>
+    setSelected((current) => {
+      const next = { ...current };
+      if (next[resource.key]) delete next[resource.key];
+      else next[resource.key] = resource;
+      return next;
+    });
+  const stopSelecting = () => {
+    setSelecting(false);
+    setSelected({});
+  };
+  const forward = () => {
+    const what = picked.length === 1 ? picked[0].title : `${picked.length} resources`;
+    Alert.alert(`Forward ${what}`, undefined, [
+      {
+        text: 'Send to a Student',
+        onPress: () => {
+          stageForward(chatName, picked);
+          stopSelecting();
+          router.push('/forward-resources');
+        },
+      },
+      {
+        text: 'Share outside the app',
+        onPress: () => {
+          Share.share({ message: forwardText(chatName, picked) }).catch(() => {});
+        },
+      },
+      { text: 'Cancel', style: 'cancel' },
+    ]);
+  };
 
   const showInChat = (messageId: string) => {
     requestJump(cid, messageId);
@@ -156,6 +197,21 @@ function ChatDetails({ cid }: { cid: string }) {
       </View>
       {!trimmed && (
         <>
+          {(shared.syllabus || shared.book || shared.resources.length > 0) && (
+            <View style={styles.selectBar}>
+              <ThemedText type="small" themeColor="textSecondary" style={styles.flex}>
+                {selecting ? 'Tick what you want to forward.' : 'Forward files and links to other Students.'}
+              </ThemedText>
+              <Pressable
+                accessibilityRole="button"
+                onPress={selecting ? stopSelecting : () => setSelecting(true)}
+                hitSlop={8}>
+                <ThemedText type="smallBold" style={{ color: theme.accent }}>
+                  {selecting ? 'Cancel' : 'Select'}
+                </ThemedText>
+              </Pressable>
+            </View>
+          )}
           {clubId ? (
             <ClubPanel clubId={clubId} role={clubRole} onShowInChat={showInChat} />
           ) : (
@@ -169,6 +225,9 @@ function ChatDetails({ cid }: { cid: string }) {
                   loading={history === null && !loadError}
                   onShared={(message) => setHistory((current) => [message, ...(current ?? [])])}
                   onShowInChat={showInChat}
+                  selecting={selecting}
+                  checked={Boolean(shared[kind] && selected[shared[kind].key])}
+                  onToggle={toggle}
                 />
               ))}
             </>
@@ -227,7 +286,15 @@ function ChatDetails({ cid }: { cid: string }) {
         contentContainerStyle={styles.list}
         renderItem={({ item: row }) => {
           if (row.kind === 'resource') {
-            return <ResourceRow resource={row.resource} onShowInChat={() => showInChat(row.resource.messageId)} />;
+            return (
+              <ResourceRow
+                resource={row.resource}
+                onShowInChat={() => showInChat(row.resource.messageId)}
+                selecting={selecting}
+                checked={Boolean(selected[row.resource.key])}
+                onToggle={() => toggle(row.resource)}
+              />
+            );
           }
           if (row.kind === 'photos') {
             return (
@@ -251,6 +318,15 @@ function ChatDetails({ cid }: { cid: string }) {
           return <SearchResultRow message={row.message} onPress={() => showInChat(row.message.id)} />;
         }}
       />
+      {selecting && (
+        <View style={[styles.forwardBar, { backgroundColor: theme.backgroundElement }]}>
+          <Button
+            label={picked.length ? `Forward (${picked.length})` : 'Forward'}
+            disabled={!picked.length}
+            onPress={forward}
+          />
+        </View>
+      )}
       {viewing && (
         <PhotoViewer
           uri={viewing.uri}
@@ -303,6 +379,9 @@ function CourseDocCard({
   loading,
   onShared,
   onShowInChat,
+  selecting,
+  checked,
+  onToggle,
 }: {
   kind: CourseDocKind;
   channel: StreamChannel;
@@ -310,6 +389,9 @@ function CourseDocCard({
   loading: boolean;
   onShared: (message: MessageResponse) => void;
   onShowInChat: (messageId: string) => void;
+  selecting: boolean;
+  checked: boolean;
+  onToggle: (doc: SharedResource) => void;
 }) {
   const theme = useTheme();
   const [uploading, setUploading] = useState(false);
@@ -332,7 +414,11 @@ function CourseDocCard({
     }
   };
 
-  const action = uploading ? (
+  const action = selecting ? (
+    syllabus ? (
+      <Checkmark checked={checked} />
+    ) : null
+  ) : uploading ? (
     <ActivityIndicator />
   ) : canUpload && !loading ? (
     <Pressable accessibilityRole="button" onPress={upload} hitSlop={8}>
@@ -354,8 +440,9 @@ function CourseDocCard({
       {syllabus ? (
         <Pressable
           accessibilityRole="link"
-          accessibilityLabel={`Open the ${label.toLowerCase()}, ${syllabus.title}`}
-          onPress={() => Linking.openURL(syllabus.url).catch(() => {})}
+          accessibilityLabel={`${selecting ? 'Select' : 'Open'} the ${label.toLowerCase()}, ${syllabus.title}`}
+          accessibilityState={selecting ? { checked } : undefined}
+          onPress={() => (selecting ? onToggle(syllabus) : Linking.openURL(syllabus.url).catch(() => {}))}
           onLongPress={() => onShowInChat(syllabus.messageId)}
           style={({ pressed }) => [styles.flex, pressed && styles.pressed]}>
           <ThemedText type="smallBold">{label}</ThemedText>
@@ -683,7 +770,35 @@ function TabButton({ label, selected, onPress }: { label: string; selected: bool
 }
 
 /** One file or link. Tap to open it (PDFs and docs open in the phone's viewer); "Show in chat" jumps to where it was shared. */
-function ResourceRow({ resource, onShowInChat }: { resource: SharedResource; onShowInChat: () => void }) {
+/** A ticked or empty circle for select mode. */
+function Checkmark({ checked }: { checked: boolean }) {
+  const theme = useTheme();
+  return (
+    <SymbolView
+      name={
+        checked
+          ? { ios: 'checkmark.circle.fill', android: 'check_circle', web: 'check_circle' }
+          : { ios: 'circle', android: 'radio_button_unchecked', web: 'radio_button_unchecked' }
+      }
+      size={24}
+      tintColor={checked ? theme.accent : theme.textSecondary}
+    />
+  );
+}
+
+function ResourceRow({
+  resource,
+  onShowInChat,
+  selecting,
+  checked,
+  onToggle,
+}: {
+  resource: SharedResource;
+  onShowInChat: () => void;
+  selecting: boolean;
+  checked: boolean;
+  onToggle: () => void;
+}) {
   const theme = useTheme();
   const icon =
     resource.kind === 'file'
@@ -695,9 +810,10 @@ function ResourceRow({ resource, onShowInChat }: { resource: SharedResource; onS
       : ({ ios: 'link', android: 'link', web: 'link' } as const);
   return (
     <Pressable
-      accessibilityRole="link"
-      accessibilityLabel={`Open ${resource.title}`}
-      onPress={() => Linking.openURL(resource.url).catch(() => {})}
+      accessibilityRole={selecting ? 'checkbox' : 'link'}
+      accessibilityLabel={`${selecting ? 'Select' : 'Open'} ${resource.title}`}
+      accessibilityState={selecting ? { checked } : undefined}
+      onPress={() => (selecting ? onToggle() : Linking.openURL(resource.url).catch(() => {}))}
       style={({ pressed }) => [styles.row, pressed && styles.pressed]}>
       <View style={[styles.rowIcon, { backgroundColor: theme.backgroundElement }]}>
         <SymbolView name={icon} size={20} tintColor={theme.accent} />
@@ -713,11 +829,15 @@ function ResourceRow({ resource, onShowInChat }: { resource: SharedResource; onS
           {resource.senderName} · {shortDate(resource.sentAt)}
         </ThemedText>
       </View>
-      <Pressable accessibilityRole="button" onPress={onShowInChat} hitSlop={8}>
-        <ThemedText type="small" style={{ color: theme.accent }}>
-          Show in chat
-        </ThemedText>
-      </Pressable>
+      {selecting ? (
+        <Checkmark checked={checked} />
+      ) : (
+        <Pressable accessibilityRole="button" onPress={onShowInChat} hitSlop={8}>
+          <ThemedText type="small" style={{ color: theme.accent }}>
+            Show in chat
+          </ThemedText>
+        </Pressable>
+      )}
     </Pressable>
   );
 }
@@ -875,4 +995,6 @@ const styles = StyleSheet.create({
   },
   loading: { paddingVertical: Spacing.five },
   pressed: { opacity: 0.7 },
+  selectBar: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
+  forwardBar: { padding: Spacing.three, paddingBottom: Spacing.five },
 });
