@@ -1,7 +1,7 @@
 import { router } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
-import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
+import { ActivityIndicator, Keyboard, Platform, Pressable, StyleSheet, TextInput, View } from 'react-native';
 
 import { ProfilePhoto } from '@/components/profile-photo';
 import { ThemedText } from '@/components/themed-text';
@@ -41,6 +41,7 @@ type Props = {
   postAuthorId: string;
   draft: string;
   setDraft: (text: string) => void;
+  onCommentFocusChange: (postId: string, focused: boolean) => void;
   /** Called with +1 or -1 as comments are added or deleted, to keep the Post's comment count right. */
   onCountChange: (delta: number) => void;
   /** Show only this comment and its replies ("Continue this thread"). */
@@ -61,6 +62,7 @@ export function CommentThread({
   postAuthorId,
   draft,
   setDraft,
+  onCommentFocusChange,
   onCountChange,
   rootId,
   highlightId,
@@ -68,7 +70,9 @@ export function CommentThread({
 }: Props) {
   const theme = useTheme();
   const student = useSignedInStudent();
+  const studentId = student?.id;
   const input = useRef<ComponentRef<typeof TextInput>>(null);
+  const [inputFocused, setInputFocused] = useState(false);
   const [comments, setComments] = useState<ThreadComment[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -79,6 +83,19 @@ export function CommentThread({
   const [highlighted, setHighlighted] = useState(highlightId);
   // "View all comments" leaves a single thread for the whole Post.
   const [showAll, setShowAll] = useState(false);
+
+  useLayoutEffect(() => {
+    if (!inputFocused || !studentId) return;
+    onCommentFocusChange(postId, true);
+    // Android's Back button can hide the keyboard while the input still has focus.
+    const keyboardHide = Platform.OS === 'android'
+      ? Keyboard.addListener('keyboardDidHide', () => input.current?.blur())
+      : undefined;
+    return () => {
+      keyboardHide?.remove();
+      onCommentFocusChange(postId, false);
+    };
+  }, [inputFocused, onCommentFocusChange, postId, studentId]);
 
   const show = useCallback(
     (loaded: ThreadComment[]) => {
@@ -141,6 +158,7 @@ export function CommentThread({
     if (!student) return;
     const parent = replyingTo;
     const added = await addComment(student, postId, draft, parent?.id ?? null);
+    input.current?.blur();
     setDraft('');
     setReplyingTo(null);
     // New comments go first in their level so they're in view, even in a thread showing only its top replies.
@@ -188,6 +206,11 @@ export function CommentThread({
   function startReply(comment: ThreadComment) {
     setReplyingTo(comment);
     input.current?.focus();
+  }
+
+  function cancelReply() {
+    input.current?.blur();
+    setReplyingTo(null);
   }
 
   const toggle = (set: typeof setCollapsed, id: string) =>
@@ -246,7 +269,7 @@ export function CommentThread({
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Cancel reply"
-            onPress={() => setReplyingTo(null)}
+            onPress={cancelReply}
             style={styles.iconButton}>
             <SymbolView name={{ ios: 'xmark', android: 'close', web: 'close' }} size={13} tintColor={theme.textSecondary} />
           </Pressable>
@@ -260,6 +283,8 @@ export function CommentThread({
           placeholderTextColor={theme.textSecondary}
           value={draft}
           onChangeText={setDraft}
+          onFocus={() => setInputFocused(true)}
+          onBlur={() => setInputFocused(false)}
           multiline
           editable={!busy}
           style={[styles.input, { color: theme.text }]}

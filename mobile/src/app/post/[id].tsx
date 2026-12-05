@@ -8,6 +8,7 @@ import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { MaxContentWidth, Spacing } from '@/constants/theme';
 import { useAsyncData } from '@/hooks/use-async-data';
+import { useCommentScrollLock } from '@/hooks/use-comment-scroll-lock';
 import { loadPosts, type FeedPost } from '@/lib/feed';
 import { useSignedInStudent } from '@/lib/session';
 
@@ -20,6 +21,7 @@ export default function PostScreen() {
   const { id, comment, thread } = useLocalSearchParams<{ id: string; comment?: string; thread?: string }>();
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
   const content = useRef<ComponentRef<typeof View>>(null);
+  const { scrollEnabled, onCommentFocusChange } = useCommentScrollLock();
   // Scrolls the highlighted comment into view once, a little below the top.
   const scrolled = useRef(false);
   const scrollTo = useCallback((view: CommentView) => {
@@ -44,6 +46,7 @@ export default function PostScreen() {
     <ThemedView style={styles.screen}>
       <ScrollView
         ref={scroll}
+        scrollEnabled={scrollEnabled}
         contentInsetAdjustmentBehavior="automatic"
         keyboardShouldPersistTaps="handled"
         automaticallyAdjustKeyboardInsets
@@ -65,6 +68,7 @@ export default function PostScreen() {
             onDelete={() => router.back()}
             draft={draft}
             setDraft={setDraft}
+            onCommentFocusChange={onCommentFocusChange}
             commentsOpen
             threadRootId={thread}
             highlightCommentId={comment}

@@ -1,7 +1,7 @@
 import { router } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
 import { useState } from 'react';
-import { FlatList, Pressable, StyleSheet, View } from 'react-native';
+import { FlatList, Pressable, RefreshControl, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/button';
@@ -11,6 +11,7 @@ import { ProfileMenu } from '@/components/profile-menu';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Fonts, Spacing } from '@/constants/theme';
+import { useCommentScrollLock } from '@/hooks/use-comment-scroll-lock';
 import { usePosts } from '@/hooks/use-posts';
 import { DEFAULT_CAMPUS_COLORS } from '@/lib/campus-colors';
 import { useCampuses } from '@/lib/campuses';
@@ -19,6 +20,7 @@ export default function CampusFeed() {
   const { state: campuses } = useCampuses();
   // Null until the Student switches away; the feed starts on their Home Campus.
   const [viewedCampusId, setViewedCampusId] = useState<string | null>(null);
+  const { scrollEnabled, onCommentFocusChange } = useCommentScrollLock();
   const { student, posts, busy, hasMore, error, reload, loadOlder, updatePost, removePost, draftFor, setDraftFor } =
     usePosts({ campusId: viewedCampusId ?? undefined, fallbackError: 'Could not load the Campus Feed.' });
 
@@ -39,10 +41,10 @@ export default function CampusFeed() {
           data={posts}
           keyExtractor={(post) => post.id}
           contentContainerStyle={styles.content}
+          scrollEnabled={scrollEnabled}
           keyboardShouldPersistTaps="handled"
           automaticallyAdjustKeyboardInsets
-          refreshing={busy}
-          onRefresh={() => reload()}
+          refreshControl={<RefreshControl enabled={scrollEnabled} refreshing={busy} onRefresh={() => reload()} />}
           ListHeaderComponent={
             <View style={[styles.header, { backgroundColor: colors.primary }]}>
               <View style={[styles.accent, { backgroundColor: colors.secondary }]} />
@@ -95,6 +97,7 @@ export default function CampusFeed() {
                 onDelete={removePost}
                 draft={draftFor(item.id)}
                 setDraft={setDraftFor(item.id)}
+                onCommentFocusChange={onCommentFocusChange}
               />
             ) : null
           }

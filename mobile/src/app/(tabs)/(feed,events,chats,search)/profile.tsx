@@ -8,6 +8,7 @@ import { Communities, Going, HomeHeading, IdCard } from '@/components/profile-ho
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { MaxContentWidth, Spacing } from '@/constants/theme';
+import { useCommentScrollLock } from '@/hooks/use-comment-scroll-lock';
 import { useHomebase } from '@/hooks/use-homebase';
 import { usePosts } from '@/hooks/use-posts';
 import { useTheme } from '@/hooks/use-theme';
@@ -24,6 +25,7 @@ import { studentTypeLabel } from '@/lib/students';
 export default function ProfileScreen() {
   const student = useSignedInStudent();
   const theme = useTheme();
+  const { scrollEnabled, onCommentFocusChange } = useCommentScrollLock();
   const {
     posts,
     busy,
@@ -57,9 +59,12 @@ export default function ProfileScreen() {
         <ScrollView
           contentInsetAdjustmentBehavior="automatic"
           contentContainerStyle={styles.content}
+          scrollEnabled={scrollEnabled}
           keyboardShouldPersistTaps="handled"
           automaticallyAdjustKeyboardInsets
-          refreshControl={<RefreshControl refreshing={busy && posts.length > 0} onRefresh={refresh} />}
+          refreshControl={
+            <RefreshControl enabled={scrollEnabled} refreshing={busy && posts.length > 0} onRefresh={refresh} />
+          }
         >
           <IdCard
             profile={profile}
@@ -108,6 +113,7 @@ export default function ProfileScreen() {
                   onDelete={removePost}
                   draft={draftFor(post.id)}
                   setDraft={setDraftFor(post.id)}
+                  onCommentFocusChange={onCommentFocusChange}
                 />
               ))}
             </View>

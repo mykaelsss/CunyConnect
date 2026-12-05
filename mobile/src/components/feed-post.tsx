@@ -68,6 +68,7 @@ export function PostCard({
   onDelete,
   draft,
   setDraft,
+  onCommentFocusChange,
   commentsOpen = false,
   threadRootId,
   highlightCommentId,
@@ -80,6 +81,7 @@ export function PostCard({
   onDelete: (id: string) => void;
   draft: string;
   setDraft: (text: string) => void;
+  onCommentFocusChange: (postId: string, focused: boolean) => void;
   /** Show the comments from the start, as on the Post screen. */
   commentsOpen?: boolean;
   /** On the Post screen: show one comment's thread ("Continue this thread"). */
@@ -267,6 +269,7 @@ export function PostCard({
           postAuthorId={post.author.id}
           draft={draft}
           setDraft={setDraft}
+          onCommentFocusChange={onCommentFocusChange}
           onCountChange={(delta) =>
             onChange(post.id, (current) => ({ ...current, commentCount: Math.max(0, current.commentCount + delta) }))
           }
