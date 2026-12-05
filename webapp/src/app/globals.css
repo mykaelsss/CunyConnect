@@ -1,0 +1,161 @@
+/* Stream's chat styles sit in their own layer above Tailwind's reset and below the utilities,
+   so the reset never undoes them and a utility class can still adjust a Stream element. */
+@layer theme, base, stream, components, utilities;
+@import "tailwindcss";
+@import "stream-chat-react/dist/css/index.css" layer(stream);
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif, "Apple Color Emoji", "Segoe UI Emoji";
+  --font-serif: ui-serif, "New York", Georgia, "Times New Roman", serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  --font-heading: var(--font-serif);
+  --color-pending: var(--pending);
+  --color-brand: var(--brand);
+  --color-campus-primary: var(--campus-primary);
+  --color-campus-secondary: var(--campus-secondary);
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar: var(--sidebar);
+  --color-chart-5: var(--chart-5);
+  --color-chart-4: var(--chart-4);
+  --color-chart-3: var(--chart-3);
+  --color-chart-2: var(--chart-2);
+  --color-chart-1: var(--chart-1);
+  --color-ring: var(--ring);
+  --color-input: var(--input);
+  --color-border: var(--border);
+  --color-destructive: var(--destructive);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent: var(--accent);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-muted: var(--muted);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary: var(--secondary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary: var(--primary);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-popover: var(--popover);
+  --color-card-foreground: var(--card-foreground);
+  --color-card: var(--card);
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-3xl: calc(var(--radius) * 2.2);
+  --radius-4xl: calc(var(--radius) * 2.6);
+}
+
+/* The app's colors, from mobile/src/constants/theme.ts, named the shadcn way:
+   muted = backgroundElement, accent (hover/selected) = backgroundSelected, primary = the app's accent blue. */
+:root {
+  --background: #ffffff;
+  --foreground: #000000;
+  --card: #ffffff;
+  --card-foreground: #000000;
+  --popover: #ffffff;
+  --popover-foreground: #000000;
+  --primary: #1f4fd8;
+  --primary-foreground: #ffffff;
+  --secondary: #f0f0f3;
+  --secondary-foreground: #000000;
+  --muted: #f0f0f3;
+  --muted-foreground: #60646c;
+  --accent: #e0e1e6;
+  --accent-foreground: #000000;
+  --destructive: #c62828;
+  --pending: #c25e00;
+  --border: #e0e1e6;
+  --input: #e0e1e6;
+  --ring: #1f4fd8;
+  --chart-1: #1f4fd8;
+  --chart-2: #223d82;
+  --chart-3: #7a9cff;
+  --chart-4: #c25e00;
+  --chart-5: #60646c;
+  --radius: 0.75rem;
+  --sidebar: #ffffff;
+  --sidebar-foreground: #000000;
+  --sidebar-primary: #1f4fd8;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #f0f0f3;
+  --sidebar-accent-foreground: #000000;
+  --sidebar-border: #e0e1e6;
+  --sidebar-ring: #1f4fd8;
+  /* The CUNY blue behind the sign-in header, and the default Campus palette. */
+  --brand: #012892;
+  --campus-primary: #223d82;
+  --campus-secondary: #7a9cff;
+  color-scheme: light;
+}
+
+.dark {
+  --background: #000000;
+  --foreground: #ffffff;
+  --card: #121214;
+  --card-foreground: #ffffff;
+  --popover: #121214;
+  --popover-foreground: #ffffff;
+  --primary: #7a9cff;
+  --primary-foreground: #000000;
+  --secondary: #212225;
+  --secondary-foreground: #ffffff;
+  --muted: #212225;
+  --muted-foreground: #b0b4ba;
+  --accent: #2e3135;
+  --accent-foreground: #ffffff;
+  --destructive: #ff8a80;
+  --pending: #ffb45c;
+  --border: #2e3135;
+  --input: #2e3135;
+  --ring: #7a9cff;
+  --sidebar: #000000;
+  --sidebar-foreground: #ffffff;
+  --sidebar-primary: #7a9cff;
+  --sidebar-primary-foreground: #000000;
+  --sidebar-accent: #212225;
+  --sidebar-accent-foreground: #ffffff;
+  --sidebar-border: #2e3135;
+  --sidebar-ring: #7a9cff;
+  color-scheme: dark;
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    @apply bg-background text-foreground;
+  }
+  button:not(:disabled), [role="button"]:not(:disabled) {
+    cursor: pointer;
+  }
+  html {
+    @apply font-sans;
+  }
+}
+/* Horizontal rows (event posters, filter chips) scroll by drag, wheel or keyboard without showing a bar. */
+@utility no-scrollbar {
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+/* Stream's chat in the app's font and accent blue. Unlayered, so these win over the stream layer. */
+.str-chat {
+  --str-chat__typography-font-family-sans: var(--font-sans);
+  --str-chat__accent-primary: var(--primary);
+  --str-chat__text-link: var(--primary);
+}

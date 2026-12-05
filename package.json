@@ -4,10 +4,12 @@
   "workspaces": [
     "shared",
     "mobile",
+    "webapp",
     "supabase"
   ],
   "scripts": {
     "mobile": "npm run start --workspace mobile",
+    "web": "npm run dev --workspace webapp",
     "db:start": "npm run db:start --workspace supabase",
     "test": "npm test --workspace supabase",
     "typecheck": "npm run typecheck --workspaces --if-present",
@@ -16,6 +18,7 @@
   "allowScripts": {
     "fsevents": false,
     "react-native-enriched-markdown": false,
-    "stream-chat": false
+    "stream-chat": false,
+    "stream-chat-react": false
   }
 }

@@ -184,7 +184,10 @@ export async function searchChat(client: StreamChat, cid: string, query: string)
 }
 
 /** A file picked on the phone, ready to upload. */
-export type PickedFile = { uri: string; name: string; mimeType: string; size: number };
+/** A file the Student picked: by local uri on the phone, or as the browser's own File on the web. */
+export type PickedFile =
+  | { uri: string; name: string; mimeType: string; size: number }
+  | { blob: Blob; name: string; mimeType: string; size: number };
 
 /**
  * Shares a Course document (syllabus or book) in a Section Chat: uploads the file to Stream's CDN, then posts it
@@ -192,7 +195,9 @@ export type PickedFile = { uri: string; name: string; mimeType: string; size: nu
  * Returns the sent message so the details screen can show it straight away.
  */
 export async function shareCourseDoc(channel: Channel, kind: CourseDocKind, file: PickedFile): Promise<MessageResponse> {
-  const upload = await channel.uploadFile({ file: { uri: file.uri, name: file.name, type: file.mimeType } });
+  const upload = await channel.uploadFile({
+    file: 'blob' in file ? file.blob : { uri: file.uri, name: file.name, type: file.mimeType },
+  });
   if (!upload.file) throw new Error('Upload failed');
   const sent = await channel.sendMessage({
     message: {

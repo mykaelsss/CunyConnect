@@ -1,7 +1,7 @@
+import { useChatAlerts } from '@cuny-connect/shared/chat-alerts';
 import { NativeTabs } from 'expo-router/native-tabs';
 
 import { useTheme } from '@/hooks/use-theme';
-import { useChatAlerts } from '@/lib/chat-alerts';
 import { useUnreadNotifications } from '@/lib/notifications';
 
 export default function TabsLayout() {

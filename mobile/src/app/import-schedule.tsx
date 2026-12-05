@@ -19,7 +19,7 @@ import { CourseHeading, SectionDetails } from '@/components/section-details';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { MaxContentWidth, Spacing } from '@/constants/theme';
-import { useAsyncData } from '@/hooks/use-async-data';
+import { useAsyncData } from '@cuny-connect/shared/use-async-data';
 import { useTheme } from '@/hooks/use-theme';
 import { PhotoAccessError, pickSchedulePhoto, type PhotoSource } from '@/lib/schedule-photo';
 import { supabase } from '@/lib/supabase';

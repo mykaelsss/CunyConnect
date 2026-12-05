@@ -1,10 +1,11 @@
-import { createContext, use, useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { createContext, createElement, use, useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import type { Event, StreamChat } from 'stream-chat';
 
 /**
  * What the app shows about chats outside the chat screens: the unread total for the Chats tab badge,
  * and the newest message for the in-app banner.
- * Stand-ins for push notifications, which on iPhone need a paid Apple Developer account.
+ * Stand-ins for push notifications, which on iPhone need a paid Apple Developer account, and the web app's tab badge
+ * and toast.
  * Everything comes from the open Stream WebSocket, like a Socket.IO listener in a MERN app.
  */
 export type NewMessageAlert = {
@@ -96,9 +97,8 @@ export function ChatAlertsProvider({ client, children }: { client: StreamChat | 
   const unreadCount = !client ? 0 : unread?.client === client ? unread.count : (readTotal(client.user) ?? 0);
   const alert = client && latest?.client === client ? latest.alert : null;
 
-  return (
-    <ChatAlertsContext value={{ unreadCount, alert, dismissAlert, setOpenChat }}>{children}</ChatAlertsContext>
-  );
+  // createElement rather than JSX: shared code is plain .ts, so both apps can import it the same way.
+  return createElement(ChatAlertsContext, { value: { unreadCount, alert, dismissAlert, setOpenChat } }, children);
 }
 
 function readTotal(source: unknown): number | undefined {
