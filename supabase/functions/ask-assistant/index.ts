@@ -9,7 +9,8 @@ import { StreamChat, type ChannelAPIResponse, type MessageResponse } from 'npm:s
 import { sectionChatId, sectionChatName, toSectionForChat } from '../_shared/section-chat.ts';
 import { chat } from '../_shared/section-chat-server.ts';
 import { database, ServerFunctionError, serveForStudent } from '../_shared/server-function.ts';
-import { ASSISTANT, askAssistant, type AssistantQuestion, type ChatMessage, type SectionDetails } from './handler.ts';
+import { storageUrl } from '../_shared/students.ts';
+import { ASSISTANT, askAssistant, assistantChatUser, type AssistantQuestion, type ChatMessage, type SectionDetails } from './handler.ts';
 
 const anthropic = new Anthropic({ apiKey: Deno.env.get('ANTHROPIC_API_KEY') });
 const stream = StreamChat.getInstance(Deno.env.get('STREAM_API_KEY')!, Deno.env.get('STREAM_API_SECRET')!);
@@ -17,7 +18,7 @@ const stream = StreamChat.getInstance(Deno.env.get('STREAM_API_KEY')!, Deno.env.
 /** Stream needs the Assistant to exist before it posts. Once per warm function is enough. */
 let assistantUserReady: Promise<void> | null = null;
 function ensureAssistantUser() {
-  assistantUserReady ??= chat.upsertUser(ASSISTANT).catch((error) => {
+  assistantUserReady ??= chat.upsertUser(assistantChatUser(storageUrl)).catch((error) => {
     assistantUserReady = null;
     throw error;
   });

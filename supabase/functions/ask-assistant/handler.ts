@@ -16,6 +16,14 @@ export const assistantSettings = {
 /** The Stream user the Assistant posts as. Students see it as CUNYConnect. */
 export const ASSISTANT = { id: 'cuny-connect-assistant', name: 'CUNYConnect' };
 
+/** Where the Assistant's profile picture lives: public app-images bucket, file in supabase/storage/app-images. */
+export const ASSISTANT_IMAGE_PATH = 'app-images/cuny-connect-assistant.png';
+
+/** The Assistant as Stream should show it, with its picture loaded from the Supabase URL the app reaches. */
+export function assistantChatUser(storageUrl: string) {
+  return { ...ASSISTANT, image: `${storageUrl}/storage/v1/object/public/${ASSISTANT_IMAGE_PATH}` };
+}
+
 /** "@CUNYConnect" as its own word, not inside an email address such as help@CUNYConnect.edu. */
 const mentionPattern = /(?<![\w@.])@cunyconnect(?![\w@])/i;
 

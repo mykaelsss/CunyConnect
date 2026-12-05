@@ -16,8 +16,12 @@ import {
 
 import { supabase } from './supabase';
 
-/** The Assistant's Stream user, as the ask-assistant server function creates it. */
-const ASSISTANT = { id: 'cuny-connect-assistant', name: 'CUNYConnect' };
+/** The Assistant's Stream user, as the ask-assistant server function creates it, picture included. */
+const ASSISTANT = {
+  id: 'cuny-connect-assistant',
+  name: 'CUNYConnect',
+  image: supabase.storage.from('app-images').getPublicUrl('cuny-connect-assistant.png').data.publicUrl,
+};
 
 /**
  * Stream's @ list only offers the chat's members, and the Assistant is not one.
