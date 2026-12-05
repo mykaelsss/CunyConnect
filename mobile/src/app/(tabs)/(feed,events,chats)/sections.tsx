@@ -141,6 +141,11 @@ function MySectionCard({ section }: { section: MySection }) {
     <View style={[styles.card, { backgroundColor: theme.backgroundElement }]}>
       <CourseHeading course={section.course} />
       <SectionDetails section={section} />
+      <Button
+        label="Go to chat"
+        variant="secondary"
+        onPress={() => router.push({ pathname: '/chat/[cid]', params: { cid: section.chatCid } })}
+      />
 
       <View style={styles.classmates}>
         <ThemedText type="smallBold">

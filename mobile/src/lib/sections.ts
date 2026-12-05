@@ -34,8 +34,23 @@ export type Section = {
 /** Another Student enrolled in the same Section. */
 export type Classmate = { id: string; name: string | null; photoPath: string | null };
 
-/** A Section the signed-in Student is enrolled in, with its Course, Term and Classmates. */
-export type MySection = Section & { course: Course; term: Term; classmates: Classmate[] };
+/** A Section the signed-in Student is enrolled in, with its Course, Term, Classmates and Section Chat. */
+export type MySection = Section & {
+  course: Course;
+  term: Term;
+  classmates: Classmate[];
+  /** The Section Chat's Stream channel id, for the /chat/[cid] screen. */
+  chatCid: string;
+};
+
+/**
+ * The Section Chat's Stream channel id (cid), such as "messaging:section-bmcc-fall-2026-50000". Must match
+ * sectionChatId in supabase/functions/_shared/section-chat.ts, which names the channel when Students join.
+ */
+export function sectionChatCid(campusShortCode: string, termName: string, classNumber: number): string {
+  const term = termName.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+  return `messaging:section-${campusShortCode.toLowerCase()}-${term}-${classNumber}`;
+}
 
 const sectionColumns =
   'id, class_number, section_code, instructor, instruction_mode, section_meetings (days, start_time, end_time, room)';
@@ -139,6 +154,7 @@ export async function listMySections(studentId: string): Promise<MySection[]> {
       `sections (${sectionColumns},
          courses (id, subject, number, title),
          terms (id, name),
+         campuses (short_code),
          enrollments (students (id, name, photo_path)))`,
     )
     .eq('student_id', studentId);
@@ -154,6 +170,7 @@ export async function listMySections(studentId: string): Promise<MySection[]> {
         ...toSection(section),
         course: section.courses!,
         term: section.terms!,
+        chatCid: sectionChatCid(section.campuses!.short_code, section.terms!.name, section.class_number),
         classmates: section.enrollments
           .flatMap(({ students: classmate }) => (classmate ? [classmate] : []))
           .filter((classmate) => classmate.id !== studentId)
