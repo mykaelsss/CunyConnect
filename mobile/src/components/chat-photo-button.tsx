@@ -1,4 +1,4 @@
-import * as DocumentPicker from 'expo-document-picker';
+import { requireOptionalNativeModule } from 'expo';
 import * as ImagePicker from 'expo-image-picker';
 import { SymbolView } from 'expo-symbols';
 import { Alert, Linking, Pressable, StyleSheet, View } from 'react-native';
@@ -11,6 +11,12 @@ import {
 } from 'stream-chat-expo';
 
 import { useTheme } from '@/hooks/use-theme';
+
+/**
+ * The file picker is native code, so it only exists in app builds made after it was added. On an older build the
+ * paperclip is simply hidden instead of crashing the chat (like checking defined?(SomeGem) before using it).
+ */
+const hasFilePicker = requireOptionalNativeModule('ExpoDocumentPicker') != null;
 
 const commandSelector = (state: TextComposerState) => ({ command: state.command });
 
@@ -74,6 +80,7 @@ export function ChatPhotoButton() {
       Alert.alert('Too many attachments', 'Send this message before adding more files.');
       return;
     }
+    const DocumentPicker = await import('expo-document-picker');
     const result = await DocumentPicker.getDocumentAsync({ multiple: true, copyToCacheDirectory: true });
     if (result.canceled) return;
 
@@ -98,13 +105,15 @@ export function ChatPhotoButton() {
         style={({ pressed }) => [styles.button, pressed && styles.pressed]}>
         <SymbolView name={{ ios: 'photo', android: 'image', web: 'image' }} size={22} tintColor={theme.textSecondary} />
       </Pressable>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel="Add files"
-        onPress={pickFiles}
-        style={({ pressed }) => [styles.button, pressed && styles.pressed]}>
-        <SymbolView name={{ ios: 'paperclip', android: 'attach_file', web: 'attach_file' }} size={22} tintColor={theme.textSecondary} />
-      </Pressable>
+      {hasFilePicker && (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Add files"
+          onPress={pickFiles}
+          style={({ pressed }) => [styles.button, pressed && styles.pressed]}>
+          <SymbolView name={{ ios: 'paperclip', android: 'attach_file', web: 'attach_file' }} size={22} tintColor={theme.textSecondary} />
+        </Pressable>
+      )}
     </View>
   );
 }
