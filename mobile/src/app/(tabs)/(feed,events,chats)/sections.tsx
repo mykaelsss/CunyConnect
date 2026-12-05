@@ -150,7 +150,14 @@ function MySectionCard({ section }: { section: MySection }) {
             onPress={() => router.push({ pathname: '/students/[id]', params: { id: classmate.id } })}
             style={({ pressed }) => [styles.classmate, { opacity: pressed ? 0.6 : 1 }]}>
             <ProfilePhoto uri={classmate.photoPath ? profilePhotoUrl(classmate.photoPath) : null} size={32} />
-            <ThemedText>{classmate.name ?? 'New Student'}</ThemedText>
+            <View style={styles.classmateText}>
+              <ThemedText>{classmate.name ?? 'New Student'}</ThemedText>
+              {classmate.alsoIn.length > 0 && (
+                <ThemedText type="small" themeColor="textSecondary" numberOfLines={2}>
+                  Also in {classmate.alsoIn.join(', ')}
+                </ThemedText>
+              )}
+            </View>
           </Pressable>
         ))}
       </View>
@@ -189,6 +196,9 @@ const styles = StyleSheet.create({
   },
   classmates: {
     gap: Spacing.two,
+  },
+  classmateText: {
+    flex: 1,
   },
   classmate: {
     flexDirection: 'row',

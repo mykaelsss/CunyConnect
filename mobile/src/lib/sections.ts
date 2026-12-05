@@ -32,7 +32,13 @@ export type Section = {
 };
 
 /** Another Student enrolled in the same Section. */
-export type Classmate = { id: string; name: string | null; photoPath: string | null };
+export type Classmate = {
+  id: string;
+  name: string | null;
+  photoPath: string | null;
+  /** The signed-in Student's other Sections this Classmate is also in, such as "CSC 231 · Fall 2026". */
+  alsoIn: string[];
+};
 
 /** A Section the signed-in Student is enrolled in, with its Course, Term and Classmates. */
 export type MySection = Section & { course: Course; term: Term; classmates: Classmate[] };
@@ -145,7 +151,7 @@ export async function listMySections(studentId: string): Promise<MySection[]> {
   if (error) {
     throw error;
   }
-  return data.flatMap(({ sections: section }) => {
+  const mine: MySection[] = data.flatMap(({ sections: section }) => {
     if (!section) {
       return [];
     }
@@ -157,11 +163,41 @@ export async function listMySections(studentId: string): Promise<MySection[]> {
         classmates: section.enrollments
           .flatMap(({ students: classmate }) => (classmate ? [classmate] : []))
           .filter((classmate) => classmate.id !== studentId)
-          .map((classmate) => ({ id: classmate.id, name: classmate.name, photoPath: classmate.photo_path }))
-          .sort((a, b) => (a.name ?? '').localeCompare(b.name ?? '')),
+          .map((classmate) => ({
+            id: classmate.id,
+            name: classmate.name,
+            photoPath: classmate.photo_path,
+            alsoIn: [] as string[],
+          })),
       },
     ];
   });
+  return withFamiliarFacesFirst(mine);
+}
+
+/**
+ * Marks each Classmate with the Student's other Sections they share, and lists those familiar faces first
+ * (most shared Sections first), then everyone else by name.
+ */
+export function withFamiliarFacesFirst(sections: MySection[]): MySection[] {
+  const sectionsOf = new Map<string, MySection[]>();
+  for (const section of sections) {
+    for (const classmate of section.classmates) {
+      sectionsOf.set(classmate.id, [...(sectionsOf.get(classmate.id) ?? []), section]);
+    }
+  }
+  return sections.map((section) => ({
+    ...section,
+    classmates: section.classmates
+      .map((classmate) => ({
+        ...classmate,
+        alsoIn: (sectionsOf.get(classmate.id) ?? [])
+          .filter((other) => other.id !== section.id)
+          .sort((a, b) => termOrder(b.term.name) - termOrder(a.term.name))
+          .map((other) => `${courseCode(other.course)} · ${other.term.name}`),
+      }))
+      .sort((a, b) => b.alsoIn.length - a.alsoIn.length || (a.name ?? '').localeCompare(b.name ?? '')),
+  }));
 }
 
 /** My Sections grouped by Term, in calendar order, each Term's Sections sorted by Course. */
