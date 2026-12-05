@@ -2,6 +2,8 @@ import { useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { ScrollView } from 'react-native';
 
+import { InCommon } from '@/components/in-common';
+import { MessageStudentButton } from '@/components/message-student-button';
 import { StudentProfile } from '@/components/student-profile';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
@@ -39,7 +41,14 @@ function ProfileById({ id }: { id: string }) {
         contentInsetAdjustmentBehavior="automatic"
         contentContainerStyle={{ padding: Spacing.three, gap: Spacing.three }}>
         {student?.profile ? (
-          <StudentProfile profile={student.profile} homeCampusId={student.homeCampusId} />
+          <>
+            <StudentProfile
+              profile={student.profile}
+              homeCampusId={student.homeCampusId}
+              action={<MessageStudentButton student={student} />}
+            />
+            <InCommon studentId={student.id} />
+          </>
         ) : (
           <ThemedText>{error ?? 'Loading profile…'}</ThemedText>
         )}

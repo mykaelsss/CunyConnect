@@ -1,4 +1,5 @@
 import { SymbolView } from 'expo-symbols';
+import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { ProfilePhoto } from '@/components/profile-photo';
@@ -12,15 +13,18 @@ import { profilePhotoUrl, studentTypeLabel, type Profile } from '@/lib/students'
  * A Student's profile as anyone sees it: photo, name, major and class year, Home Campus, bio and Student Type.
  * Shown on the Profile tab for the signed-in Student, and when they tap another Student, such as a Classmate.
  * With `onEdit`, as on the signed-in Student's own profile, a pencil on the photo opens Edit profile.
+ * `action`, such as a Message button, sits right under the name and Home Campus.
  */
 export function StudentProfile({
   profile,
   homeCampusId,
   onEdit,
+  action,
 }: {
   profile: Profile;
   homeCampusId: string;
   onEdit?: () => void;
+  action?: ReactNode;
 }) {
   const theme = useTheme();
   const { state: campuses } = useCampuses();
@@ -71,6 +75,7 @@ export function StudentProfile({
             {homeCampus}
           </ThemedText>
         )}
+        {action}
       </View>
 
       {profile.bio !== '' && <ThemedText>{profile.bio}</ThemedText>}
