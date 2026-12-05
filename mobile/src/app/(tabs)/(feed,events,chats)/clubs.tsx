@@ -1,7 +1,7 @@
 import { Link, router } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
 import { useEffect, useRef, useState, type ComponentProps, type ComponentRef } from 'react';
-import { FlatList, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Alert, FlatList, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/button';
@@ -16,6 +16,7 @@ import {
   getClubDirectory,
   getClubRecommendations,
   requestToJoinClub,
+  withdrawJoinRequest,
   setClubStar,
   type ClubChoices,
   type ClubRecommendation,
@@ -34,7 +35,7 @@ const questions = [
   'What would you like to get out of joining?',
 ];
 
-type ClubTab = 'mine' | 'discover' | 'interested';
+type ClubTab = 'mine' | 'discover' | 'interested' | 'pending';
 const clubTabs: { key: ClubTab; label: string }[] = [
   { key: 'mine', label: 'My Clubs' },
   { key: 'discover', label: 'Discover' },
@@ -46,6 +47,7 @@ type ClubActions = {
   choices: ClubChoices;
   toggleStar: (clubId: string) => void;
   requestToJoin: (clubId: string) => void;
+  withdraw: (clubId: string) => void;
 };
 
 export default function ClubsScreen() {
@@ -100,7 +102,14 @@ function useClubChoices(studentId: string | null): ClubActions & { loaded: boole
     requestToJoinClub(clubId).catch(() => setChoices(change));
   }
 
-  return { choices, toggleStar, requestToJoin, loaded };
+  function withdraw(clubId: string) {
+    if (!studentId || !choices.pending.has(clubId)) return;
+    const change = toggled('pending', clubId);
+    setChoices(change);
+    withdrawJoinRequest(clubId, studentId).catch(() => setChoices(change));
+  }
+
+  return { choices, toggleStar, requestToJoin, withdraw, loaded };
 }
 
 /** A state update that adds or removes one Club from a set; applying it twice undoes it (the rollback). */
@@ -134,7 +143,10 @@ function ClubDirectory({
   useEffect(() => {
     if (actions.loaded && tab === null) setTab(actions.choices.joined.size ? 'mine' : 'discover');
   }, [actions.loaded, actions.choices.joined.size, tab]);
-  const shown = tab ?? 'discover';
+  // The Pending chip exists only while a Join Request is waiting; withdrawing the last one falls back to Discover.
+  const pendingCount = actions.choices.pending.size;
+  const shown = tab === 'pending' && !pendingCount ? 'discover' : (tab ?? 'discover');
+  const tabs = pendingCount ? [...clubTabs, { key: 'pending' as const, label: `Pending · ${pendingCount}` }] : clubTabs;
   const theme = useTheme();
   const term = shown === 'discover' ? query.trim().toLowerCase() : '';
   const filtered =
@@ -144,6 +156,8 @@ function ClubDirectory({
             ? actions.choices.joined.has(club.id)
             : shown === 'interested'
               ? actions.choices.starred.has(club.id)
+              : shown === 'pending'
+                ? actions.choices.pending.has(club.id) && !actions.choices.joined.has(club.id)
               : [club.name, ...club.categories, club.description ?? ''].some((text) =>
                   text.toLowerCase().includes(term),
                 ),
@@ -178,7 +192,7 @@ function ClubDirectory({
                 Campus clubs
               </ThemedText>
               <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
-                {clubTabs.map(({ key, label }) => {
+                {tabs.map(({ key, label }) => {
                   const selected = key === shown;
                   return (
                     <Pressable
@@ -218,7 +232,15 @@ function ClubDirectory({
               {state.status === 'loaded' && !!clubs.length && (
                 <ThemedText type="small" themeColor="textSecondary">
                   {clubs.length} {clubs.length === 1 ? 'club' : 'clubs'}
-                  {shown === 'mine' ? ' joined' : shown === 'interested' ? ' starred' : term ? ' found' : ' on your campus'}
+                  {shown === 'mine'
+                    ? ' joined'
+                    : shown === 'interested'
+                      ? ' starred'
+                      : shown === 'pending'
+                        ? ' waiting for approval'
+                        : term
+                          ? ' found'
+                          : ' on your campus'}
                 </ThemedText>
               )}
             </View>
@@ -403,7 +425,20 @@ function ClubCard({
             {officerTitle ?? 'Member'}
           </ThemedText>
         )}
-        {pending && <ClubPill label="Pending approval" color="pending" />}
+        {pending && (
+          <ClubPill
+            label="Pending approval"
+            color="pending"
+            trailing="×"
+            accessibilityLabel={`Pending approval. Withdraw your request to join ${club.name}`}
+            onPress={() =>
+              Alert.alert('Withdraw request?', `You can ask to join ${club.name} again later.`, [
+                { text: 'Keep', style: 'cancel' },
+                { text: 'Withdraw', style: 'destructive', onPress: () => actions.withdraw(club.id) },
+              ])
+            }
+          />
+        )}
         {club.reason && <ThemedText>{club.reason}</ThemedText>}
       </Pressable>
       {expanded ? (
@@ -489,11 +524,16 @@ function ClubPill({
   label,
   color,
   icon,
+  trailing,
+  accessibilityLabel,
   onPress,
 }: {
   label: string;
   color: 'accent' | 'pending';
   icon?: SymbolName;
+  /** A small mark after the label, such as × on Pending approval to withdraw. */
+  trailing?: string;
+  accessibilityLabel?: string;
   onPress?: () => void;
 }) {
   const theme = useTheme();
@@ -503,12 +543,18 @@ function ClubPill({
       <ThemedText type="smallBold" themeColor={color}>
         {label}
       </ThemedText>
+      {trailing && (
+        <ThemedText type="smallBold" themeColor={color} style={styles.trailing}>
+          {trailing}
+        </ThemedText>
+      )}
     </>
   );
   if (!onPress) return <View style={[styles.pill, { borderColor: theme[color] }]}>{content}</View>;
   return (
     <Pressable
       accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel}
       onPress={onPress}
       hitSlop={8}
       style={({ pressed }) => [styles.pill, { borderColor: theme[color], opacity: pressed ? 0.6 : 1 }]}>
@@ -558,4 +604,5 @@ const styles = StyleSheet.create({
   detailRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
   actions: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: Spacing.two },
   directoryLink: { paddingVertical: Spacing.one },
+  trailing: { fontSize: 16, lineHeight: 18, marginLeft: 2 },
 });

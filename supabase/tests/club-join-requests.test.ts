@@ -39,6 +39,21 @@ describe('Club Join Requests', () => {
     expect(data).toEqual([{ club_id: clubId, student_id: ana.id }]);
   });
 
+  it('lets a Student withdraw their own request, but not someone else\'s', async () => {
+    const dee = await newStudent();
+    const eve = await newStudent();
+    await dee.client.from('club_join_requests').insert({ club_id: clubId }).throwOnError();
+    await eve.client.from('club_join_requests').insert({ club_id: clubId }).throwOnError();
+
+    await eve.client.from('club_join_requests').delete().eq('club_id', clubId).eq('student_id', dee.id).throwOnError();
+    const left = async (s: TestStudent) =>
+      (await serviceRoleClient().from('club_join_requests').select('student_id').eq('student_id', s.id)).data;
+    expect(await left(dee)).toHaveLength(1);
+
+    await dee.client.from('club_join_requests').delete().eq('club_id', clubId).eq('student_id', dee.id).throwOnError();
+    expect(await left(dee)).toHaveLength(0);
+  });
+
   it('does not let a Student make themself a Member, or leave a Club', async () => {
     const ben = await newStudent();
     const { error: joinError } = await ben.client.from('club_members').insert({ club_id: clubId });
