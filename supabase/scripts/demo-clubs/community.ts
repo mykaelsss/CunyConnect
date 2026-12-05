@@ -13,7 +13,7 @@ export type NewStudent = {
   photoFile?: string;
 };
 
-const bmcc = (name: string) => `demo.${name.toLowerCase().replace(/[^a-z ]/g, '').trim().replace(/ +/g, '.')}@stu.bmcc.cuny.edu`;
+const bmcc = (name: string) => `demo.${name.toLowerCase().replace(/[^a-z ]/g, '').trim().replace(/ +/g, '.')}@stu-mail.bmcc.cuny.edu`;
 const student = (name: string, photo: string, major: string, classYear = 2027): NewStudent => ({
   email: bmcc(name),
   name,
@@ -22,8 +22,8 @@ const student = (name: string, photo: string, major: string, classYear = 2027): 
   classYear,
 });
 
-const mykael = 'demo.mykael.sicard@stu.bmcc.cuny.edu';
-const azim = 'demo.azim.siddiki@stu.bmcc.cuny.edu';
+const mykael = 'demo.mykael.sicard@stu-mail.bmcc.cuny.edu';
+const azim = 'demo.azim.siddiki@stu-mail.bmcc.cuny.edu';
 
 // ---- Computer Programming Club --------------------------------------------------------------------------------
 

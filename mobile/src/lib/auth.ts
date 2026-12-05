@@ -94,13 +94,13 @@ export async function signInWithPassword(email: string, password: string) {
  */
 export const canSignInAsTestStudent = __DEV__ || process.env.EXPO_PUBLIC_TEST_SIGN_IN === 'true';
 
-/** Signs in as Test Student (other.student@stu.bmcc.cuny.edu), who has a profile on BMCC. */
+/** Signs in as Test Student (other.student@stu-mail.bmcc.cuny.edu), who has a profile on BMCC. */
 export async function signInAsTestStudent() {
   if (!canSignInAsTestStudent) {
     throw new Error('Test sign-in is turned off in this build.');
   }
   // The password every seeded Student has (see supabase/seed.sql and the prod seed).
-  await signInWithPassword('other.student@stu.bmcc.cuny.edu', 'cuny-connect-local');
+  await signInWithPassword('other.student@stu-mail.bmcc.cuny.edu', 'cuny-connect-local');
 }
 
 /** Sets the signed-in Student's password, whether they are creating their first one or resetting a forgotten one. */

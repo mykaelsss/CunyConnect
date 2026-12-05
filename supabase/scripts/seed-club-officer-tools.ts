@@ -9,7 +9,7 @@
 import { clubChatId } from '../functions/_shared/club-chat.ts';
 import { serviceDatabase, streamServerClient, supabaseCredentials } from './support/environment.ts';
 
-const EMAIL = 'demo.umarbin.siddiki@stu.bmcc.cuny.edu';
+const EMAIL = 'demo.umarbin.siddiki@stu-mail.bmcc.cuny.edu';
 
 function daysFromNow(days: number, hour: number, minute = 0): string {
   const date = new Date();

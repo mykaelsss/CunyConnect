@@ -30,8 +30,8 @@ To switch back to local Supabase, put the local URL and key in `mobile/.env.loca
 New sign-ups do not work on the hosted project yet: on the free plan without a custom email provider, Supabase sends its default link email instead of the app's 6-digit code.
 Sign in with an existing account instead, each teammate as a different Student so you can message each other:
 
-- `test.student@hunter.cuny.edu` (Hunter) and `other.student@stu.bmcc.cuny.edu` (BMCC), password `cuny-connect-local`.
-- Any demo Student in `supabase/scripts/demo-chats/content.ts` (for example `demo.priya.natarajan@hunter.cuny.edu`), with the demo password Umarbin shares.
+- `test.student@stu-mail.hunter.cuny.edu` (Hunter) and `other.student@stu-mail.bmcc.cuny.edu` (BMCC), password `cuny-connect-local`.
+- Any demo Student in `supabase/scripts/demo-chats/content.ts` (for example `demo.priya.natarajan@stu-mail.hunter.cuny.edu`), with the demo password Umarbin shares.
 
 ## Changing the backend (whoever has CLI access)
 
