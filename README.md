@@ -79,6 +79,8 @@ It only appears in development builds that use local Supabase.
 
 ### Hosted Supabase
 
+The team shares one hosted project. To run the app against it, or to deploy to it, follow [docs/hosted-supabase.md](docs/hosted-supabase.md).
+
 Signing up and signing in depend on Auth settings that `supabase/config.jsonc` applies locally but a hosted project needs set by hand in the Supabase dashboard:
 
 - **Authentication > Hooks:** add a Before User Created hook that calls the Postgres function `public.check_new_student_sign_up`.
