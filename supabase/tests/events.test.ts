@@ -217,3 +217,49 @@ it('lists events on every Campus, not just past ones', async () => {
   const { data } = await bmcc.rpc('list_events').throwOnError();
   expect((data as { id: string }[]).some((event) => event.id === eventId)).toBe(true);
 });
+
+describe('campus or CUNY-wide, with an address', () => {
+  it('makes events Campus events by default, with no address', async () => {
+    const eventId = await hostEvent(host);
+    expect(await listEvent(host.client, eventId)).toMatchObject({ scope: 'campus', address: null });
+  });
+
+  it('lets the host open an event to all of CUNY and give an address for directions', async () => {
+    const { data } = await host.client
+      .from('events')
+      .insert({
+        campus_id: await campusId('HTR'),
+        title: 'CUNY-wide career fair',
+        location: 'Hunter West gym',
+        address: '695 Park Ave, New York, NY 10065',
+        scope: 'cuny',
+        starts_at: new Date(Date.now() + 24 * 3600 * 1000).toISOString(),
+      })
+      .select('id')
+      .single()
+      .throwOnError();
+    onTestFinished(async () => {
+      await serviceRoleClient().from('events').delete().eq('id', data.id).throwOnError();
+    });
+
+    const bmcc = await signInAsStudent(OTHER_SEEDED_STUDENT_EMAIL);
+    expect(await listEvent(bmcc, data.id)).toMatchObject({
+      scope: 'cuny',
+      address: '695 Park Ave, New York, NY 10065',
+    });
+
+    await host.client.from('events').update({ scope: 'campus' }).eq('id', data.id).throwOnError();
+    expect(await listEvent(host.client, data.id)).toMatchObject({ scope: 'campus' });
+  });
+
+  it('refuses a blank address', async () => {
+    const blank = await host.client.from('events').insert({
+      campus_id: await campusId('HTR'),
+      title: 'Blank address',
+      location: 'Somewhere',
+      address: '   ',
+      starts_at: new Date(Date.now() + 3600 * 1000).toISOString(),
+    });
+    expect(blank.error?.code).toBe('23514');
+  });
+});
