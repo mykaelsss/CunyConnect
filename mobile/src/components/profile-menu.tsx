@@ -56,9 +56,9 @@ function MenuContents({ onClose }: { onClose: () => void }) {
       ? campuses.campuses.find((campus) => campus.id === student.homeCampusId)?.name
       : undefined;
 
-  function open(path: '/profile' | '/settings' | '/clubs' | '/sections') {
+  function open(path: 'profile' | 'settings' | 'clubs' | 'sections') {
     onClose();
-    router.navigate(path);
+    router.navigate(`/${path}`);
   }
 
   async function onSignOut() {
@@ -100,26 +100,26 @@ function MenuContents({ onClose }: { onClose: () => void }) {
         <MenuRow
           icon={{ ios: 'person.crop.circle', android: 'account_circle', web: 'account_circle' }}
           label="My profile"
-          selected={pathname === '/profile'}
-          onPress={() => open('/profile')}
+          selected={pathname.endsWith('/profile')}
+          onPress={() => open('profile')}
         />
         <MenuRow
           icon={{ ios: 'book', android: 'menu_book', web: 'menu_book' }}
           label="My sections"
-          selected={pathname === '/sections'}
-          onPress={() => open('/sections')}
+          selected={pathname.endsWith('/sections')}
+          onPress={() => open('sections')}
         />
         <MenuRow
           icon={{ ios: 'person.3', android: 'groups', web: 'groups' }}
           label="Clubs"
-          selected={pathname === '/clubs'}
-          onPress={() => open('/clubs')}
+          selected={pathname.endsWith('/clubs')}
+          onPress={() => open('clubs')}
         />
         <MenuRow
           icon={{ ios: 'gearshape', android: 'settings', web: 'settings' }}
           label="Settings"
-          selected={pathname === '/settings'}
-          onPress={() => open('/settings')}
+          selected={pathname.endsWith('/settings')}
+          onPress={() => open('settings')}
         />
       </View>
 
