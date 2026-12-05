@@ -105,6 +105,7 @@ async function findOrCreateSection(section: DemoSection): Promise<string> {
       ? (await rows(inTerm().eq('course_id', courseId).order('class_number').limit(1)))[0]
       : undefined);
   if (existing) {
+    await fillInDetails(existing.id, section);
     return existing.id;
   }
 
@@ -122,21 +123,42 @@ async function findOrCreateSection(section: DemoSection): Promise<string> {
       .select('id'),
     'the new Section',
   );
-  if (section.meetings?.length) {
-    const { error } = await database.from('section_meetings').insert(
-      section.meetings.map((meeting) => ({
-        section_id: created,
-        days: meeting.days,
-        start_time: meeting.start,
-        end_time: meeting.end,
-        room: meeting.room,
-      })),
-    );
+  await fillInDetails(created, section);
+  return created;
+}
+
+/**
+ * Gives a Section the demo instructor and meeting times, but only where it has none, so real catalog data and
+ * earlier runs are left alone (a second run changes nothing).
+ */
+async function fillInDetails(sectionId: string, section: DemoSection): Promise<void> {
+  if (section.instructor) {
+    const { error } = await database
+      .from('sections')
+      .update({ instructor: section.instructor })
+      .eq('id', sectionId)
+      .is('instructor', null);
     if (error) {
       throw error;
     }
   }
-  return created;
+  if (section.meetings?.length) {
+    const existing = await rows(database.from('section_meetings').select('id').eq('section_id', sectionId).limit(1));
+    if (existing.length === 0) {
+      const { error } = await database.from('section_meetings').insert(
+        section.meetings.map((meeting) => ({
+          section_id: sectionId,
+          days: meeting.days,
+          start_time: meeting.start,
+          end_time: meeting.end,
+          room: meeting.room,
+        })),
+      );
+      if (error) {
+        throw error;
+      }
+    }
+  }
 }
 
 /** Inserts the row unless one with the same unique columns exists (keeping the existing one), and returns its id. */
