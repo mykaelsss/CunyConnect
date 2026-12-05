@@ -10,13 +10,13 @@ import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Fonts, MaxContentWidth, Spacing } from '@/constants/theme';
 import { useColorScheme } from '@/hooks/use-color-scheme';
-import { useSuggestedSearches, type SuggestedSearch, type SuggestionReason } from '@/hooks/use-suggested-searches';
+import { useSearchStarters, type SuggestedSearch, type SuggestionReason } from '@/hooks/use-suggested-searches';
 import { useTheme } from '@/hooks/use-theme';
 import { campusColors } from '@/lib/campus-colors';
 import { useCampuses } from '@/lib/campuses';
 import { useChatClient } from '@/lib/chat';
 import { errorMessage } from '@/lib/error-message';
-import { posterUrl, whenLabel } from '@/lib/events';
+import { posterUrl, whenLabel, type EventSummary } from '@/lib/events';
 import { postPlainText } from '@/lib/post-markdown';
 import { useSignedInStudent } from '@/lib/session';
 import {
@@ -62,8 +62,8 @@ export default function SearchTab() {
   const [recent, setRecent] = useState<string[]>(recentSearches);
   const communities = useMyCommunities();
   const student = useSignedInStudent();
-  const suggestions = useSuggestedSearches(student);
-  const tint = useCampusTint(student?.homeCampusId);
+  const starters = useSearchStarters(student);
+  const { campus, tint } = useHomeCampus(student?.homeCampusId);
   // Each search gets a number; a response for an older one is dropped, so fast typing never shows stale results.
   const latest = useRef(0);
 
@@ -184,22 +184,17 @@ export default function SearchTab() {
         keyboardDismissMode="on-drag"
         contentContainerStyle={styles.content}>
         {!term ? (
-          <>
+          <View style={styles.starters}>
             <RecentSearches
               searches={recent}
               onPick={searchFor}
               onForget={(search) => setRecent(forgetSearch(search))}
               onClear={() => setRecent(clearRecentSearches())}
             />
-            <YouMayLike suggestions={suggestions} onPick={searchFor} tint={tint} />
-            {!recent.length && !suggestions.length && (
-              <View style={styles.message}>
-                <ThemedText themeColor="textSecondary">
-                  Find people, Events, Posts, Clubs, Courses and your chats on your Campus.
-                </ThemedText>
-              </View>
-            )}
-          </>
+            <YouMayLike suggestions={starters.suggestions} onPick={searchFor} tint={tint} />
+            <Trending events={starters.trending} campusName={campus?.name} tint={tint} />
+            {!recent.length && !starters.suggestions.length && !starters.trending.length && <SearchIntro />}
+          </View>
         ) : (
           <>
             {error?.query === term && (
@@ -336,15 +331,14 @@ function RecentSearches({
 }
 
 const SUGGESTION_ICONS: Record<SuggestionReason, { name: ComponentProps<typeof SymbolView>['name']; label: string }> = {
-  trending: { name: { ios: 'flame.fill', android: 'local_fire_department', web: 'local_fire_department' }, label: 'Trending Event' },
   course: { name: { ios: 'book.closed', android: 'menu_book', web: 'menu_book' }, label: 'Your Course' },
   major: { name: { ios: 'graduationcap', android: 'school', web: 'school' }, label: 'Your major' },
   club: { name: { ios: 'person.3', android: 'groups', web: 'groups' }, label: 'Club' },
 };
 
 /**
- * "You may like", as in TikTok's search: suggested searches in two columns, each with a small icon for why it's
- * suggested. Trending Events lead, with a flame in the app's warning color.
+ * "You may like", as in TikTok's search: suggested searches in two columns, each with a small icon in the Home
+ * Campus color for why it's suggested (a Course, the Student's major, a Club).
  */
 function YouMayLike({
   suggestions,
@@ -366,7 +360,6 @@ function YouMayLike({
       <View style={styles.suggestions}>
         {suggestions.map((suggestion) => {
           const icon = SUGGESTION_ICONS[suggestion.reason];
-          const trending = suggestion.reason === 'trending';
           return (
             <Pressable
               key={suggestion.text}
@@ -374,8 +367,8 @@ function YouMayLike({
               accessibilityLabel={`Search for ${suggestion.text}, ${icon.label}`}
               onPress={() => onPick(suggestion.text)}
               style={({ pressed }) => [styles.suggestion, pressed && styles.pressed]}>
-              <SymbolView name={icon.name} size={14} tintColor={trending ? HOT : tint} />
-              <ThemedText numberOfLines={1} style={[styles.flex, trending && styles.hotText]}>
+              <SymbolView name={icon.name} size={14} tintColor={tint} />
+              <ThemedText numberOfLines={1} style={styles.flex}>
                 {suggestion.text}
               </ThemedText>
             </Pressable>
@@ -386,8 +379,74 @@ function YouMayLike({
   );
 }
 
-/** The flame on trending suggestions: a warm orange-red, readable on light and dark backgrounds. */
+/** The flame by the Trending heading: a warm orange-red, readable on light and dark backgrounds. */
 const HOT = '#F0542D';
+
+/**
+ * Trending on the Student's Campus, as TikTok ranks its trending searches: the rank in large numerals (the top three
+ * in the Home Campus color, since this really is a ranking), the Event's title, when it is and how many are going,
+ * and its poster when it has one. Tapping opens the Event.
+ */
+function Trending({ events, campusName, tint }: { events: EventSummary[]; campusName?: string; tint: string }) {
+  const theme = useTheme();
+  if (!events.length) return null;
+  return (
+    <View>
+      <View style={styles.sectionHeader}>
+        <SymbolView name={{ ios: 'flame.fill', android: 'local_fire_department', web: 'local_fire_department' }} size={16} tintColor={HOT} />
+        <ThemedText accessibilityRole="header" style={[styles.groupTitle, styles.flex]}>
+          {campusName ? `Trending at ${campusName}` : 'Trending'}
+        </ThemedText>
+      </View>
+      {events.map((event, index) => {
+        const going = event.goingCount ? `${event.goingCount} going` : null;
+        const detail = [whenLabel(event.startsAt), going].filter(Boolean).join(', ');
+        return (
+          <Pressable
+            key={event.id}
+            accessibilityRole="button"
+            accessibilityLabel={`Number ${index + 1} trending, ${event.title}, ${detail}`}
+            onPress={() => router.push({ pathname: '/event/[id]', params: { id: event.id } })}
+            style={({ pressed }) => [styles.trendRow, pressed && styles.pressed]}>
+            <ThemedText
+              style={[styles.rank, { color: index < 3 ? tint : theme.textSecondary }]}
+              accessibilityElementsHidden
+              importantForAccessibility="no">
+              {index + 1}
+            </ThemedText>
+            <View style={styles.flex}>
+              <ThemedText type="smallBold" numberOfLines={1} style={styles.rowTitle}>
+                {event.title}
+              </ThemedText>
+              <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
+                {detail}
+              </ThemedText>
+            </View>
+            {event.posterUrl && (
+              <Image source={{ uri: event.posterUrl }} style={styles.trendPoster} accessibilityIgnoresInvertColors />
+            )}
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
+/** Before anything is searched or suggested: what Search finds, as an invitation to type. */
+function SearchIntro() {
+  const theme = useTheme();
+  return (
+    <View style={styles.intro}>
+      <View style={[styles.introIcon, { backgroundColor: theme.backgroundElement }]}>
+        <SymbolView name={{ ios: 'magnifyingglass', android: 'search', web: 'search' }} size={26} tintColor={theme.textSecondary} />
+      </View>
+      <ThemedText style={styles.groupTitle}>Search your Campus</ThemedText>
+      <ThemedText type="small" themeColor="textSecondary" style={styles.introText}>
+        Find people, Events, Posts, Clubs, Courses and your chats.
+      </ThemedText>
+    </View>
+  );
+}
 
 /** The result tabs' names: TikTok's "Top" for everything, and a short name for chats. */
 const TABS: { kind: SearchKind | null; label: string }[] = [
@@ -435,12 +494,12 @@ function ResultTabs({ kind, onPick, tint }: { kind: SearchKind | null; onPick: (
  * The Home Campus's color for Search's few colored marks (the Search button, the open tab, suggestion icons):
  * its primary color in light mode, and its brighter secondary color in dark mode, where the primary is too dark.
  */
-function useCampusTint(homeCampusId: string | undefined): string {
+function useHomeCampus(homeCampusId: string | undefined) {
   const scheme = useColorScheme();
   const { state } = useCampuses();
   const campus = state.status === 'loaded' ? state.campuses.find((item) => item.id === homeCampusId) : undefined;
   const colors = campusColors(campus?.shortCode);
-  return scheme === 'dark' ? colors.secondary : colors.primary;
+  return { campus, tint: scheme === 'dark' ? colors.secondary : colors.primary };
 }
 
 function Results({
@@ -733,7 +792,14 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: Spacing.two,
   },
-  hotText: { fontWeight: '600' },
+  starters: { gap: Spacing.three },
+  sectionHeader: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, paddingTop: Spacing.three, paddingBottom: Spacing.one },
+  trendRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three, minHeight: 56, paddingVertical: Spacing.one },
+  rank: { width: 26, fontSize: 22, lineHeight: 28, fontWeight: '800', fontVariant: ['tabular-nums'], textAlign: 'center' },
+  trendPoster: { width: 44, height: 44, borderRadius: 6 },
+  intro: { alignItems: 'center', gap: Spacing.two, paddingTop: Spacing.six, paddingHorizontal: Spacing.four },
+  introIcon: { width: 64, height: 64, borderRadius: 32, alignItems: 'center', justifyContent: 'center', marginBottom: Spacing.two },
+  introText: { textAlign: 'center' },
   lead: { width: 40, height: 40, borderRadius: 10 },
   dateLead: { alignItems: 'center', justifyContent: 'center' },
   dateMonth: { fontSize: 10, lineHeight: 12, fontWeight: '600' },

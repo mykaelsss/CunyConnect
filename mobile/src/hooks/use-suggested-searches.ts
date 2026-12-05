@@ -1,25 +1,33 @@
 import { useEffect, useState } from 'react';
 
 import { getClubDirectory } from '@/lib/clubs';
-import { loadEvents, trending } from '@/lib/events';
+import { loadEvents, trending, type EventSummary } from '@/lib/events';
 import { courseCode, listMySections, termTabs } from '@/lib/sections';
 import type { Student } from '@/lib/students';
 
 /** Why a search is suggested, which also picks its icon. */
-export type SuggestionReason = 'trending' | 'course' | 'major' | 'club';
+export type SuggestionReason = 'course' | 'major' | 'club';
 
 export type SuggestedSearch = { text: string; reason: SuggestionReason };
 
-/** How many suggestions "You may like" shows. */
-const LIMIT = 8;
+/** How many suggestions "You may like" shows, and how many Events "Trending" ranks. */
+const LIMIT = 6;
+const TRENDING = 5;
+
+export type SearchStarters = {
+  /** "You may like": searches from the Student's own Courses, major and Clubs on their Campus. */
+  suggestions: SuggestedSearch[];
+  /** The Events trending on their Campus right now, most buzz first, for the ranked "Trending" list. */
+  trending: EventSummary[];
+};
 
 /**
- * Searches the Search tab suggests before the Student types, like TikTok's "You may like" (#89), all from real
- * things on their Campus: trending Events first, then their Courses this Term, their major, and a few Clubs that
- * change each day. Each source is optional: whatever loads is shown, and nothing is invented.
+ * What the Search tab shows before the Student types, like TikTok's search page (#89), all from real things on their
+ * Campus: suggested searches from their Courses this Term, their major and a few Clubs that change each day, and the
+ * Events trending now. Each source is optional: whatever loads is shown, and nothing is invented.
  */
-export function useSuggestedSearches(student: Student | null): SuggestedSearch[] {
-  const [suggestions, setSuggestions] = useState<SuggestedSearch[]>([]);
+export function useSearchStarters(student: Student | null): SearchStarters {
+  const [starters, setStarters] = useState<SearchStarters>({ suggestions: [], trending: [] });
   const studentId = student?.id;
   const campusId = student?.homeCampusId;
   const major = student?.profile?.major.trim() ?? '';
@@ -29,30 +37,30 @@ export function useSuggestedSearches(student: Student | null): SuggestedSearch[]
     let live = true;
     const now = new Date();
     void Promise.allSettled([
-      loadEvents().then((events) => trending(events, campusId).slice(0, 3).map((event) => event.title)),
+      loadEvents().then((events) => trending(events, campusId).slice(0, TRENDING)),
       listMySections(studentId).then((sections) => {
         const { tabs, openIndex } = termTabs(sections, now);
         return (tabs[openIndex]?.sections ?? []).map((section) => courseCode(section.course));
       }),
-      getClubDirectory(campusId).then((clubs) => dailyPick(clubs.map((club) => club.name), 2, now)),
+      getClubDirectory(campusId).then((clubs) => dailyPick(clubs.map((club) => club.name), 3, now)),
     ]).then(([events, courses, clubs]) => {
       if (!live) return;
       const value = <T,>(result: PromiseSettledResult<T[]>) => (result.status === 'fulfilled' ? result.value : []);
-      setSuggestions(
-        unique([
-          ...value(events).map((text) => ({ text, reason: 'trending' as const })),
-          ...value(courses).slice(0, 2).map((text) => ({ text, reason: 'course' as const })),
+      setStarters({
+        suggestions: unique([
+          ...value(courses).slice(0, 3).map((text) => ({ text, reason: 'course' as const })),
           ...(major ? [{ text: major, reason: 'major' as const }] : []),
           ...value(clubs).map((text) => ({ text, reason: 'club' as const })),
         ]).slice(0, LIMIT),
-      );
+        trending: value(events),
+      });
     });
     return () => {
       live = false;
     };
   }, [studentId, campusId, major]);
 
-  return suggestions;
+  return starters;
 }
 
 /** The same few items all day, different ones the next day, so the suggestions feel fresh without jumping around. */
