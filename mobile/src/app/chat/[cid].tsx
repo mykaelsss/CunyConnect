@@ -1,7 +1,7 @@
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
 import { useCallback, useMemo } from 'react';
-import { Platform, Pressable, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { Channel as StreamChannel } from 'stream-chat';
 import {
@@ -15,12 +15,14 @@ import {
   useChatContext,
 } from 'stream-chat-expo';
 
+import { CatchUpBar } from '@/components/catch-up-bar';
 import { ChatPhotoButton } from '@/components/chat-photo-button';
 import { MessageTranslation } from '@/components/message-translation';
 import { ProfilePhoto } from '@/components/profile-photo';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { useTheme } from '@/hooks/use-theme';
+import { useUnreadBoundary } from '@/lib/catch-up';
 import { WithChat } from '@/lib/chat';
 import { useChatAlerts } from '@/lib/chat-alerts';
 import { setChatReader, useReaderLanguage, withTranslate } from '@/lib/translate';
@@ -61,17 +63,28 @@ export default function ChatScreen() {
 
 function Conversation({ cid }: { cid: string }) {
   const { client } = useChatContext();
-  const { top } = useSafeAreaInsets();
   // A cid is "type:id", e.g. "messaging:test-chat". client.channel reuses the instance the list already loaded.
   const channel = useMemo(() => {
     const [type, id] = cid.split(':');
     return client.channel(type, id);
   }, [client, cid]);
   setChatReader(useReaderLanguage());
+  // Noted before <Channel> mounts, because opening the chat marks every message read (#63).
+  const { ready, boundary } = useUnreadBoundary(channel, client.userID);
 
   return (
     <>
       <ChatHeader channel={channel} />
+      <CatchUpBar key={cid} cid={cid} boundary={boundary} />
+      {ready ? <ConversationMessages channel={channel} /> : <ActivityIndicator style={styles.loading} />}
+    </>
+  );
+}
+
+function ConversationMessages({ channel }: { channel: StreamChannel }) {
+  const { top } = useSafeAreaInsets();
+  return (
+    <>
       <WithComponents overrides={chatComponents}>
         {/* Photos come from the system picker (ChatPhotoButton), so Stream's own picker sheet is never mounted. */}
         <Channel
@@ -161,6 +174,7 @@ function ChatHeader({ channel }: { channel: StreamChannel }) {
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
+  loading: { flex: 1 },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
