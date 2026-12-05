@@ -171,6 +171,8 @@ export type NewEvent = {
   scope: EventScope;
   startsAt: Date;
   poster: PickedPhoto | null;
+  /** The Club hosting it, when an Officer creates it from the Club Chat. The database checks they are an Officer. */
+  clubId?: string | null;
 };
 
 /** Hosts a new event on the Student's Home Campus and returns its id. */
@@ -194,6 +196,7 @@ export async function hostEvent(student: { id: string; homeCampusId: string }, e
       scope: event.scope,
       starts_at: event.startsAt.toISOString(),
       poster_path: path,
+      club_id: event.clubId ?? null,
     })
     .select('id')
     .single();

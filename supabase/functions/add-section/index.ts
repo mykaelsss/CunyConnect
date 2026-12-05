@@ -22,19 +22,9 @@ serveForStudent(async (studentId, body) => {
     throw new ServerFunctionError(403, 'You can only add Sections on your Home Campus.');
   }
 
-  const { data: inserted, error } = await database
-    .from('enrollments')
-    .upsert(
-      { student_id: studentId, section_id: sectionId, campus_id: section.campus_id },
-      { onConflict: 'student_id,section_id', ignoreDuplicates: true },
-    )
-    .select('student_id'); // returns only a newly inserted row, so we know whether this request enrolled them
-  if (error) {
-    throw error;
-  }
-
-  // Mirror the enrollment into the Section Chat on Stream (#7, docs/adr/0001). Joining again is harmless,
-  // so an already-enrolled Student who is missing from the chat gets put back in.
+  // Join the Section Chat on Stream first (#7, docs/adr/0001), then record the enrollment: enrollments can never be
+  // deleted (Sections are permanent), so a failed join must happen before there is anything to undo. Joining
+  // again is harmless, so an already-enrolled Student who is missing from the chat gets put back in.
   try {
     const [sectionForChat, studentForChat] = await Promise.all([
       loadSectionForChat(sectionId),
@@ -43,11 +33,17 @@ serveForStudent(async (studentId, body) => {
     await joinSectionChat(chat, sectionForChat, studentForChat);
   } catch (chatError) {
     console.error(chatError);
-    if (inserted?.length) {
-      // Undo the enrollment so Supabase and Stream never disagree about who is in the Section.
-      await database.from('enrollments').delete().eq('student_id', studentId).eq('section_id', sectionId);
-    }
     throw new ServerFunctionError(502, 'Could not join the Section Chat. Please try again.');
+  }
+
+  const { error } = await database
+    .from('enrollments')
+    .upsert(
+      { student_id: studentId, section_id: sectionId, campus_id: section.campus_id },
+      { onConflict: 'student_id,section_id', ignoreDuplicates: true },
+    );
+  if (error) {
+    throw error;
   }
 
   return { sectionId };

@@ -92,6 +92,14 @@ function RootNavigator() {
         />
         <Stack.Screen name="chat/[cid]" />
         <Stack.Screen
+          name="chat-details/[cid]"
+          options={{ headerShown: true, title: 'Community details', headerBackTitle: 'Community' }}
+        />
+        <Stack.Screen
+          name="chat-members/[cid]"
+          options={{ headerShown: true, title: 'Members', headerBackTitle: 'Details' }}
+        />
+        <Stack.Screen
           name="event/[id]"
           options={{ headerShown: true, title: 'Event', headerBackTitle: 'Back' }}
         />
@@ -104,9 +112,21 @@ function RootNavigator() {
           options={{ presentation: 'modal', headerShown: true, title: 'Host an event' }}
         />
         <Stack.Screen
+          name="club-announcements/[clubId]"
+          options={{ headerShown: true, title: 'Announcements', headerBackTitle: 'Details' }}
+        />
+        <Stack.Screen
+          name="club-events/[clubId]"
+          options={{ headerShown: true, title: 'Club events', headerBackTitle: 'Details' }}
+        />
+        <Stack.Screen
+          name="email-blast/[clubId]"
+          options={{ presentation: 'modal', headerShown: true, title: 'Email blast' }}
+        />
+        <Stack.Screen
           name="find-students"
           // Opens from the Chats tab; without this the back button reads "(tabs)".
-          options={{ headerShown: true, title: 'New message', headerBackTitle: 'Chats' }}
+          options={{ headerShown: true, title: 'New message', headerBackTitle: 'Communities' }}
         />
         <Stack.Screen
           name="students/[id]"

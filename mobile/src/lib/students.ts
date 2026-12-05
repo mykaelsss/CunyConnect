@@ -182,3 +182,24 @@ export async function searchStudents(query: string): Promise<StudentSearchResult
     photoPath: row.photo_path,
   }));
 }
+
+export type InCommonItem = {
+  kind: 'section' | 'club' | 'event';
+  id: string;
+  label: string;
+  detail: string | null;
+};
+
+/**
+ * What the signed-in Student shares with another Student: Sections taken together, Clubs both belong to,
+ * and Events both are Going to. The database function profile_in_common takes "me" from the session.
+ */
+export async function getInCommon(otherId: string): Promise<InCommonItem[]> {
+  const { data } = await supabase.rpc('profile_in_common', { other_id: otherId }).throwOnError();
+  return data.map((row) => ({
+    kind: row.kind as InCommonItem['kind'],
+    id: row.id,
+    label: row.label,
+    detail: row.detail,
+  }));
+}

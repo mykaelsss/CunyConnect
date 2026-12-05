@@ -34,8 +34,23 @@ export type Section = {
 /** Another Student enrolled in the same Section. */
 export type Classmate = { id: string; name: string | null; photoPath: string | null };
 
-/** A Section the signed-in Student is enrolled in, with its Course, Term and Classmates. */
-export type MySection = Section & { course: Course; term: Term; classmates: Classmate[] };
+/** A Section the signed-in Student is enrolled in, with its Course, Term, Classmates and Section Chat. */
+export type MySection = Section & {
+  course: Course;
+  term: Term;
+  classmates: Classmate[];
+  /** The Section Chat's Stream channel id, for the /chat/[cid] screen. */
+  chatCid: string;
+};
+
+/**
+ * The Section Chat's Stream channel id (cid), such as "messaging:section-bmcc-fall-2026-50000". Must match
+ * sectionChatId in supabase/functions/_shared/section-chat.ts, which names the channel when Students join.
+ */
+export function sectionChatCid(campusShortCode: string, termName: string, classNumber: number): string {
+  const term = termName.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+  return `messaging:section-${campusShortCode.toLowerCase()}-${term}-${classNumber}`;
+}
 
 const sectionColumns =
   'id, class_number, section_code, instructor, instruction_mode, section_meetings (days, start_time, end_time, room)';
@@ -139,13 +154,14 @@ export async function listMySections(studentId: string): Promise<MySection[]> {
       `sections (${sectionColumns},
          courses (id, subject, number, title),
          terms (id, name),
+         campuses (short_code),
          enrollments (students (id, name, photo_path)))`,
     )
     .eq('student_id', studentId);
   if (error) {
     throw error;
   }
-  return data.flatMap(({ sections: section }) => {
+  const mine: MySection[] = data.flatMap(({ sections: section }) => {
     if (!section) {
       return [];
     }
@@ -154,19 +170,49 @@ export async function listMySections(studentId: string): Promise<MySection[]> {
         ...toSection(section),
         course: section.courses!,
         term: section.terms!,
+        chatCid: sectionChatCid(section.campuses!.short_code, section.terms!.name, section.class_number),
         classmates: section.enrollments
           .flatMap(({ students: classmate }) => (classmate ? [classmate] : []))
           .filter((classmate) => classmate.id !== studentId)
-          .map((classmate) => ({ id: classmate.id, name: classmate.name, photoPath: classmate.photo_path }))
-          .sort((a, b) => (a.name ?? '').localeCompare(b.name ?? '')),
+          .map((classmate) => ({
+            id: classmate.id,
+            name: classmate.name,
+            photoPath: classmate.photo_path,
+          })),
       },
     ];
   });
+  return withFamiliarFacesFirst(mine);
+}
+
+/**
+ * Lists familiar faces first in each Section's Classmates: those the Student shared a Section with in a past Term
+ * (before the current one), most such Sections first. Everyone else follows by name.
+ */
+export function withFamiliarFacesFirst(sections: MySection[], today: Date = new Date()): MySection[] {
+  const now = termOrder(termNameOn(today));
+  const pastShared = new Map<string, Set<string>>();
+  for (const section of sections.filter((section) => termOrder(section.term.name) < now)) {
+    for (const classmate of section.classmates) {
+      pastShared.set(classmate.id, (pastShared.get(classmate.id) ?? new Set()).add(section.id));
+    }
+  }
+  const familiarity = (classmateId: string, sectionId: string) => {
+    const shared = pastShared.get(classmateId);
+    return shared ? shared.size - (shared.has(sectionId) ? 1 : 0) : 0;
+  };
+  return sections.map((section) => ({
+    ...section,
+    classmates: [...section.classmates].sort(
+      (a, b) =>
+        familiarity(b.id, section.id) - familiarity(a.id, section.id) || (a.name ?? '').localeCompare(b.name ?? ''),
+    ),
+  }));
 }
 
 /** My Sections grouped by Term, in calendar order, each Term's Sections sorted by Course. */
-export function groupByTerm(sections: MySection[]): { term: Term; sections: MySection[] }[] {
-  const groups = new Map<string, { term: Term; sections: MySection[] }>();
+export function groupByTerm(sections: MySection[]): TermGroup[] {
+  const groups = new Map<string, TermGroup>();
   for (const section of sections) {
     const group = groups.get(section.term.id) ?? { term: section.term, sections: [] };
     group.sections.push(section);
@@ -184,14 +230,39 @@ export function groupByTerm(sections: MySection[]): { term: Term; sections: MySe
     }));
 }
 
+export type TermGroup = { term: Term; sections: MySection[] };
+
+/**
+ * The Term a date falls in, the way CUNY's calendar splits the year: Spring runs January to May,
+ * Summer June to August, and Fall September to December. Dec 5, 2026 is in "Fall 2026".
+ */
+export function termNameOn(date: Date): string {
+  const month = date.getMonth(); // 0 = January
+  const season = month <= 4 ? 'Spring' : month <= 7 ? 'Summer' : 'Fall';
+  return `${season} ${date.getFullYear()}`;
+}
+
+export type TermTab = TermGroup & { when: 'past' | 'current' | 'next' };
+
+/**
+ * My Sections as one tab per Term in calendar order (past Terms on the left, next Term on the right), and the
+ * tab to open first: the current Term, else the nearest Term before it, else the first. A next Term only
+ * appears once the Student has registered for it, since only Terms with Sections get a tab.
+ */
+export function termTabs(sections: MySection[], today: Date = new Date()): { tabs: TermTab[]; openIndex: number } {
+  const now = termOrder(termNameOn(today));
+  const tabs = groupByTerm(sections).map((group): TermTab => {
+    const order = termOrder(group.term.name);
+    return { ...group, when: order < now ? 'past' : order === now ? 'current' : 'next' };
+  });
+  const current = tabs.findIndex((tab) => tab.when === 'current');
+  const lastPast = tabs.map((tab) => tab.when).lastIndexOf('past');
+  return { tabs, openIndex: current >= 0 ? current : Math.max(lastPast, 0) };
+}
+
 /** Enrolls the signed-in Student in a Section on their Home Campus, through the add-section server function. */
 export async function addSection(sectionId: string): Promise<void> {
   await invokeSectionFunction('add-section', sectionId, 'Could not add that Section.');
-}
-
-/** Takes the signed-in Student out of a Section, through the remove-section server function. */
-export async function removeSection(sectionId: string): Promise<void> {
-  await invokeSectionFunction('remove-section', sectionId, 'Could not remove that Section.');
 }
 
 /** Calls a server function, turning its refusal into an error whose message the app can show as-is. */
