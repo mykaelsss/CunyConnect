@@ -17,7 +17,6 @@ import {
   useWindowDimensions,
 } from 'react-native';
 import { convertTimestampToDate, type Channel as StreamChannel, type MessageResponse } from 'stream-chat';
-import { useChannelPreviewDisplayName, useChatContext } from 'stream-chat-expo';
 
 import { Button } from '@/components/button';
 import { ChoiceChip } from '@/components/choice-chip';
@@ -28,6 +27,7 @@ import { ThemedView } from '@/components/themed-view';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { WithChat } from '@/lib/chat';
+import { useChannelPreviewDisplayName, useConnectedChatClient } from '@/lib/chat-platform';
 import {
   collectShared,
   loadHistory,
@@ -79,7 +79,7 @@ export default function ChatDetailsScreen() {
 
 function ChatDetails({ cid }: { cid: string }) {
   const theme = useTheme();
-  const { client } = useChatContext();
+  const client = useConnectedChatClient();
   const { width } = useWindowDimensions();
   const channel = useMemo(() => {
     const [type, id] = cid.split(':');
@@ -853,7 +853,7 @@ function ResourceRow({
  * If Stream's search is unavailable, it falls back to the history already loaded on this screen.
  */
 function useChatSearch(
-  client: ReturnType<typeof useChatContext>['client'],
+  client: ReturnType<typeof useConnectedChatClient>,
   cid: string,
   trimmed: string,
   history: MessageResponse[] | null,
