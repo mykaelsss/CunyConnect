@@ -56,6 +56,8 @@ for (const event of DEMO_EVENTS) {
     title: event.title,
     host_label: event.hostLabel,
     location: event.location,
+    address: event.address,
+    scope: event.scope,
     description: event.description,
     starts_at: startsAt.toISOString(),
     ends_at: new Date(startsAt.getTime() + event.hours * 3600 * 1000).toISOString(),
