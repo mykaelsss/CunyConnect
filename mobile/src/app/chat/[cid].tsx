@@ -2,7 +2,7 @@ import { ProfileMenu } from '@/components/profile-menu';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
 import { useCallback, useMemo } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, View } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { Channel as StreamChannel } from 'stream-chat';
 import {
@@ -80,9 +80,9 @@ function Conversation({ cid }: { cid: string }) {
           messageActions={messageActionsWithTranslate}
           shouldRenderAttachmentPicker={false}
           // Stream's keyboard view sizes to its content, so the chat overflowed below the header; flex keeps it on screen.
-          // Its offset is where its parent starts on screen: right below the status bar, since the header is measured in.
+          // On iOS the measured frame already includes the SafeAreaView's top padding and the chat header.
           additionalKeyboardAvoidingViewProps={keyboardViewProps}
-          keyboardVerticalOffset={top}
+          keyboardVerticalOffset={Platform.OS === 'ios' ? 0 : top}
           hasCreatePoll={false}
           // The list already separates days inline; a floating copy on top only covered messages.
           hideStickyDateHeader>

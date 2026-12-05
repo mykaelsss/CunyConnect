@@ -73,19 +73,13 @@ export function ChatPhotoButton() {
       accessibilityRole="button"
       accessibilityLabel="Add photos"
       onPress={pickPhotos}
-      hitSlop={6}
-      style={({ pressed }) => [
-        styles.button,
-        { backgroundColor: theme.backgroundElement },
-        pressed && styles.pressed,
-      ]}>
-      <SymbolView name={{ ios: 'photo', android: 'image', web: 'image' }} size={20} tintColor={theme.accent} />
+      style={({ pressed }) => [styles.button, pressed && styles.pressed]}>
+      <SymbolView name={{ ios: 'photo', android: 'image', web: 'image' }} size={22} tintColor={theme.textSecondary} />
     </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
-  // The same 44pt circle and grey as the Add photo tool in the Post composer.
-  button: { alignSelf: 'flex-end', width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
+  button: { alignSelf: 'flex-end', width: 44, height: 44, marginBottom: 2, alignItems: 'center', justifyContent: 'center' },
   pressed: { opacity: 0.7 },
 });
