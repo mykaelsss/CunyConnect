@@ -73,3 +73,19 @@ DETECT_LANGUAGE_URL=https://<project-ref>.supabase.co/functions/v1/detect-messag
 ```
 
 The Stream app is shared, so its webhook points at one hosted function for everyone; never point it at a local one.
+
+## Import Clubs and enable recommendations
+
+From `supabase/`, use the production project ref from the app's Supabase URL.
+Apply the Club migration before loading the directory or deploying the function.
+
+```sh
+npx supabase db push --remote=tbisidhwsjaetkydeszd
+python3 scripts/scrape-clubs.py > /tmp/cuny-clubs.sql
+npx supabase db query --remote=tbisidhwsjaetkydeszd --file /tmp/cuny-clubs.sql
+npx supabase functions deploy recommend-clubs --remote=tbisidhwsjaetkydeszd --no-verify-jwt
+```
+
+The function verifies the Student with Supabase Auth and reads `ANTHROPIC_API_KEY` from the project's function secrets.
+It can share the secret used by Translate.
+The SQL upserts catalog entries by Campus and name and keeps existing verified meeting times.

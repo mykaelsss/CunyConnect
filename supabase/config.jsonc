@@ -485,6 +485,10 @@
     // Stream calls this one as a webhook, with no Supabase sign-in; it checks Stream's signature itself.
     "detect-message-language": {
       "verify_jwt": false
+    },
+    // The recommendation function verifies the caller with Supabase Auth.
+    "recommend-clubs": {
+      "verify_jwt": false
     }
   },
 
