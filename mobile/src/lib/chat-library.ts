@@ -1,4 +1,10 @@
-import { convertTimestampToDate, type Attachment, type MessageResponse, type StreamChat } from 'stream-chat';
+import {
+  convertTimestampToDate,
+  type Attachment,
+  type Channel,
+  type MessageResponse,
+  type StreamChat,
+} from 'stream-chat';
 
 /** A photo someone sent in a chat, for the Photos grid. */
 export type SharedPhoto = {
@@ -24,14 +30,35 @@ export type SharedResource = {
   senderName: string;
 };
 
-type MessageLike = Pick<MessageResponse, 'id' | 'text' | 'attachments' | 'created_at' | 'user' | 'type'>;
+type MessageLike = Pick<MessageResponse, 'id' | 'text' | 'attachments' | 'created_at' | 'user' | 'type'> & {
+  custom?: MessageResponse['custom'];
+};
+
+/**
+ * Marks the message that shares a Section's Course syllabus. It is a custom field on an ordinary chat message
+ * (like an extra column on a messages row), so the newest syllabus wins and no new table is needed.
+ */
+export const SYLLABUS_FIELD = 'course_syllabus';
+
+export function isSyllabusMessage(message: MessageLike): boolean {
+  const flags = message as unknown as Record<string, unknown>;
+  return (message.custom as Record<string, unknown> | undefined)?.[SYLLABUS_FIELD] === true || flags[SYLLABUS_FIELD] === true;
+}
 
 const URL_PATTERN = /https?:\/\/[^\s<>"']+/gi;
 
-/** Sorts a chat's messages into its Photos and its Resources (files and links), newest first. */
-export function collectShared(messages: MessageLike[]): { photos: SharedPhoto[]; resources: SharedResource[] } {
+/**
+ * Sorts a chat's messages into its Photos and its Resources (files and links), newest first,
+ * and picks out the newest Course syllabus, which is kept apart from Resources.
+ */
+export function collectShared(messages: MessageLike[]): {
+  photos: SharedPhoto[];
+  resources: SharedResource[];
+  syllabus: SharedResource | null;
+} {
   const photos: SharedPhoto[] = [];
   const resources: SharedResource[] = [];
+  let syllabus: SharedResource | null = null;
   // Stream's timestamps are unix nanoseconds (numbers), not ISO strings.
   const newestFirst = [...messages].sort((a, b) => Number(b.created_at ?? 0) - Number(a.created_at ?? 0));
 
@@ -43,6 +70,22 @@ export function collectShared(messages: MessageLike[]): { photos: SharedPhoto[];
       senderName: message.user?.name || 'Someone',
     };
     const linked = new Set<string>();
+
+    if (isSyllabusMessage(message)) {
+      const file = (message.attachments ?? []).findIndex((attachment) => attachment.asset_url);
+      const attachment = message.attachments?.[file];
+      if (!syllabus && attachment?.asset_url) {
+        syllabus = {
+          ...base,
+          key: `${message.id}:${file}`,
+          kind: 'file',
+          title: attachment.title || fileNameOf(attachment.asset_url),
+          url: attachment.asset_url,
+          detail: fileDetail(attachment),
+        };
+      }
+      continue;
+    }
 
     (message.attachments ?? []).forEach((attachment: Attachment, index) => {
       const key = `${message.id}:${index}`;
@@ -87,7 +130,7 @@ export function collectShared(messages: MessageLike[]): { photos: SharedPhoto[];
       resources.push({ ...base, key: `${message.id}:${url}`, kind: 'link', title: hostOf(url), url, detail: url });
     }
   }
-  return { photos, resources };
+  return { photos, resources, syllabus };
 }
 
 /**
@@ -119,6 +162,34 @@ export async function searchChat(client: StreamChat, cid: string, query: string)
     payload: { filter_conditions: { cid: { $eq: cid } }, query, limit: 50, sort: [{ field: 'created_at', direction: -1 }] },
   });
   return response.results.flatMap((result) => (result.message ? [result.message as unknown as MessageResponse] : []));
+}
+
+/** A file picked on the phone, ready to upload. */
+export type PickedFile = { uri: string; name: string; mimeType: string; size: number };
+
+/**
+ * Shares a Course syllabus in a Section Chat: uploads the file to Stream's CDN, then posts it as a message
+ * marked with SYLLABUS_FIELD, so Classmates see it in the chat and under Course syllabus in the chat's details.
+ * Returns the sent message so the details screen can show it straight away.
+ */
+export async function shareSyllabus(channel: Channel, file: PickedFile): Promise<MessageResponse> {
+  const upload = await channel.uploadFile({ file: { uri: file.uri, name: file.name, type: file.mimeType } });
+  if (!upload.file) throw new Error('Upload failed');
+  const sent = await channel.sendMessage({
+    message: {
+      text: `Course syllabus: ${file.name}`,
+      attachments: [
+        {
+          type: 'file',
+          asset_url: upload.file,
+          title: file.name,
+          custom: { mime_type: file.mimeType, ...(file.size > 0 ? { file_size: file.size } : {}) },
+        },
+      ],
+      custom: { [SYLLABUS_FIELD]: true },
+    },
+  });
+  return sent.message;
 }
 
 /**

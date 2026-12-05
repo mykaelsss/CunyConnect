@@ -1,4 +1,3 @@
-import { requireOptionalNativeModule } from 'expo';
 import * as ImagePicker from 'expo-image-picker';
 import { SymbolView } from 'expo-symbols';
 import { Alert, Linking, Pressable, StyleSheet, View } from 'react-native';
@@ -11,12 +10,7 @@ import {
 } from 'stream-chat-expo';
 
 import { useTheme } from '@/hooks/use-theme';
-
-/**
- * The file picker is native code, so it only exists in app builds made after it was added. On an older build the
- * paperclip is simply hidden instead of crashing the chat (like checking defined?(SomeGem) before using it).
- */
-const hasFilePicker = requireOptionalNativeModule('ExpoDocumentPicker') != null;
+import { hasFilePicker, pickDocuments } from '@/lib/file-picker';
 
 const commandSelector = (state: TextComposerState) => ({ command: state.command });
 
@@ -80,17 +74,9 @@ export function ChatPhotoButton() {
       Alert.alert('Too many attachments', 'Send this message before adding more files.');
       return;
     }
-    const DocumentPicker = await import('expo-document-picker');
-    const result = await DocumentPicker.getDocumentAsync({ multiple: true, copyToCacheDirectory: true });
-    if (result.canceled) return;
-
-    for (const asset of result.assets.slice(0, slots)) {
-      await uploadNewFile({
-        uri: asset.uri,
-        name: asset.name,
-        type: asset.mimeType ?? 'application/octet-stream',
-        size: asset.size ?? 0,
-      });
+    const files = await pickDocuments({ multiple: true });
+    for (const file of files.slice(0, slots)) {
+      await uploadNewFile({ uri: file.uri, name: file.name, type: file.mimeType, size: file.size });
     }
   }
 
