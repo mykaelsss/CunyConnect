@@ -7,7 +7,7 @@ export function EmailField(props: Omit<TextInputProps, 'keyboardType'>) {
   return (
     <TextField
       label="Email"
-      placeholder="first.last00@login.cuny.edu"
+      placeholder="first.last00@stu-mail.<campus>.cuny.edu"
       autoCapitalize="none"
       autoCorrect={false}
       autoComplete="email"
