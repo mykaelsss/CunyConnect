@@ -8,6 +8,7 @@ import { PostPhoto } from '@/components/post-photo';
 import { ProfilePhoto } from '@/components/profile-photo';
 import { profilePhotoUrl } from '@/lib/students';
 import { ThemedText } from '@/components/themed-text';
+import { TranslatableText } from '@/components/translatable-text';
 import { useTheme } from '@/hooks/use-theme';
 import { errorMessage } from '@/lib/error-message';
 import { chooseOption, confirmDestructive } from '@/lib/confirm';
@@ -221,12 +222,17 @@ export function PostCard({
           />
         )}
       </View>
-      {post.reported && (
+{post.reported && (
         <ThemedText type="small" themeColor="textSecondary">
           You reported this Post. Thanks for keeping CUNY Connect safe.
         </ThemedText>
       )}
-      <ThemedText style={styles.body}>{post.body}</ThemedText>
+      <TranslatableText
+        text={post.body}
+        target={{ postId: post.id }}
+        canTranslate={!isAuthor}
+        style={styles.body}
+      />
       {post.photoUrl && <PostPhoto uri={post.photoUrl} ratio={post.photoRatio} />}
       <View style={styles.actions}>
         <Pressable
@@ -282,7 +288,11 @@ export function PostCard({
                   onPress={() => openAuthor(item.author.id)}>
                   {item.author.name ?? 'Student'}
                 </ThemedText>
-                <ThemedText>{item.body}</ThemedText>
+                <TranslatableText
+                  text={item.body}
+                  target={{ commentId: item.id }}
+                  canTranslate={item.author.id !== studentId}
+                />
               </View>
               {(isAuthor || item.author.id === studentId) && (
                 <MoreButton

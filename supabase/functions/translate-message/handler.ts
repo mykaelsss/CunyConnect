@@ -1,48 +1,89 @@
-// Translate Message: the rules, with every outside service passed in, so tests can swap in fakes
+// Translate (#17): the rules, with every outside service passed in, so tests can swap in fakes
 // (the same idea as injecting a fake mailer into a Rails service object).
-import { ServerFunctionError } from '../_shared/server-function.ts';
+// One server function translates three kinds of text: a chat message (in Stream), a Post and a comment (in Supabase).
+import { ServerFunctionError, uuidField } from '../_shared/validation.ts';
 
-export type TranslateMessageServices = {
+/** What can be translated, and where its text lives. */
+export type TranslationSource =
+  | { kind: 'message'; id: string } // a Stream chat message
+  | { kind: 'post'; id: string } // a Campus Feed Post
+  | { kind: 'comment'; id: string }; // a comment on a Post
+
+export type TranslateServices = {
   /** The Student's Preferred Language, or null if they have not set one. */
   preferredLanguage(studentId: string): Promise<string | null>;
-  /** The message's text, or null if it does not exist or the Student is not in its chat. */
-  readMessage(messageId: string, studentId: string): Promise<string | null>;
+  /** The text to translate, or null if it does not exist or the Student may not read it. */
+  readText(source: TranslationSource, studentId: string): Promise<string | null>;
   /** A translation made earlier of exactly this text, or null. */
-  cachedTranslation(messageId: string, language: string, sourceText: string): Promise<string | null>;
-  rememberTranslation(messageId: string, language: string, sourceText: string, translatedText: string): Promise<void>;
+  cachedTranslation(cacheKey: string, language: string, sourceText: string): Promise<string | null>;
+  rememberTranslation(cacheKey: string, language: string, sourceText: string, translatedText: string): Promise<void>;
   /** Asks Claude. */
   translate(text: string, language: string): Promise<string>;
 };
 
 const languagePattern = /^[\p{L} ()_-]{2,40}$/u;
 
-export async function translateMessage(
-  services: TranslateMessageServices,
-  studentId: string,
-  body: Record<string, unknown>,
-): Promise<{ messageId: string; language: string; translatedText: string; cached: boolean }> {
+/** Reads which thing to translate from the request body: { messageId }, { postId } or { commentId }. */
+export function translationSource(body: Record<string, unknown>): TranslationSource {
+  if (body.postId !== undefined) {
+    return { kind: 'post', id: uuidField(body, 'postId') };
+  }
+  if (body.commentId !== undefined) {
+    return { kind: 'comment', id: uuidField(body, 'commentId') };
+  }
   const messageId = body.messageId;
   if (typeof messageId !== 'string' || messageId.length === 0 || messageId.length > 255) {
-    throw new ServerFunctionError(400, 'messageId must be a message id.');
+    throw new ServerFunctionError(400, 'Send a messageId, postId or commentId to translate.');
   }
+  return { kind: 'message', id: messageId };
+}
+
+/**
+ * The row key in the translations cache. Chat messages keep their bare Stream id (so translations
+ * cached before Posts could be translated still count); Posts and comments get a prefix so ids never collide.
+ */
+export function cacheKey(source: TranslationSource): string {
+  return source.kind === 'message' ? source.id : `${source.kind}:${source.id}`;
+}
+
+const notFound: Record<TranslationSource['kind'], string> = {
+  message: 'That message does not exist.',
+  post: 'That Post does not exist.',
+  comment: 'That comment does not exist.',
+};
+
+export async function translateText(
+  services: TranslateServices,
+  studentId: string,
+  body: Record<string, unknown>,
+): Promise<{ id: string; kind: TranslationSource['kind']; messageId?: string; language: string; translatedText: string; cached: boolean }> {
+  const source = translationSource(body);
   // The app sends the device language; a Preferred Language set on the profile wins.
   const deviceLanguage =
     typeof body.language === 'string' && languagePattern.test(body.language) ? body.language : null;
   const language = (await services.preferredLanguage(studentId)) ?? deviceLanguage ?? 'English';
 
-  const sourceText = await services.readMessage(messageId, studentId);
+  const sourceText = await services.readText(source, studentId);
   if (sourceText === null) {
-    throw new ServerFunctionError(404, 'That message does not exist.');
+    throw new ServerFunctionError(404, notFound[source.kind]);
   }
   if (sourceText.trim().length === 0) {
-    throw new ServerFunctionError(400, 'That message has no text to translate.');
+    throw new ServerFunctionError(400, 'There is no text to translate.');
   }
 
-  const cached = await services.cachedTranslation(messageId, language, sourceText);
+  const result = {
+    id: source.id,
+    kind: source.kind,
+    // The chat screen reads messageId, as it did before Posts could be translated.
+    ...(source.kind === 'message' && { messageId: source.id }),
+    language,
+  };
+  const key = cacheKey(source);
+  const cached = await services.cachedTranslation(key, language, sourceText);
   if (cached !== null) {
-    return { messageId, language, translatedText: cached, cached: true };
+    return { ...result, translatedText: cached, cached: true };
   }
   const translatedText = await services.translate(sourceText, language);
-  await services.rememberTranslation(messageId, language, sourceText, translatedText);
-  return { messageId, language, translatedText, cached: false };
+  await services.rememberTranslation(key, language, sourceText, translatedText);
+  return { ...result, translatedText, cached: false };
 }
