@@ -1,5 +1,6 @@
 import { StyleSheet, View } from 'react-native';
 
+import { PostBody } from '@/components/post-body';
 import { ThemedText } from '@/components/themed-text';
 import { useTheme } from '@/hooks/use-theme';
 import type { Translation } from '@/lib/translate';
@@ -8,8 +9,11 @@ import type { Translation } from '@/lib/translate';
 export function TranslationBlock({
   translation,
   bubble,
+  markdown = false,
 }: {
   translation: Translation;
+  /** True for a Post's translation, which keeps the Post's Markdown formatting (#84). */
+  markdown?: boolean;
   bubble?: 'incoming' | 'outgoing';
 }) {
   const theme = useTheme();
@@ -43,9 +47,13 @@ export function TranslationBlock({
           <ThemedText type="small" themeColor={labelColor}>
             Translated
           </ThemedText>
-          <ThemedText themeColor={outgoing ? 'onAccent' : 'text'} style={styles.text}>
-            {translation.text}
-          </ThemedText>
+          {markdown ? (
+            <PostBody markdown={translation.text} size="translation" />
+          ) : (
+            <ThemedText themeColor={outgoing ? 'onAccent' : 'text'} style={styles.text}>
+              {translation.text}
+            </ThemedText>
+          )}
         </>
       )}
     </View>

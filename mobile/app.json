@@ -44,7 +44,8 @@
       ],
       "expo-image",
       "expo-sqlite",
-      "stream-chat-expo"
+      "stream-chat-expo",
+      "expo-web-browser"
     ],
     "experiments": {
       "typedRoutes": true,

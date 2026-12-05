@@ -231,6 +231,7 @@ export function PostCard({
         text={post.body}
         target={{ postId: post.id }}
         canTranslate={!isAuthor}
+        markdown
         style={styles.body}
       />
       {post.photoUrl && <PostPhoto uri={post.photoUrl} ratio={post.photoRatio} />}

@@ -55,6 +55,16 @@ describe('Translate', () => {
     expect(fake.reads[0]).toEqual({ kind: 'post', id: postId });
   });
 
+  it('hands a formatted Post to the translator exactly as written, and keeps its formatting (#84)', async () => {
+    const body = 'Study group **tonight**:\n\n- bring *notes*\n- [sign up](https://forms.example.edu/study)';
+    const fake = fakeServices({ [`post:${postId}`]: body }, 'Spanish');
+
+    const result = await translateText(fake.services, studentId, { postId });
+
+    expect(fake.claudeCalls).toEqual([body]);
+    expect(result.translatedText).toBe(`[Spanish] ${body}`);
+  });
+
   it('translates a comment into the device language when no Preferred Language is set', async () => {
     const fake = fakeServices({ [`comment:${commentId}`]: 'See you in the library' });
 
