@@ -1,28 +1,22 @@
-// @CUNYConnect (#64): a Student mentions the Assistant in a Section Chat and it replies in that chat.
-// The rules, with every outside service passed in, so tests can swap in fakes.
-// Everyone in the chat reads the reply, so it may use only what every member can already see (ADR 0003):
-// the chat's recent messages, the Section's details, and the Campus's Clubs and Events. Never a Schedule.
+// The Assistant answering a Student, with every outside service passed in, so tests can swap in fakes.
+// Two places to ask it:
+// - @CUNYConnect in a Section Chat (#64). Everyone in the chat reads the reply, so it may use only what every member
+//   can already see (ADR 0003): the chat's recent messages, the Section's details, and the Campus's Clubs and Events.
+// - The Student's own Assistant Chat (#65), which may also use their Sections and Schedule, but never reads their
+//   Section Chats or Direct Messages.
+import { ASSISTANT, assistantChatCid, type AssistantPost } from '../_shared/assistant.ts';
 import { ServerFunctionError } from '../_shared/validation.ts';
 
+export { ASSISTANT } from '../_shared/assistant.ts';
+
 export const assistantSettings = {
-  /** How many of the chat's latest messages the Assistant reads, the question included. */
+  /** How many of the chat's latest messages the Assistant reads, the question included, in either chat. */
   recentMessages: 30,
   /** Questions each Student may ask the Assistant a day, shared with the Assistant Chat. */
   dailyQuestions: 20,
   /** How often the chat is told again that CUNYConnect is typing. Stream hides the indicator 7 seconds after the last one. */
   typingEveryMs: 3_000,
 };
-
-/** The Stream user the Assistant posts as. Students see it as CUNYConnect. */
-export const ASSISTANT = { id: 'cuny-connect-assistant', name: 'CUNYConnect' };
-
-/** Where the Assistant's profile picture lives: public app-images bucket, file in supabase/storage/app-images. */
-export const ASSISTANT_IMAGE_PATH = 'app-images/cuny-connect-assistant.png';
-
-/** The Assistant as Stream should show it, with its picture loaded from the Supabase URL the app reaches. */
-export function assistantChatUser(storageUrl: string) {
-  return { ...ASSISTANT, image: `${storageUrl}/storage/v1/object/public/${ASSISTANT_IMAGE_PATH}` };
-}
 
 /** "@CUNYConnect" as its own word, not inside an email address such as help@CUNYConnect.edu. */
 const mentionPattern = /(?<![\w@.])@cunyconnect(?![\w@])/i;
@@ -58,6 +52,12 @@ export type SectionDetails = {
   meetings: { days: string[]; startTime: string; endTime: string; room: string | null }[];
 };
 
+/** One of the Student's Sections, with its meeting times. */
+export type ScheduleSection = Omit<SectionDetails, 'campusId' | 'campusName'>;
+
+/** The Student's Sections in every Term, on their Home Campus. Only ever shown to that Student. */
+export type StudentSchedule = { campusId: string; campusName: string; sections: ScheduleSection[] };
+
 export type ClubInfo = { name: string; categories: string[]; meetingMode: string | null; description: string };
 
 export type EventInfo = {
@@ -79,12 +79,30 @@ export type AssistantQuestion = {
   events: EventInfo[];
 };
 
+/**
+ * Everything Claude gets for a question answered privately, in the Student's Assistant Chat.
+ * Their own information, and nothing about any other Student.
+ */
+export type PrivateQuestion = {
+  studentName: string;
+  question: string;
+  /** The Section Chat the question was asked in, such as "PSYCH 10000 · Introduction to Psychology", or null. */
+  askedIn: string | null;
+  /** The Assistant Chat's recent messages, the Student's and CUNYConnect's. */
+  messages: { from: string; at: string; text: string }[];
+  schedule: StudentSchedule;
+  clubs: ClubInfo[];
+  events: EventInfo[];
+};
+
 export type AssistantServices = {
   readMessage(messageId: string): Promise<ChatMessage | null>;
   /** The Section a Section Chat belongs to, or null when the Student is not enrolled in it. */
   sectionForChat(cid: string, studentId: string): Promise<SectionDetails | null>;
-  /** Up to `limit` messages of a chat, oldest first, ending with the message `upToMessageId`. */
-  recentMessages(cid: string, upToMessageId: string, limit: number): Promise<ChatMessage[]>;
+  /** Up to `limit` messages of a chat, oldest first, ending with the message `upToMessageId`, or the latest when null. */
+  recentMessages(cid: string, upToMessageId: string | null, limit: number): Promise<ChatMessage[]>;
+  /** The Student's Sections and Schedule, or null when they are not a Student. */
+  studentSchedule(studentId: string): Promise<StudentSchedule | null>;
   blockedStudentIds(studentId: string): Promise<string[]>;
   campusClubs(campusId: string): Promise<ClubInfo[]>;
   /** Upcoming Events for Students of this Campus: its own and CUNY-wide ones. */
@@ -93,12 +111,18 @@ export type AssistantServices = {
   startAnswer(messageId: string, studentId: string): Promise<boolean>;
   /** Lets a mention be answered again, after a reply that could not be made. */
   forgetAnswer(messageId: string): Promise<void>;
+  /** Notes which Assistant Chat message privately answers a Section Chat question, so it can be shared once. */
+  recordPrivateAnswer(questionMessageId: string, answerMessageId: string, sectionCid: string): Promise<void>;
+  /** Makes sure the Student has their Assistant Chat, and answers its cid. */
+  openAssistantChat(studentId: string): Promise<string>;
   /** Uses up one of today's questions, or answers false when none are left. */
   claimQuestion(studentId: string, dailyLimit: number): Promise<boolean>;
   releaseQuestion(studentId: string): Promise<void>;
-  /** Asks Claude. */
-  answer(question: AssistantQuestion): Promise<string>;
-  postReply(reply: { cid: string; text: string; quotedMessageId: string; mentionedId: string }): Promise<void>;
+  /** Asks Claude, with only what the Section Chat's members can see. It also says whether the question needs the asker's own information. */
+  answerInSection(question: AssistantQuestion): Promise<{ needsOwnInformation: boolean; text: string }>;
+  /** Asks Claude, with the Student's own information, for their Assistant Chat. */
+  answerPrivately(question: PrivateQuestion): Promise<string>;
+  postMessage(post: AssistantPost): Promise<void>;
   /** Shows, or stops showing, "CUNYConnect is typing" to everyone in the chat. */
   typing(cid: string, typing: boolean): Promise<void>;
 };
@@ -128,7 +152,7 @@ const readableTypes = new Set(['regular', 'reply']);
 /** Section Chats only: Direct Messages start with "dm-" and Club chats with "club-". */
 const sectionChatPattern = /^messaging:section-/;
 
-export type AskResult = { status: 'answered' | 'already-answered' | 'ignored' };
+export type AskResult = { status: 'answered' | 'answered-privately' | 'already-answered' | 'ignored' };
 
 export async function askAssistant(
   services: AssistantServices,
@@ -137,7 +161,7 @@ export async function askAssistant(
 ): Promise<AskResult> {
   const messageId = body.messageId;
   if (typeof messageId !== 'string' || !/^[\w-]{1,255}$/.test(messageId)) {
-    throw new ServerFunctionError(400, 'Send the messageId of the message that mentions @CUNYConnect.');
+    throw new ServerFunctionError(400, 'Send the messageId of the message that asks CUNYConnect.');
   }
   const question = await services.readMessage(messageId);
   if (!question) {
@@ -148,22 +172,27 @@ export async function askAssistant(
   if (question.authorId !== studentId) {
     throw new ServerFunctionError(403, 'You can only ask about your own message.');
   }
-  // A question is a message in the main chat. Thread replies ("reply") are not, since the answer goes to the main chat.
-  if (
-    !sectionChatPattern.test(question.cid) ||
-    question.type !== 'regular' ||
-    !mentionsAssistant(question.text)
-  ) {
+  // A question is a text message in the main chat. Thread replies ("reply") are not, since the answer goes to the main chat.
+  if (question.type !== 'regular' || !question.text.trim()) {
     return { status: 'ignored' };
   }
-  const section = await services.sectionForChat(question.cid, studentId);
-  if (!section) {
-    throw new ServerFunctionError(403, 'You are not in that Section Chat.');
+  if (question.cid === assistantChatCid(studentId)) {
+    return answerInAssistantChat(services, studentId, question);
   }
+  if (sectionChatPattern.test(question.cid) && mentionsAssistant(question.text)) {
+    return answerMention(services, studentId, question);
+  }
+  return { status: 'ignored' };
+}
 
-  // Marked first, so a second call for the same mention never spends a question or posts a second reply.
+/**
+ * Marks a question as being answered and uses up one of today's questions.
+ * Answers false when the question was already answered; throws at the daily limit.
+ */
+async function startQuestion(services: AssistantServices, studentId: string, messageId: string): Promise<boolean> {
+  // Marked first, so a second call for the same question never spends a question or posts a second reply.
   if (!(await services.startAnswer(messageId, studentId))) {
-    return { status: 'already-answered' };
+    return false;
   }
   if (!(await services.claimQuestion(studentId, assistantSettings.dailyQuestions))) {
     await services.forgetAnswer(messageId);
@@ -172,42 +201,163 @@ export async function askAssistant(
       `You have asked CUNYConnect ${assistantSettings.dailyQuestions} questions today, the most for one day. You can ask more tomorrow.`,
     );
   }
+  return true;
+}
 
+/** Gives back the question and lets it be asked again, after an answer that could not be made. */
+function undoQuestion(services: AssistantServices, studentId: string, messageId: string) {
+  return Promise.all([services.releaseQuestion(studentId), services.forgetAnswer(messageId)]);
+}
+
+/** The chat messages Claude reads: text Students (or CUNYConnect) wrote, from no one the asker blocked. */
+function readable(messages: ChatMessage[], blockedIds: Set<string> = new Set()) {
+  return messages
+    .filter(
+      (message) =>
+        readableTypes.has(message.type) && message.text.trim().length > 0 && !blockedIds.has(message.authorId),
+    )
+    .map((message) => ({ from: message.authorName, at: message.createdAt, text: message.text }));
+}
+
+/**
+ * What Claude gets to answer a Student privately: their Assistant Chat, ending with `upToMessageId` (or its latest
+ * message), their Schedule, and their Home Campus's Clubs and Events. Never a Section Chat or Direct Message.
+ */
+async function privateQuestion(
+  services: AssistantServices,
+  studentId: string,
+  question: ChatMessage,
+  askedIn: string | null,
+  upToMessageId: string | null,
+): Promise<PrivateQuestion> {
+  const schedule = await services.studentSchedule(studentId);
+  if (!schedule) {
+    throw new ServerFunctionError(403, 'Only Students can ask CUNYConnect.');
+  }
+  const [recent, clubs, events] = await Promise.all([
+    services.recentMessages(assistantChatCid(studentId), upToMessageId, assistantSettings.recentMessages),
+    services.campusClubs(schedule.campusId),
+    services.campusEvents(schedule.campusId),
+  ]);
+  return {
+    studentName: question.authorName,
+    question: question.text,
+    askedIn,
+    messages: readable(recent),
+    schedule,
+    clubs,
+    events,
+  };
+}
+
+/** A question the Student asked in their own Assistant Chat, answered there. */
+async function answerInAssistantChat(
+  services: AssistantServices,
+  studentId: string,
+  question: ChatMessage,
+): Promise<AskResult> {
+  if (!(await startQuestion(services, studentId, question.id))) {
+    return { status: 'already-answered' };
+  }
   const stopTyping = showTyping(services, question.cid);
   try {
-    const [recent, blocked, clubs, events] = await Promise.all([
-      services.recentMessages(question.cid, messageId, assistantSettings.recentMessages),
-      services.blockedStudentIds(studentId),
-      services.campusClubs(section.campusId),
-      services.campusEvents(section.campusId),
+    const [answer] = await Promise.all([
+      privateQuestion(services, studentId, question, null, question.id).then((q) => services.answerPrivately(q)),
+      // Makes sure only the Student and CUNYConnect are in the chat before anything private goes into it.
+      services.openAssistantChat(studentId),
     ]);
-    const blockedIds = new Set(blocked);
-    const messages = recent
-      .filter(
-        (message) =>
-          readableTypes.has(message.type) && message.text.trim().length > 0 && !blockedIds.has(message.authorId),
-      )
-      .map((message) => ({ from: message.authorName, at: message.createdAt, text: message.text }));
-
-    const answer = await services.answer({
-      askerName: question.authorName,
-      question: question.text,
-      messages,
-      section,
-      clubs,
-      events,
-    });
-    await services.postReply({
-      cid: question.cid,
-      text: `@${question.authorName} ${answer}`,
-      quotedMessageId: messageId,
-      mentionedId: studentId,
-    });
+    await services.postMessage({ cid: question.cid, text: answer });
   } catch (error) {
-    await Promise.all([services.releaseQuestion(studentId), services.forgetAnswer(messageId)]);
+    await undoQuestion(services, studentId, question.id);
     throw error;
   } finally {
     await stopTyping();
   }
   return { status: 'answered' };
+}
+
+/** @CUNYConnect in a Section Chat: answered in the chat, with only what every member can see. */
+async function answerMention(services: AssistantServices, studentId: string, question: ChatMessage): Promise<AskResult> {
+  const section = await services.sectionForChat(question.cid, studentId);
+  if (!section) {
+    throw new ServerFunctionError(403, 'You are not in that Section Chat.');
+  }
+  if (!(await startQuestion(services, studentId, question.id))) {
+    return { status: 'already-answered' };
+  }
+
+  /** Claude's note, in the language of the question, that the answer was sent privately. */
+  let note: string;
+  const stopTyping = showTyping(services, question.cid);
+  try {
+    const [recent, blocked, clubs, events] = await Promise.all([
+      services.recentMessages(question.cid, question.id, assistantSettings.recentMessages),
+      services.blockedStudentIds(studentId),
+      services.campusClubs(section.campusId),
+      services.campusEvents(section.campusId),
+    ]);
+    const answer = await services.answerInSection({
+      askerName: question.authorName,
+      question: question.text,
+      messages: readable(recent, new Set(blocked)),
+      section,
+      clubs,
+      events,
+    });
+    if (!answer.needsOwnInformation) {
+      await services.postMessage({
+        cid: question.cid,
+        text: `@${question.authorName} ${answer.text}`,
+        quotedMessageId: question.id,
+        mentionedId: studentId,
+      });
+      return { status: 'answered' };
+    }
+    await answerPrivatelyFromSection(services, studentId, question, section);
+    note = answer.text;
+  } catch (error) {
+    await undoQuestion(services, studentId, question.id);
+    throw error;
+  } finally {
+    await stopTyping();
+  }
+
+  // The answer is in the Assistant Chat now, so a failed note never takes it back or spends another question.
+  await services
+    .postMessage({
+      cid: question.cid,
+      text: `@${question.authorName} ${note}`,
+      quotedMessageId: question.id,
+      mentionedId: studentId,
+      // The app shows a link under it, which opens the reader's own Assistant Chat, whoever taps it.
+      data: { sent_privately_to: studentId },
+    })
+    .catch((error) => console.error('Could not tell the Section Chat the answer was sent privately:', error));
+  return { status: 'answered-privately' };
+}
+
+/**
+ * Answers a Section Chat question that needs the asker's own information in their Assistant Chat instead (ADR 0003),
+ * where they can read it first and choose to share it.
+ */
+async function answerPrivatelyFromSection(
+  services: AssistantServices,
+  studentId: string,
+  question: ChatMessage,
+  section: SectionDetails,
+) {
+  const [answer, cid] = await Promise.all([
+    privateQuestion(services, studentId, question, section.course, null).then((q) => services.answerPrivately(q)),
+    services.openAssistantChat(studentId),
+  ]);
+  // Its id is chosen here and recorded before posting, so a posted answer can always be shared.
+  const answerMessageId = crypto.randomUUID();
+  await services.recordPrivateAnswer(question.id, answerMessageId, question.cid);
+  await services.postMessage({
+    id: answerMessageId,
+    cid,
+    text: answer,
+    // The app shows where it was asked above the answer, and offers Share to chat.
+    data: { asked_in: { cid: question.cid, name: section.course, question: question.text } },
+  });
 }

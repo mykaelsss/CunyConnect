@@ -43,6 +43,8 @@ function streamOrSkip(): ChatAdapter {
     getOrCreateChannel: async (id) => (await skip(), `messaging:${id}`),
     addMembers: skip,
     removeMembers: skip,
+    channelInfo: async () => null,
+    deleteChannel: skip,
     blockedUserIds: async () => [],
   };
 }

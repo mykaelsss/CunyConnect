@@ -1,3 +1,4 @@
+import { openAssistantChat } from "../_shared/assistant.ts";
 import type { ChatAdapter } from "../_shared/chat.ts";
 import { chatUserFor, type FindStudent } from "../_shared/chat-students.ts";
 
@@ -25,6 +26,11 @@ export async function handleGetChatToken(req: Request, deps: GetChatTokenDeps): 
   if (!student) return Response.json({ error: "only Students can chat" }, { status: 403 });
 
   await deps.chat.upsertUser(chatUserFor(student, deps.storageUrl)); // make sure Stream knows them, as they are now
+  // Every Student has one Assistant Chat in their Chats list (#65), made here the first time they connect.
+  // If Stream fails here the rest of chat still works, and the next connect (or question) makes it.
+  await openAssistantChat(deps.chat, deps.storageUrl, user.id).catch((error) =>
+    console.error("Could not open the Assistant Chat:", error)
+  );
   const token = await deps.chat.createToken(user.id);                // sign their chat pass
   return Response.json({ token });                                   // like res.json({ token })
 }

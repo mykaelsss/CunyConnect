@@ -25,14 +25,17 @@ import {
   useChatContext,
 } from "stream-chat-expo";
 
+import {
+  AssistantMessageBottom,
+  AssistantMessageTop,
+} from "@/components/assistant-message";
 import { CatchUpBar } from "@/components/catch-up-bar";
 import { ChatPhotoButton } from "@/components/chat-photo-button";
-import { MessageTranslation } from "@/components/message-translation";
 import { ProfilePhoto } from "@/components/profile-photo";
 import { ThemedText } from "@/components/themed-text";
 import { ThemedView } from "@/components/themed-view";
 import { useTheme } from "@/hooks/use-theme";
-import { useAssistantMentions } from "@/lib/assistant";
+import { isAssistantChat, useAssistantQuestions } from "@/lib/assistant";
 import { useUnreadBoundary } from "@/lib/catch-up";
 import { WithChat } from "@/lib/chat";
 import { useChatAlerts } from "@/lib/chat-alerts";
@@ -56,11 +59,18 @@ const messageActionsWithTranslate = withTranslate(messageActions);
 
 /**
  * Stream reads these once, so they are defined once: left of the text box there is only the photo button,
- * and under each message's text, inside its bubble, its translation.
+ * and inside each message's bubble, its translation and what CUNYConnect's messages offer (#65).
  */
 const chatComponents = {
   MessageComposerLeadingView: ChatPhotoButton,
-  MessageContentBottomView: MessageTranslation,
+  MessageContentTopView: AssistantMessageTop,
+  MessageContentBottomView: AssistantMessageBottom,
+};
+
+/** The Assistant Chat is text only, so it has no photo button. */
+const assistantChatComponents = {
+  ...chatComponents,
+  MessageComposerLeadingView: () => null,
 };
 
 const keyboardViewProps = { style: { flex: 1 } };
@@ -96,8 +106,10 @@ function Conversation({ cid }: { cid: string }) {
     return client.channel(type, id);
   }, [client, cid]);
   setChatReader(useReaderLanguage());
-  // @CUNYConnect in a Section Chat (#64): the Student's own mentions are sent to the Assistant to answer.
-  useAssistantMentions(channel, client.userID);
+  // The Student's own questions go to CUNYConnect: @CUNYConnect in a Section Chat (#64), anything in their Assistant
+  // Chat (#65).
+  useAssistantQuestions(channel, client.userID);
+  const assistantChat = isAssistantChat(channel.id);
   // Noted before <Channel> mounts, because opening the chat marks every message read (#63).
   const { ready, boundary } = useUnreadBoundary(channel, client.userID);
   // In a Club Chat, Officers also get Tag as announcement / Remove announcement in the long-press menu.
@@ -173,9 +185,18 @@ function Conversation({ cid }: { cid: string }) {
   return (
     <>
       <ChatHeader channel={channel} />
-      <CatchUpBar key={cid} cid={cid} boundary={boundary} />
+      {/* A one-to-one chat with CUNYConnect has nothing to catch up on. */}
+      {!assistantChat && (
+        <CatchUpBar key={cid} cid={cid} boundary={boundary} />
+      )}
       {ready ? (
-        <ConversationMessages channel={channel} actions={actions} />
+        <ConversationMessages
+          channel={channel}
+          actions={actions}
+          components={
+            assistantChat ? assistantChatComponents : chatComponents
+          }
+        />
       ) : (
         <ActivityIndicator style={styles.loading} />
       )}
@@ -186,14 +207,16 @@ function Conversation({ cid }: { cid: string }) {
 function ConversationMessages({
   channel,
   actions,
+  components,
 }: {
   channel: StreamChannel;
   actions: typeof messageActionsWithTranslate;
+  components: typeof chatComponents;
 }) {
   const { top } = useSafeAreaInsets();
   return (
     <>
-      <WithComponents overrides={chatComponents}>
+      <WithComponents overrides={components}>
         {/* Photos come from the system picker (ChatPhotoButton), so Stream's own picker sheet is never mounted. */}
         <Channel
           channel={channel}
@@ -217,7 +240,7 @@ function ConversationMessages({
 
 /**
  * Back, then who the chat is with: the other Student's photo and name in a Direct Message (tap for their profile),
- * or the Section Chat's name and how many Students are in it.
+ * CUNYConnect in the Assistant Chat, or the Section Chat's name and how many Students are in it.
  */
 function ChatHeader({ channel }: { channel: StreamChannel }) {
   const theme = useTheme();
@@ -238,7 +261,15 @@ function ChatHeader({ channel }: { channel: StreamChannel }) {
   const memberCount =
     channel.data?.member_count ?? Object.keys(members ?? {}).length;
 
-  const who = directMessageWith ? (
+  const who = isAssistantChat(channel.id) ? (
+    // Just the two of them, so there are no details or members to show.
+    <View style={styles.who} accessible accessibilityLabel={title}>
+      <ProfilePhoto uri={channelImage(channel)} size={36} />
+      <ThemedText type="smallBold" numberOfLines={1} style={styles.title}>
+        {title}
+      </ThemedText>
+    </View>
+  ) : directMessageWith ? (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={`${title}, view profile`}
