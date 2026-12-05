@@ -21,6 +21,7 @@ import { ProfilePhoto } from '@/components/profile-photo';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { useTheme } from '@/hooks/use-theme';
+import { useAssistantMentions } from '@/lib/assistant';
 import { WithChat } from '@/lib/chat';
 import { useChatAlerts } from '@/lib/chat-alerts';
 import {
@@ -80,6 +81,8 @@ function Conversation({ cid }: { cid: string }) {
     return client.channel(type, id);
   }, [client, cid]);
   setChatReader(useReaderLanguage());
+  // @CUNYConnect in a Section Chat (#64): the Student's own mentions are sent to the Assistant to answer.
+  useAssistantMentions(channel, client.userID);
   // In a Club Chat, Officers also get Tag as announcement / Remove announcement in the long-press menu.
   // The database refuses anyone else, so this only decides what to show.
   const clubId = clubIdFromCid(cid);
