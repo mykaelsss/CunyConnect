@@ -11,15 +11,15 @@ export default function TabsLayout() {
       backgroundColor={theme.background}
       indicatorColor={theme.backgroundElement}
       labelStyle={{ selected: { color: theme.text } }}>
-      <NativeTabs.Trigger name="feed">
+      <NativeTabs.Trigger name="(feed)">
         <NativeTabs.Trigger.Label>Campus Feed</NativeTabs.Trigger.Label>
         <NativeTabs.Trigger.Icon sf={{ default: 'house', selected: 'house.fill' }} md="home" />
       </NativeTabs.Trigger>
-      <NativeTabs.Trigger name="events">
+      <NativeTabs.Trigger name="(events)">
         <NativeTabs.Trigger.Label>Events</NativeTabs.Trigger.Label>
         <NativeTabs.Trigger.Icon sf={{ default: 'calendar', selected: 'calendar' }} md="event" />
       </NativeTabs.Trigger>
-      <NativeTabs.Trigger name="chats">
+      <NativeTabs.Trigger name="(chats)">
         <NativeTabs.Trigger.Label>Chats</NativeTabs.Trigger.Label>
         <NativeTabs.Trigger.Icon
           sf={{ default: 'bubble.left.and.bubble.right', selected: 'bubble.left.and.bubble.right.fill' }}

@@ -61,8 +61,10 @@ function MyChannels() {
     };
   }, [client, paginator]);
 
-  // Coming back to this tab reloads the list, so a Section Chat joined from My Sections shows up without a pull to refresh.
+  // Coming back to this tab refreshes the list, so a Section Chat joined from My Sections shows up without a pull to refresh.
   // Stream's added-to-channel event alone does not reliably add it.
+  // A background refresh (keepPreviousItems + silent), not reload(): reload() empties the list first, which flashed
+  // blank on every switch to this tab. This re-queries the first page while the current channels stay on screen.
   const firstFocus = useRef(true);
   useFocusEffect(
     useCallback(() => {
@@ -70,7 +72,7 @@ function MyChannels() {
         firstFocus.current = false;
         return;
       }
-      void paginator.reload();
+      void paginator.executeQuery({ reset: 'yes', keepPreviousItems: true, silent: true });
     }, [paginator]),
   );
 
