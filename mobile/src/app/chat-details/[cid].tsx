@@ -437,7 +437,7 @@ function ClubPanel({
       )}
       {officer && (
         <ThemedText type="small" themeColor="textSecondary">
-          You’re {role?.officerTitle}. Long-press a message in the chat to tag it as an announcement.
+          You’re {role?.officerTitle}. Long-press a message in the chat to pin it as an announcement.
         </ThemedText>
       )}
 

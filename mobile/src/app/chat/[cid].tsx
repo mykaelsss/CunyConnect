@@ -1,6 +1,6 @@
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
-import { useCallback, useMemo } from 'react';
+import { useCallback, useEffect, useMemo, useRef } from 'react';
 import { Alert, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { Channel as StreamChannel } from 'stream-chat';
@@ -86,33 +86,39 @@ function Conversation({ cid }: { cid: string }) {
   const officer = Boolean(useClubRole(clubId)?.officerTitle);
   const { ids: announcementIds, refresh: refreshAnnouncements } = useAnnouncementIds(clubId);
   useFocusEffect(refreshAnnouncements);
-  const actions = useMemo(() => {
-    if (!clubId || !officer) return messageActionsWithTranslate;
-    return (params: Parameters<typeof messageActionsWithTranslate>[0]) => {
-      const list = messageActionsWithTranslate(params);
-      const { message } = params;
-      if (
-        !message.text?.trim() ||
-        message.type === 'deleted' ||
-        message.status === 'failed' ||
-        message.status === 'sending'
-      ) {
-        return list;
-      }
-      const tagged = announcementIds.has(message.id);
-      list.unshift({
-        actionType: tagged ? 'removeAnnouncement' : 'tagAnnouncement',
-        title: tagged ? 'Remove announcement' : 'Tag as announcement',
-        type: 'standard',
-        action: () => {
-          (tagged ? untagAnnouncement(clubId, message.id) : tagAnnouncement(clubId, message))
-            .then(refreshAnnouncements)
-            .catch(() => Alert.alert("Couldn't save that", 'Check your connection and try again.'));
-        },
-      });
-      return list;
-    };
+  // Stream reads messageActions once, when the chat mounts, before the officer role has loaded. So the menu function
+  // stays the same and reads the latest role and Announcements from a ref each time a message is long-pressed.
+  const latest = useRef({ clubId, officer, announcementIds, refreshAnnouncements });
+  useEffect(() => {
+    latest.current = { clubId, officer, announcementIds, refreshAnnouncements };
   }, [clubId, officer, announcementIds, refreshAnnouncements]);
+  const actions = useCallback((params: Parameters<typeof messageActionsWithTranslate>[0]) => {
+    const list = messageActionsWithTranslate(params);
+    const { clubId: club, officer: isOfficer, announcementIds: pinned, refreshAnnouncements: refresh } = latest.current;
+    const { message } = params;
+    if (
+      !club ||
+      !isOfficer ||
+      !message.text?.trim() ||
+      message.type === 'deleted' ||
+      message.status === 'failed' ||
+      message.status === 'sending'
+    ) {
+      return list;
+    }
+    const tagged = pinned.has(message.id);
+    list.unshift({
+      actionType: tagged ? 'removeAnnouncement' : 'tagAnnouncement',
+      title: tagged ? 'Unpin announcement' : 'Pin as announcement',
+      type: 'standard',
+      action: () => {
+        (tagged ? untagAnnouncement(club, message.id) : tagAnnouncement(club, message))
+          .then(refresh)
+          .catch(() => Alert.alert("Couldn't save that", 'Check your connection and try again.'));
+      },
+    });
+    return list;
+  }, []);
   // "Show in chat" on the details screen: Stream loads the page around that message and the list scrolls to it.
   useFocusEffect(
     useCallback(() => {
