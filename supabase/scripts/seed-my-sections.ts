@@ -91,18 +91,18 @@ async function findOrCreateSection(section: DemoSection): Promise<string> {
     'campus_id,subject,number',
   );
 
-  const sections = await rows(
-    database.from('sections').select('id, course_id, class_number').eq('campus_id', campusId).eq('term_id', termId),
-  );
+  // Ask for exact rows, like Rails find_by: a whole Term can pass the API's 1,000-row limit.
+  const inTerm = () =>
+    database.from('sections').select('id, course_id, class_number').eq('campus_id', campusId).eq('term_id', termId);
   const wanted = section.classNumber ?? section.fallbackNumber!;
-  const atNumber = sections.find((row) => row.class_number === wanted);
+  const [atNumber] = await rows(inTerm().eq('class_number', wanted));
   if (atNumber && atNumber.course_id !== courseId) {
     throw new Error(`${section.term} class number ${wanted} already belongs to another Course.`);
   }
   const existing =
     atNumber ??
     (section.classNumber === undefined
-      ? sections.filter((row) => row.course_id === courseId).sort((a, b) => a.class_number - b.class_number)[0]
+      ? (await rows(inTerm().eq('course_id', courseId).order('class_number').limit(1)))[0]
       : undefined);
   if (existing) {
     return existing.id;
