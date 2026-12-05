@@ -15,10 +15,16 @@ function olderThan({ created_at, id }: Cursor) {
  * A page of Posts on one Campus, newest first, starting after `before` if given.
  * Defaults to the Student's Home Campus; pass `campusId` to browse another Campus.
  * With `authorId`, only the Posts that Student wrote, as shown on their profile.
+ * With `postId`, just that Post (on the Post screen opened from Search).
  */
 export async function loadPosts(
   student: Student,
-  { before, authorId, campusId }: { before?: Cursor; authorId?: string; campusId?: string } = {},
+  {
+    before,
+    authorId,
+    campusId,
+    postId,
+  }: { before?: Cursor; authorId?: string; campusId?: string; postId?: string } = {},
 ) {
   let query = supabase
     .from('posts')
@@ -39,6 +45,9 @@ export async function loadPosts(
   }
   if (authorId) {
     query = query.eq('author_id', authorId);
+  }
+  if (postId) {
+    query = query.eq('id', postId);
   }
   const { data } = await query.throwOnError();
   const paths = data.flatMap((post) => (post.photo_path ? [post.photo_path] : []));

@@ -23,7 +23,8 @@ import {
   type FeedPost,
 } from '@/lib/feed';
 
-function timestamp(value: string) {
+/** When a Post was written, as the feed shows it: the time today, else the date. */
+export function postTimestamp(value: string) {
   const date = new Date(value);
   const today = new Date();
   if (date.toDateString() === today.toDateString()) {
@@ -70,6 +71,7 @@ export function PostCard({
   onDelete,
   draft,
   setDraft,
+  commentsOpen = false,
 }: {
   post: FeedPost;
   studentId: string;
@@ -78,12 +80,14 @@ export function PostCard({
   onDelete: (id: string) => void;
   draft: string;
   setDraft: (text: string) => void;
+  /** Show the comments from the start, as on the Post screen. */
+  commentsOpen?: boolean;
 }) {
   const theme = useTheme();
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
-  const [showComments, setShowComments] = useState(Boolean(draft));
+  const [showComments, setShowComments] = useState(commentsOpen || Boolean(draft));
   const isAuthor = post.author.id === studentId;
   const authorName = post.author.name ?? 'Student';
   const initials = authorName
@@ -212,7 +216,7 @@ export function PostCard({
           type="small"
           themeColor="textSecondary"
           accessibilityLabel={new Date(post.created_at).toLocaleString()}>
-          {timestamp(post.created_at)}
+          {postTimestamp(post.created_at)}
         </ThemedText>
         {(isAuthor || !post.reported) && (
           <MoreButton

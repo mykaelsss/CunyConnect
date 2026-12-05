@@ -82,6 +82,7 @@ function RootNavigator() {
           options={{ presentation: 'modal', headerShown: true, title: 'New post' }}
         />
         <Stack.Screen name="student/[id]" options={{ headerShown: true, title: 'Student profile' }} />
+        <Stack.Screen name="post/[id]" options={{ headerShown: true, title: 'Post' }} />
         <Stack.Screen
           name="edit-profile"
           options={{ presentation: 'modal', headerShown: true, title: 'Edit profile' }}
