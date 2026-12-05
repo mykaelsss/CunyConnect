@@ -358,6 +358,7 @@ export type Database = {
       };
       events: {
         Row: {
+          address: string | null;
           campus_id: string;
           created_at: string;
           description: string;
@@ -367,11 +368,13 @@ export type Database = {
           id: string;
           location: string;
           poster_path: string | null;
+          scope: Database['public']['Enums']['event_scope'];
           starts_at: string;
           title: string;
         };
         ComputedFields: never;
         Insert: {
+          address?: string | null;
           campus_id: string;
           created_at?: string;
           description?: string;
@@ -381,10 +384,12 @@ export type Database = {
           id?: string;
           location: string;
           poster_path?: string | null;
+          scope?: Database['public']['Enums']['event_scope'];
           starts_at: string;
           title: string;
         };
         Update: {
+          address?: string | null;
           campus_id?: string;
           created_at?: string;
           description?: string;
@@ -394,6 +399,7 @@ export type Database = {
           id?: string;
           location?: string;
           poster_path?: string | null;
+          scope?: Database['public']['Enums']['event_scope'];
           starts_at?: string;
           title?: string;
         };
@@ -748,6 +754,7 @@ export type Database = {
       list_events: {
         Args: { only_event_id?: string };
         Returns: {
+          address: string;
           campus_id: string;
           campus_short_code: string;
           description: string;
@@ -765,6 +772,7 @@ export type Database = {
           mutuals_going: Json;
           mutuals_going_count: number;
           poster_path: string;
+          scope: Database['public']['Enums']['event_scope'];
           starts_at: string;
           title: string;
           viewed_at: string;
@@ -783,6 +791,7 @@ export type Database = {
       };
     };
     Enums: {
+      event_scope: 'campus' | 'cuny';
       student_type:
         'freshman' | 'transfer' | 'international' | 'returning_adult' | 'student_parent';
     };
@@ -896,6 +905,7 @@ export type CompositeTypes<
 export const Constants = {
   public: {
     Enums: {
+      event_scope: ['campus', 'cuny'],
       student_type: ['freshman', 'transfer', 'international', 'returning_adult', 'student_parent'],
     },
   },

@@ -43,8 +43,8 @@ export default function Events() {
       mine: events.filter((event) => matchesFilter(event, filter, student.id)),
       invites: openInviteCount(events),
       home: trending(events, student.homeCampusId).slice(0, 12),
-      // CUNY-wide leaves out the Home Campus, which already has its own row.
-      cuny: trending(events).filter((event) => event.campusId !== student.homeCampusId).slice(0, 12),
+      // CUNY-wide events show in both rows: on every Campus, and across CUNY.
+      cuny: trending(events).slice(0, 12),
       recent: recentlyViewed(events),
     };
   }, [events, filter, student]);
@@ -134,7 +134,7 @@ export default function Events() {
             events={sections?.cuny ?? []}
             size={BIG_CARD}
             onToggleInterested={toggleInterested}
-            empty={busy && events.length === 0 ? 'Loading…' : 'No events at other campuses yet.'}
+            empty={busy && events.length === 0 ? 'Loading…' : 'No CUNY-wide events yet.'}
           />
 
           {(sections?.recent.length ?? 0) > 0 && (

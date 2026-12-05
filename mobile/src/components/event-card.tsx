@@ -6,7 +6,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { ProfilePhoto } from '@/components/profile-photo';
 import { ThemedText } from '@/components/themed-text';
 import { useTheme } from '@/hooks/use-theme';
-import { mutualsBanner, whenLabel, type EventSummary } from '@/lib/events';
+import { audienceLabel, mutualsBanner, whenLabel, type EventSummary } from '@/lib/events';
 import { profilePhotoUrl } from '@/lib/students';
 
 /** Colors for events without a poster, picked from the event's id so each keeps its own. */
@@ -112,7 +112,7 @@ export function EventCard({
         {event.title}
       </ThemedText>
       <ThemedText type="small" style={{ color: theme.textSecondary }} numberOfLines={1}>
-        {compact ? when : `${when} · ${event.campusShortCode}`}
+        {compact ? when : `${when} · ${audienceLabel(event)}`}
       </ThemedText>
     </Pressable>
   );

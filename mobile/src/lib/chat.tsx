@@ -80,7 +80,25 @@ export function ChatProvider({ children }: { children: ReactNode }) {
     setAttempt((n) => n + 1);
   }, []);
   const theme = useTheme();
-  const chatStyle = useMemo(() => ({ semantics: chatSemantics(theme) }), [theme]);
+  const chatStyle = useMemo(() => ({
+    semantics: chatSemantics(theme),
+    messageComposer: {
+      wrapper: {
+        backgroundColor: theme.background,
+        borderTopWidth: 0,
+        paddingHorizontal: 12,
+        paddingTop: Spacing.two,
+        paddingBottom: 8,
+      },
+      container: {
+        backgroundColor: theme.backgroundElement,
+        borderRadius: 24,
+        paddingLeft: Spacing.one,
+        gap: 0,
+      },
+      inputBoxWrapper: { backgroundColor: 'transparent', borderWidth: 0 },
+    },
+  }), [theme]);
 
   return (
     <OverlayProvider value={{ style: chatStyle }}>

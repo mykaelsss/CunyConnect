@@ -1,3 +1,5 @@
+import { ActionSheetIOS, Linking, Platform } from 'react-native';
+
 import type { PickedPhoto } from './students';
 import { supabase } from './supabase';
 
@@ -10,6 +12,9 @@ const posters = supabase.storage.from('event-posters');
 /** A Classmate going to an event, as shown on its card. */
 export type Mutual = { id: string; name: string | null; photo_path: string | null };
 
+/** Who an event is for: Students of its Campus, or all of CUNY. */
+export type EventScope = 'campus' | 'cuny';
+
 export type EventSummary = {
   id: string;
   title: string;
@@ -18,6 +23,9 @@ export type EventSummary = {
   startsAt: Date;
   endsAt: Date | null;
   hostLabel: string | null;
+  scope: EventScope;
+  /** A street address for the Directions button, or null when the host gave none. */
+  address: string | null;
   hostId: string;
   hostName: string | null;
   campusId: string;
@@ -43,6 +51,8 @@ type EventRow = {
   ends_at: string | null;
   host_label: string | null;
   poster_path: string | null;
+  scope: EventScope;
+  address: string | null;
   host_id: string;
   host_name: string | null;
   campus_id: string;
@@ -66,6 +76,8 @@ function toSummary(row: EventRow): EventSummary {
     startsAt: new Date(row.starts_at),
     endsAt: row.ends_at ? new Date(row.ends_at) : null,
     hostLabel: row.host_label,
+    scope: row.scope,
+    address: row.address,
     hostId: row.host_id,
     hostName: row.host_name,
     campusId: row.campus_id,
@@ -155,6 +167,8 @@ export type NewEvent = {
   location: string;
   description: string;
   hostLabel: string;
+  address: string;
+  scope: EventScope;
   startsAt: Date;
   poster: PickedPhoto | null;
 };
@@ -176,6 +190,8 @@ export async function hostEvent(student: { id: string; homeCampusId: string }, e
       location: event.location.trim(),
       description: event.description.trim(),
       host_label: event.hostLabel.trim() || null,
+      address: event.address.trim() || null,
+      scope: event.scope,
       starts_at: event.startsAt.toISOString(),
       poster_path: path,
     })
@@ -226,9 +242,13 @@ export function trendingScore(event: EventSummary): number {
   return event.goingCount * 3 + event.interestedCount * 2 + event.mutualsGoingCount * 4;
 }
 
+/**
+ * The events trending on one Campus (its own events plus every CUNY-wide event), or with no Campus, the CUNY-wide
+ * events from every Campus. Most buzz first, then soonest.
+ */
 export function trending(events: EventSummary[], campusId?: string): EventSummary[] {
   return events
-    .filter((event) => campusId === undefined || event.campusId === campusId)
+    .filter((event) => (campusId === undefined ? event.scope === 'cuny' : event.campusId === campusId || event.scope === 'cuny'))
     .sort((a, b) => trendingScore(b) - trendingScore(a) || a.startsAt.getTime() - b.startsAt.getTime());
 }
 
@@ -273,4 +293,30 @@ export function whenLabel(date: Date, now = new Date()): string {
   if (days === 1) return `Tomorrow at ${time}`;
   if (days > 1 && days < 7) return `${WEEKDAYS[date.getDay()]} at ${time}`;
   return `${WEEKDAYS[date.getDay()]} ${date.getMonth() + 1}/${date.getDate()} at ${time}`;
+}
+
+/** Where an event is for its card: its Campus, or "All CUNY" for a CUNY-wide event hosted on that Campus. */
+export function audienceLabel(event: EventSummary): string {
+  return event.scope === 'cuny' ? `All CUNY · at ${event.campusShortCode}` : event.campusShortCode;
+}
+
+/**
+ * Opens directions to an address. On iPhone the Student picks Apple Maps or Google Maps; elsewhere Google Maps opens
+ * (in the app if installed, otherwise the browser), since a maps URL works everywhere.
+ */
+export function openDirections(address: string) {
+  const destination = encodeURIComponent(address);
+  const google = `https://www.google.com/maps/dir/?api=1&destination=${destination}`;
+  const apple = `https://maps.apple.com/?daddr=${destination}`;
+  if (Platform.OS === 'ios') {
+    ActionSheetIOS.showActionSheetWithOptions(
+      { title: address, options: ['Apple Maps', 'Google Maps', 'Cancel'], cancelButtonIndex: 2 },
+      (index) => {
+        if (index === 0) void Linking.openURL(apple);
+        if (index === 1) void Linking.openURL(google);
+      },
+    );
+    return;
+  }
+  void Linking.openURL(google);
 }
