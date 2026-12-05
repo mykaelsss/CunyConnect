@@ -149,6 +149,8 @@ function ChatDetails({ cid }: { cid: string }) {
           ListEmptyComponent={empty}
           renderItem={({ item }) => <ResourceRow resource={item} onShowInChat={() => showInChat(item.messageId)} />}
           keyboardShouldPersistTaps="handled"
+          // Start below the native header instead of under it (like the app's other scrolling screens).
+          contentInsetAdjustmentBehavior="automatic"
           contentContainerStyle={styles.list}
         />
       ) : (
@@ -301,6 +303,8 @@ function PhotoGrid({
       columnWrapperStyle={styles.gridRow}
       contentContainerStyle={styles.list}
       keyboardShouldPersistTaps="handled"
+      // Start below the native header instead of under it (like the app's other scrolling screens).
+      contentInsetAdjustmentBehavior="automatic"
       renderItem={({ item }) => (
         <Pressable accessibilityRole="imagebutton" accessibilityLabel={`Photo from ${item.senderName}`} onPress={() => onOpen(item)}>
           <Image source={{ uri: item.uri }} style={{ width: size, height: size }} contentFit="cover" />
@@ -357,6 +361,8 @@ function SearchResults({
       ListHeaderComponent={header}
       ListEmptyComponent={current === null ? <ActivityIndicator style={styles.loading} /> : <Empty text={`No messages match "${trimmed}".`} />}
       keyboardShouldPersistTaps="handled"
+      // Start below the native header instead of under it (like the app's other scrolling screens).
+      contentInsetAdjustmentBehavior="automatic"
       contentContainerStyle={styles.list}
       renderItem={({ item }) => (
         <Pressable
