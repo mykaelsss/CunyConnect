@@ -1,5 +1,5 @@
 import { router, useFocusEffect } from 'expo-router';
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useRef } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -11,12 +11,11 @@ import { ThemedView } from '@/components/themed-view';
 import { MaxContentWidth, Spacing } from '@/constants/theme';
 import { useAsyncData } from '@/hooks/use-async-data';
 import { useTheme } from '@/hooks/use-theme';
-import { errorMessage } from '@/lib/error-message';
-import { groupByTerm, listMySections, removeSection, type MySection } from '@/lib/sections';
+import { groupByTimeline, listMySections, type MySection, type TermGroup } from '@/lib/sections';
 import { useSignedInStudent } from '@/lib/session';
 import { profilePhotoUrl } from '@/lib/students';
 
-/** The Sections the Student has added, grouped by Term, with the Classmates in each. */
+/** The Student's Sections in Past, Current and Next Terms, with the Classmates in each. */
 export default function MySectionsTab() {
   const student = useSignedInStudent();
   const studentId = student?.id;
@@ -63,39 +62,52 @@ export default function MySectionsTab() {
               Add the Sections you are enrolled in for this Term or next, to meet your Classmates.
             </ThemedText>
           )}
-          {state.status === 'loaded' &&
-            groupByTerm(state.data).map(({ term, sections }) => (
-              <View key={term.id} style={styles.group}>
-                <ThemedText type="smallBold" themeColor="textSecondary" accessibilityRole="header">
-                  {term.name.toUpperCase()}
-                </ThemedText>
-                {sections.map((section) => (
-                  <MySectionCard key={section.id} section={section} onRemoved={reload} />
-                ))}
-              </View>
-            ))}
+          {state.status === 'loaded' && <Timeline sections={state.data} />}
         </ScrollView>
       </SafeAreaView>
     </ThemedView>
   );
 }
 
-function MySectionCard({ section, onRemoved }: { section: MySection; onRemoved: () => void }) {
-  const theme = useTheme();
-  const [removing, setRemoving] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+/** Next Term (once registered), then the current Term, then every past Term, newest first. */
+function Timeline({ sections }: { sections: MySection[] }) {
+  const { past, current, next } = groupByTimeline(sections);
+  return (
+    <>
+      {next.map((group) => (
+        <TermSection key={group.term.id} label="Next Term" group={group} />
+      ))}
+      {current && <TermSection label="Current Term" group={current} />}
+      {past.length > 0 && (
+        <View style={styles.group}>
+          <ThemedText type="subtitle" accessibilityRole="header">
+            Past Terms
+          </ThemedText>
+          {past.map((group) => (
+            <TermSection key={group.term.id} group={group} />
+          ))}
+        </View>
+      )}
+    </>
+  );
+}
 
-  async function onRemove() {
-    setError(null);
-    setRemoving(true);
-    try {
-      await removeSection(section.id);
-      onRemoved();
-    } catch (cause) {
-      setError(errorMessage(cause, 'Could not remove that Section.'));
-      setRemoving(false);
-    }
-  }
+function TermSection({ label, group }: { label?: string; group: TermGroup }) {
+  return (
+    <View style={styles.group}>
+      <ThemedText type="smallBold" themeColor="textSecondary" accessibilityRole="header">
+        {(label ? `${label} · ${group.term.name}` : group.term.name).toUpperCase()}
+      </ThemedText>
+      {group.sections.map((section) => (
+        <MySectionCard key={section.id} section={section} />
+      ))}
+    </View>
+  );
+}
+
+/** A Section with everyone in it. Sections can never be removed, so there is no Remove button. */
+function MySectionCard({ section }: { section: MySection }) {
+  const theme = useTheme();
 
   return (
     <View style={[styles.card, { backgroundColor: theme.backgroundElement }]}>
@@ -120,13 +132,6 @@ function MySectionCard({ section, onRemoved }: { section: MySection; onRemoved: 
           </Pressable>
         ))}
       </View>
-
-      {error && (
-        <ThemedText themeColor="danger" accessibilityRole="alert">
-          {error}
-        </ThemedText>
-      )}
-      <Button label="Remove Section" variant="secondary" onPress={onRemove} busy={removing} />
     </View>
   );
 }

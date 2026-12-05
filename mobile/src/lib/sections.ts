@@ -165,8 +165,8 @@ export async function listMySections(studentId: string): Promise<MySection[]> {
 }
 
 /** My Sections grouped by Term, in calendar order, each Term's Sections sorted by Course. */
-export function groupByTerm(sections: MySection[]): { term: Term; sections: MySection[] }[] {
-  const groups = new Map<string, { term: Term; sections: MySection[] }>();
+export function groupByTerm(sections: MySection[]): TermGroup[] {
+  const groups = new Map<string, TermGroup>();
   for (const section of sections) {
     const group = groups.get(section.term.id) ?? { term: section.term, sections: [] };
     group.sections.push(section);
@@ -184,14 +184,38 @@ export function groupByTerm(sections: MySection[]): { term: Term; sections: MySe
     }));
 }
 
+export type TermGroup = { term: Term; sections: MySection[] };
+
+/**
+ * The Term a date falls in, the way CUNY's calendar splits the year: Spring runs January to May,
+ * Summer June to August, and Fall September to December. Dec 5, 2026 is in "Fall 2026".
+ */
+export function termNameOn(date: Date): string {
+  const month = date.getMonth(); // 0 = January
+  const season = month <= 4 ? 'Spring' : month <= 7 ? 'Summer' : 'Fall';
+  return `${season} ${date.getFullYear()}`;
+}
+
+/**
+ * My Sections split around the current Term: every earlier Term (newest first), the current Term,
+ * and the Terms after it, which a Student only has once they have registered for next Term.
+ */
+export function groupByTimeline(
+  sections: MySection[],
+  today: Date = new Date(),
+): { past: TermGroup[]; current: TermGroup | null; next: TermGroup[] } {
+  const now = termOrder(termNameOn(today));
+  const groups = groupByTerm(sections);
+  return {
+    past: groups.filter((group) => termOrder(group.term.name) < now).reverse(),
+    current: groups.find((group) => termOrder(group.term.name) === now) ?? null,
+    next: groups.filter((group) => termOrder(group.term.name) > now),
+  };
+}
+
 /** Enrolls the signed-in Student in a Section on their Home Campus, through the add-section server function. */
 export async function addSection(sectionId: string): Promise<void> {
   await invokeSectionFunction('add-section', sectionId, 'Could not add that Section.');
-}
-
-/** Takes the signed-in Student out of a Section, through the remove-section server function. */
-export async function removeSection(sectionId: string): Promise<void> {
-  await invokeSectionFunction('remove-section', sectionId, 'Could not remove that Section.');
 }
 
 /** Calls a server function, turning its refusal into an error whose message the app can show as-is. */

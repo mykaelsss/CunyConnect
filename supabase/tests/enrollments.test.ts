@@ -1,7 +1,7 @@
 import { FunctionsHttpError, type SupabaseClient } from '@supabase/supabase-js';
 import { describe, expect, it } from 'vitest';
 
-import { campusId, signUpNewStudent } from './support/local-supabase';
+import { campusId, serviceRoleClient, signUpNewStudent } from './support/local-supabase';
 
 // Every test signs up its own new Hunter Students, so enrollments left by other tests never get in the way.
 
@@ -146,21 +146,43 @@ describe("A Section's enrollments", () => {
   });
 });
 
-describe('Remove Section', () => {
-  it("removes the Student's enrollment, so they and the Section's Classmates no longer see each other", async () => {
-    const leaving = await signUpNewStudent();
-    const staying = await signUpNewStudent();
-    const section = await sectionId(leaving.client, { campus: 'HTR', term: 'Spring 2027' });
-    await addSection(leaving.client, section);
-    await addSection(staying.client, section);
+describe('Sections are permanent', () => {
+  it('refuses Remove Section and keeps the Student in the Section', async () => {
+    const student = await signUpNewStudent();
+    const section = await sectionId(student.client, { campus: 'HTR', term: 'Spring 2027' });
+    await addSection(student.client, section);
 
-    const { error } = await leaving.client.functions.invoke('remove-section', {
-      body: { sectionId: section },
-    });
+    const { error } = await student.client.functions.invoke('remove-section', { body: { sectionId: section } });
+
+    expect(await refusal(error)).toEqual({ status: 403, message: 'Sections cannot be removed.' });
+    expect(await mySectionIds(student.client)).toEqual([section]);
+  });
+
+  it('refuses to delete an enrollment even with the service role', async () => {
+    const student = await signUpNewStudent();
+    const section = await sectionId(student.client, { campus: 'HTR', term: 'Spring 2027' });
+    await addSection(student.client, section);
+
+    const { error } = await serviceRoleClient()
+      .from('enrollments')
+      .delete()
+      .eq('student_id', await studentIdOf(student.client))
+      .eq('section_id', section);
+
+    expect(error?.message).toBe('Sections cannot be removed.');
+    expect(await mySectionIds(student.client)).toEqual([section]);
+  });
+
+  it('still lets a deleted Student take their enrollments with them', async () => {
+    const student = await signUpNewStudent();
+    const section = await sectionId(student.client, { campus: 'HTR', term: 'Spring 2027' });
+    await addSection(student.client, section);
+    const id = await studentIdOf(student.client);
+
+    const { error } = await serviceRoleClient().auth.admin.deleteUser(id);
 
     expect(error).toBeNull();
-    expect(await mySectionIds(leaving.client)).toEqual([]);
-    expect(await enrolledStudentIds(leaving.client, section)).toEqual([]);
-    expect(await enrolledStudentIds(staying.client, section)).not.toContain(await studentIdOf(leaving.client));
+    const { data } = await serviceRoleClient().from('enrollments').select('section_id').eq('student_id', id);
+    expect(data).toEqual([]);
   });
 });
