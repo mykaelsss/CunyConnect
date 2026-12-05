@@ -408,20 +408,23 @@ function ClubCard({
       </Pressable>
       {expanded ? (
         <View style={styles.details}>
-          <ThemedText>
-            {club.description || 'The directory doesn’t publish a description for this Club.'}
-          </ThemedText>
-          <ThemedText type="smallBold">Meeting details</ThemedText>
-          <ThemedText type="small" themeColor="textSecondary">
-            {club.meetingMode ? instructionModeLabels[club.meetingMode] : 'Meeting format unpublished'}
-          </ThemedText>
-          {!club.meetings.length && <ThemedText type="small">Meeting time unverified</ThemedText>}
-          {club.meetings.map(({ days, start_time, end_time }) => (
-            <ThemedText key={`${days.join(',')}:${start_time}:${end_time}`} type="small">
-              {formatMeeting({ days, startTime: start_time, endTime: end_time, room: null })} ET
-            </ThemedText>
-          ))}
-          {joined ? (
+          {!!club.description && <ThemedText style={styles.description}>{club.description}</ThemedText>}
+          {(club.meetings.length > 0 || club.meetingMode) && (
+            <View style={[styles.meetingBox, { backgroundColor: theme.backgroundElement }]}>
+              {club.meetings.map(({ days, start_time, end_time }) => (
+                <DetailRow
+                  key={`${days.join(',')}:${start_time}:${end_time}`}
+                  icon={{ ios: 'calendar', android: 'calendar_month', web: 'calendar_month' }}
+                  text={formatClubMeeting(days, start_time, end_time)}
+                />
+              ))}
+              {club.meetingMode && (
+                <DetailRow icon={modeIcons[club.meetingMode]} text={instructionModeLabels[club.meetingMode]} />
+              )}
+            </View>
+          )}
+          <View style={styles.actions}>
+            {joined ? (
             <ClubPill
               label="Open Club Chat"
               color="accent"
@@ -436,13 +439,44 @@ function ClubCard({
               onPress={() => actions.requestToJoin(club.id)}
             />
           )}
-          <Link href={club.directoryUrl as `https://${string}`} asChild>
-            <ThemedText type="smallBold" themeColor="accent">
-              Open campus directory
-            </ThemedText>
-          </Link>
+            <Link href={club.directoryUrl as `https://${string}`} asChild>
+              <ThemedText type="small" themeColor="textSecondary" style={styles.directoryLink}>
+                Campus directory ↗
+              </ThemedText>
+            </Link>
+          </View>
         </View>
       ) : null}
+    </View>
+  );
+}
+
+type SymbolName = ComponentProps<typeof SymbolView>['name'];
+
+const modeIcons: Record<keyof typeof instructionModeLabels, SymbolName> = {
+  in_person: { ios: 'person.2', android: 'groups', web: 'groups' },
+  hybrid: { ios: 'arrow.triangle.branch', android: 'devices', web: 'devices' },
+  online: { ios: 'video', android: 'videocam', web: 'videocam' },
+};
+
+const dayNames: Record<string, string> = {
+  Mo: 'Mondays', Tu: 'Tuesdays', We: 'Wednesdays', Th: 'Thursdays', Fr: 'Fridays', Sa: 'Saturdays', Su: 'Sundays',
+};
+
+/** "Tuesdays · 12:00 – 1:30 PM ET"; several days read "Mo, We · …". */
+function formatClubMeeting(days: string[], start: string, end: string): string {
+  const when = days.length === 1 ? (dayNames[days[0]] ?? days[0]) : days.join(', ');
+  const time = formatMeeting({ days: [], startTime: start, endTime: end, room: null }).trim();
+  return `${when} · ${time} ET`;
+}
+
+/** One icon-and-text line in a Club's meeting box. */
+function DetailRow({ icon, text }: { icon: SymbolName; text: string }) {
+  const theme = useTheme();
+  return (
+    <View style={styles.detailRow}>
+      <SymbolView name={icon} size={16} tintColor={theme.textSecondary} />
+      <ThemedText type="small">{text}</ThemedText>
     </View>
   );
 }
@@ -459,7 +493,7 @@ function ClubPill({
 }: {
   label: string;
   color: 'accent' | 'pending';
-  icon?: ComponentProps<typeof SymbolView>['name'];
+  icon?: SymbolName;
   onPress?: () => void;
 }) {
   const theme = useTheme();
@@ -518,5 +552,10 @@ const styles = StyleSheet.create({
   name: { flex: 1, fontSize: 19, lineHeight: 25, fontWeight: '600' },
   card: { borderTopWidth: StyleSheet.hairlineWidth },
   summary: { paddingVertical: Spacing.two, minHeight: 44, gap: Spacing.one },
-  details: { paddingBottom: Spacing.three, gap: Spacing.two },
+  details: { paddingBottom: Spacing.three, gap: Spacing.three },
+  description: { lineHeight: 22 },
+  meetingBox: { borderRadius: 12, padding: Spacing.three, gap: Spacing.two },
+  detailRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
+  actions: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: Spacing.two },
+  directoryLink: { paddingVertical: Spacing.one },
 });
