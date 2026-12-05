@@ -1,11 +1,13 @@
 import { router } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
-import { ActivityIndicator, Keyboard, Platform, Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
+import { ActivityIndicator, KeyboardAvoidingView, Modal, Platform, Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ProfilePhoto } from '@/components/profile-photo';
 import { ThemedText } from '@/components/themed-text';
 import { TranslatableText } from '@/components/translatable-text';
+import { MaxContentWidth } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import {
   addComment,
@@ -41,7 +43,8 @@ type Props = {
   postAuthorId: string;
   draft: string;
   setDraft: (text: string) => void;
-  onCommentFocusChange: (postId: string, focused: boolean) => void;
+  composerOpen: boolean;
+  setComposerOpen: (open: boolean) => void;
   /** Called with +1 or -1 as comments are added or deleted, to keep the Post's comment count right. */
   onCountChange: (delta: number) => void;
   /** Show only this comment and its replies ("Continue this thread"). */
@@ -62,7 +65,8 @@ export function CommentThread({
   postAuthorId,
   draft,
   setDraft,
-  onCommentFocusChange,
+  composerOpen,
+  setComposerOpen,
   onCountChange,
   rootId,
   highlightId,
@@ -70,9 +74,9 @@ export function CommentThread({
 }: Props) {
   const theme = useTheme();
   const student = useSignedInStudent();
-  const studentId = student?.id;
   const input = useRef<ComponentRef<typeof TextInput>>(null);
-  const [inputFocused, setInputFocused] = useState(false);
+  const [composerExpanded, setComposerExpanded] = useState(false);
+  const [sendError, setSendError] = useState<string | null>(null);
   const [comments, setComments] = useState<ThreadComment[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -83,19 +87,6 @@ export function CommentThread({
   const [highlighted, setHighlighted] = useState(highlightId);
   // "View all comments" leaves a single thread for the whole Post.
   const [showAll, setShowAll] = useState(false);
-
-  useLayoutEffect(() => {
-    if (!inputFocused || !studentId) return;
-    onCommentFocusChange(postId, true);
-    // Android's Back button can hide the keyboard while the input still has focus.
-    const keyboardHide = Platform.OS === 'android'
-      ? Keyboard.addListener('keyboardDidHide', () => input.current?.blur())
-      : undefined;
-    return () => {
-      keyboardHide?.remove();
-      onCommentFocusChange(postId, false);
-    };
-  }, [inputFocused, onCommentFocusChange, postId, studentId]);
 
   const show = useCallback(
     (loaded: ThreadComment[]) => {
@@ -139,14 +130,14 @@ export function CommentThread({
     return ancestors.length >= MAX_DEPTH ? ancestors[MAX_DEPTH - 2] : undefined;
   }, [showAll, rootId, highlightId, comments]);
 
-  async function act(action: () => Promise<void>, fallback: string) {
+  async function act(action: () => Promise<void>, fallback: string, reportError = setError) {
     if (busy) return;
     setBusy(true);
-    setError(null);
+    reportError(null);
     try {
       await action();
     } catch (cause) {
-      setError(errorMessage(cause, fallback));
+      reportError(errorMessage(cause, fallback));
     } finally {
       setBusy(false);
     }
@@ -155,10 +146,10 @@ export function CommentThread({
   if (!student) return null;
 
   async function send() {
-    if (!student) return;
+    if (!student || !draft.trim()) return;
     const parent = replyingTo;
     const added = await addComment(student, postId, draft, parent?.id ?? null);
-    input.current?.blur();
+    dismissComposer();
     setDraft('');
     setReplyingTo(null);
     // New comments go first in their level so they're in view, even in a thread showing only its top replies.
@@ -205,12 +196,17 @@ export function CommentThread({
 
   function startReply(comment: ThreadComment) {
     setReplyingTo(comment);
-    input.current?.focus();
+    setComposerOpen(true);
   }
 
-  function cancelReply() {
-    input.current?.blur();
-    setReplyingTo(null);
+  function dismissComposer() {
+    setComposerOpen(false);
+    setComposerExpanded(false);
+    setSendError(null);
+  }
+
+  function closeComposer() {
+    if (!busy) dismissComposer();
   }
 
   const toggle = (set: typeof setCollapsed, id: string) =>
@@ -261,48 +257,99 @@ export function CommentThread({
           </ThemedText>
         </Pressable>
       )}
-      {replyingTo && (
-        <View style={styles.replying}>
-          <ThemedText type="small" themeColor="textSecondary" numberOfLines={1} style={styles.flex}>
-            Replying to {replyingTo.author?.name ?? 'Student'}
-          </ThemedText>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Cancel reply"
-            onPress={cancelReply}
-            style={styles.iconButton}>
-            <SymbolView name={{ ios: 'xmark', android: 'close', web: 'close' }} size={13} tintColor={theme.textSecondary} />
-          </Pressable>
-        </View>
+      {composerOpen && (
+        <Modal transparent onRequestClose={closeComposer} onShow={() => input.current?.focus()}>
+          <SafeAreaView style={styles.composerSafeArea}>
+            <KeyboardAvoidingView
+              behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+              style={styles.composerPosition}>
+              <Pressable
+                accessible={false}
+                onPress={closeComposer}
+                style={StyleSheet.absoluteFill}
+              />
+              <View
+                accessibilityViewIsModal
+                style={[
+                  styles.composer,
+                  composerExpanded && styles.expandedComposer,
+                  { backgroundColor: theme.backgroundElement, borderColor: theme.backgroundSelected },
+                ]}>
+                <View style={styles.composerHeader}>
+                  <ThemedText type="smallBold" numberOfLines={1} style={styles.flex}>
+                    {replyingTo ? `Replying to ${replyingTo.author?.name ?? 'Student'}` : 'New comment'}
+                  </ThemedText>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={composerExpanded ? 'Collapse editor' : 'Expand editor'}
+                    accessibilityState={{ expanded: composerExpanded }}
+                    onPress={() => setComposerExpanded((expanded) => !expanded)}
+                    style={styles.iconButton}>
+                    <SymbolView
+                      name={composerExpanded
+                        ? { ios: 'arrow.down.right.and.arrow.up.left', android: 'close_fullscreen', web: 'close_fullscreen' }
+                        : { ios: 'arrow.up.left.and.arrow.down.right', android: 'open_in_full', web: 'open_in_full' }}
+                      size={18}
+                      tintColor={theme.text}
+                    />
+                  </Pressable>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel="Close editor"
+                    disabled={busy}
+                    onPress={closeComposer}
+                    style={styles.iconButton}>
+                    <SymbolView name={{ ios: 'xmark', android: 'close', web: 'close' }} size={18} tintColor={theme.text} />
+                  </Pressable>
+                </View>
+                {replyingTo && (
+                  <Pressable
+                    accessibilityRole="button"
+                    disabled={busy}
+                    onPress={() => setReplyingTo(null)}
+                    style={styles.cancelReply}>
+                    <ThemedText type="small" themeColor="accent">Cancel reply</ThemedText>
+                  </Pressable>
+                )}
+                <TextInput
+                  ref={input}
+                  accessibilityLabel={replyingTo ? 'Your reply' : 'Your comment'}
+                  placeholder={replyingTo ? 'Write a reply…' : 'Write a comment…'}
+                  placeholderTextColor={theme.textSecondary}
+                  value={draft}
+                  onChangeText={setDraft}
+                  multiline
+                  scrollEnabled
+                  editable={!busy}
+                  style={[styles.input, composerExpanded ? styles.expandedInput : styles.compactInput, { color: theme.text }]}
+                />
+                {sendError && (
+                  <ThemedText themeColor="danger" accessibilityRole="alert">
+                    {sendError}
+                  </ThemedText>
+                )}
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={replyingTo ? 'Send reply' : 'Send comment'}
+                  disabled={busy || !draft.trim()}
+                  accessibilityState={{ disabled: busy || !draft.trim(), busy }}
+                  onPress={() => act(send, 'Could not send your comment.', setSendError)}
+                  style={[styles.iconButton, styles.sendButton]}>
+                  {busy ? (
+                    <ActivityIndicator color={theme.accent} />
+                  ) : (
+                    <SymbolView
+                      name={{ ios: 'arrow.up.circle.fill', android: 'arrow_circle_up', web: 'arrow_circle_up' }}
+                      size={30}
+                      tintColor={draft.trim() ? theme.accent : theme.textSecondary}
+                    />
+                  )}
+                </Pressable>
+              </View>
+            </KeyboardAvoidingView>
+          </SafeAreaView>
+        </Modal>
       )}
-      <View style={[styles.composer, { backgroundColor: theme.backgroundElement }]}>
-        <TextInput
-          ref={input}
-          accessibilityLabel={replyingTo ? `Your reply to ${replyingTo.author?.name ?? 'Student'}` : 'Your comment'}
-          placeholder={replyingTo ? 'Write a reply…' : 'Write a comment…'}
-          placeholderTextColor={theme.textSecondary}
-          value={draft}
-          onChangeText={setDraft}
-          onFocus={() => setInputFocused(true)}
-          onBlur={() => setInputFocused(false)}
-          multiline
-          editable={!busy}
-          style={[styles.input, { color: theme.text }]}
-        />
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={replyingTo ? 'Send reply' : 'Send comment'}
-          disabled={busy || !draft.trim()}
-          accessibilityState={{ disabled: busy || !draft.trim() }}
-          onPress={() => act(send, 'Could not send your comment.')}
-          style={styles.iconButton}>
-          <SymbolView
-            name={{ ios: 'arrow.up.circle.fill', android: 'arrow_circle_up', web: 'arrow_circle_up' }}
-            size={28}
-            tintColor={busy || !draft.trim() ? theme.textSecondary : theme.accent}
-          />
-        </Pressable>
-      </View>
       {error && (
         <ThemedText themeColor="danger" accessibilityRole="alert">
           {error}
@@ -546,9 +593,26 @@ const styles = StyleSheet.create({
   railLine: { width: 2, flex: 1, borderRadius: 1 },
   collapsedRow: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 8 },
   link: { minHeight: 44, justifyContent: 'center' },
-  replying: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 4 },
-  composer: { flexDirection: 'row', alignItems: 'flex-end', borderRadius: 14, marginTop: 4 },
-  input: { flex: 1, minHeight: 44, maxHeight: 120, fontSize: 16, paddingHorizontal: 12, paddingVertical: 11 },
+  composerSafeArea: { flex: 1, backgroundColor: 'rgba(0, 0, 0, 0.18)' },
+  composerPosition: { flex: 1, justifyContent: 'flex-end', paddingHorizontal: 12 },
+  composer: {
+    alignSelf: 'center',
+    width: '100%',
+    maxWidth: MaxContentWidth,
+    flexShrink: 1,
+    marginVertical: 8,
+    paddingHorizontal: 12,
+    paddingBottom: 4,
+    borderRadius: 20,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
+  expandedComposer: { flex: 1 },
+  composerHeader: { flexDirection: 'row', alignItems: 'center', paddingLeft: 4 },
+  cancelReply: { alignSelf: 'flex-start', minHeight: 44, justifyContent: 'center', paddingHorizontal: 4 },
+  input: { flexShrink: 1, minHeight: 48, fontSize: 16, padding: 4, textAlignVertical: 'top' },
+  compactInput: { maxHeight: 132 },
+  expandedInput: { flex: 1 },
+  sendButton: { alignSelf: 'flex-end' },
   iconButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   flex: { flex: 1 },
   pressed: { opacity: 0.65 },

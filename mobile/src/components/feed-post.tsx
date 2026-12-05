@@ -3,7 +3,6 @@ import { SymbolView } from 'expo-symbols';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
-import { CommentThread, type CommentView } from '@/components/comment-thread';
 import { PostPhoto } from '@/components/post-photo';
 import { ProfilePhoto } from '@/components/profile-photo';
 import { profilePhotoUrl } from '@/lib/students';
@@ -66,35 +65,20 @@ export function PostCard({
   studentId,
   onChange,
   onDelete,
-  draft,
-  setDraft,
-  onCommentFocusChange,
-  commentsOpen = false,
-  threadRootId,
-  highlightCommentId,
-  onHighlightLayout,
+  onPressComments,
 }: {
   post: FeedPost;
   studentId: string;
   onChange: (id: string, update: (current: FeedPost) => FeedPost) => void;
   /** Called once this Post has been deleted. */
   onDelete: (id: string) => void;
-  draft: string;
-  setDraft: (text: string) => void;
-  onCommentFocusChange: (postId: string, focused: boolean) => void;
-  /** Show the comments from the start, as on the Post screen. */
-  commentsOpen?: boolean;
-  /** On the Post screen: show one comment's thread ("Continue this thread"). */
-  threadRootId?: string;
-  /** On the Post screen: open at this comment, highlighted (from a notification). */
-  highlightCommentId?: string;
-  onHighlightLayout?: (view: CommentView) => void;
+  /** On the detail screen, jumps to the discussion within the current Post. */
+  onPressComments?: () => void;
 }) {
   const theme = useTheme();
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
-  const [showComments, setShowComments] = useState(commentsOpen || Boolean(draft));
   const isAuthor = post.author.id === studentId;
   const authorName = post.author.name ?? 'Student';
   const initials = authorName
@@ -104,6 +88,18 @@ export function PostCard({
     .map((word) => Array.from(word)[0])
     .join('')
     .toUpperCase();
+
+  function openPost() {
+    router.push({ pathname: '/post/[id]', params: { id: post.id } });
+  }
+
+  function openComments() {
+    if (onPressComments) {
+      onPressComments();
+    } else {
+      router.push({ pathname: '/post/[id]', params: { id: post.id, section: 'comments' } });
+    }
+  }
 
   async function act(action: () => Promise<void>) {
     if (busy) return;
@@ -193,7 +189,7 @@ export function PostCard({
           />
         )}
       </View>
-{post.reported && (
+      {post.reported && (
         <ThemedText type="small" themeColor="textSecondary">
           You reported this Post. Thanks for keeping CUNY Connect safe.
         </ThemedText>
@@ -203,9 +199,11 @@ export function PostCard({
         target={{ postId: post.id }}
         canTranslate={!isAuthor}
         markdown
-        style={styles.body}
+        onBodyPress={onPressComments ? undefined : openPost}
       />
-      {post.photoUrl && <PostPhoto uri={post.photoUrl} ratio={post.photoRatio} />}
+      {post.photoUrl && (
+        <PostPhoto uri={post.photoUrl} ratio={post.photoRatio} onOpenPost={onPressComments ? undefined : openPost} />
+      )}
       <View style={styles.actions}>
         <Pressable
           accessibilityRole="button"
@@ -228,10 +226,9 @@ export function PostCard({
           </ThemedText>
         </Pressable>
         <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={`${showComments ? 'Hide' : 'Show'} comments, ${post.commentCount} total`}
-          accessibilityState={{ expanded: showComments }}
-          onPress={() => setShowComments((value) => !value)}
+          accessibilityRole={onPressComments ? 'button' : 'link'}
+          accessibilityLabel={`Read comments, ${post.commentCount} total`}
+          onPress={openComments}
           style={({ pressed }) => [styles.action, pressed && styles.pressed]}>
           <SymbolView
             name={{
@@ -240,9 +237,9 @@ export function PostCard({
               web: 'chat_bubble_outline',
             }}
             size={17}
-            tintColor={showComments ? theme.accent : theme.textSecondary}
+            tintColor={theme.textSecondary}
           />
-          <ThemedText type="small" themeColor={showComments ? 'accent' : 'textSecondary'}>
+          <ThemedText type="small" themeColor="textSecondary">
             {post.commentCount
               ? `${post.commentCount} ${post.commentCount === 1 ? 'comment' : 'comments'}`
               : 'Comment'}
@@ -263,21 +260,6 @@ export function PostCard({
           </ThemedText>
         </Pressable>
       </View>
-      {showComments && (
-        <CommentThread
-          postId={post.id}
-          postAuthorId={post.author.id}
-          draft={draft}
-          setDraft={setDraft}
-          onCommentFocusChange={onCommentFocusChange}
-          onCountChange={(delta) =>
-            onChange(post.id, (current) => ({ ...current, commentCount: Math.max(0, current.commentCount + delta) }))
-          }
-          rootId={threadRootId}
-          highlightId={highlightCommentId}
-          onHighlightLayout={onHighlightLayout}
-        />
-      )}
       {error && (
         <ThemedText themeColor="danger" accessibilityRole="alert">
           {error}
@@ -299,7 +281,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  body: { fontSize: 17, lineHeight: 25, fontWeight: '400', marginVertical: 7 },
   actions: { flexDirection: 'row', flexWrap: 'wrap', gap: 22 },
   action: { minHeight: 44, minWidth: 44, flexDirection: 'row', alignItems: 'center', gap: 7 },
   pressed: { opacity: 0.65 },

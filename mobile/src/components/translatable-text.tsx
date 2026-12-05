@@ -23,6 +23,7 @@ export function TranslatableText({
   canTranslate = true,
   markdown = false,
   style,
+  onBodyPress,
 }: {
   text: string;
   target: TranslationTarget;
@@ -31,14 +32,28 @@ export function TranslatableText({
   /** True for a Post's body, which is Markdown (#84) and shows with its formatting; comments stay plain. */
   markdown?: boolean;
   style?: StyleProp<TextStyle>;
+  onBodyPress?: () => void;
 }) {
   const reader = useReaderLanguage();
   const auto = canTranslate && shouldAutoTranslate(text, reader);
   const { translation, shown } = useTranslation(canTranslate ? target : null, text, auto);
 
+  const body = markdown ? <PostBody markdown={text} /> : <ThemedText style={style}>{text}</ThemedText>;
+
   return (
     <View>
-      {markdown ? <PostBody markdown={text} /> : <ThemedText style={style}>{text}</ThemedText>}
+      {onBodyPress ? (
+        <Pressable
+          accessibilityRole="link"
+          accessibilityLabel={text.trim() || 'Open Post'}
+          accessibilityHint="Opens the Post and its discussion"
+          onPress={onBodyPress}
+          style={({ pressed }) => pressed && styles.pressed}>
+          <View pointerEvents="none" accessible={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+            {body}
+          </View>
+        </Pressable>
+      ) : body}
       {translation && <TranslationBlock translation={translation} markdown={markdown} />}
       {canTranslate && (auto || shown) && (
         <Pressable

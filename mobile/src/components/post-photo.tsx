@@ -13,17 +13,19 @@ const LOADING_RATIO = 4 / 3;
 
 /**
  * A photo in a Post, shown at its own shape so it fills the full width without gray bars.
- * Tapping it opens the photo full screen.
+ * Tapping it opens the Post from a feed or the full-screen photo on the detail page.
  */
 export function PostPhoto({
   uri,
   ratio: savedRatio,
   label = 'Post photo',
+  onOpenPost,
 }: {
   uri: string;
   /** The photo's width divided by its height, when it was saved with the Post. */
   ratio?: number;
   label?: string;
+  onOpenPost?: () => void;
 }) {
   const theme = useTheme();
   const [measuredRatio, setMeasuredRatio] = useState<number | null>(null);
@@ -35,10 +37,10 @@ export function PostPhoto({
   return (
     <>
       <Pressable
-        accessibilityRole="imagebutton"
+        accessibilityRole={onOpenPost ? 'link' : 'imagebutton'}
         accessibilityLabel={label}
-        accessibilityHint="Opens the photo full screen"
-        onPress={() => setOpen(true)}
+        accessibilityHint={onOpenPost ? 'Opens the Post and its discussion' : 'Opens the photo full screen'}
+        onPress={onOpenPost ?? (() => setOpen(true))}
         style={({ pressed }) => [styles.frame, pressed && styles.pressed]}>
         <Image
           source={uri}
@@ -57,13 +59,15 @@ export function PostPhoto({
           style={[styles.edge, { borderColor: theme.text, opacity: 0.08 }]}
         />
       </Pressable>
-      <PhotoViewer
-        uri={uri}
-        ratio={ratio ?? LOADING_RATIO}
-        label={label}
-        visible={open}
-        onClose={() => setOpen(false)}
-      />
+      {!onOpenPost && (
+        <PhotoViewer
+          uri={uri}
+          ratio={ratio ?? LOADING_RATIO}
+          label={label}
+          visible={open}
+          onClose={() => setOpen(false)}
+        />
+      )}
     </>
   );
 }

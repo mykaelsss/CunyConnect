@@ -11,7 +11,6 @@ import { ProfileMenu } from '@/components/profile-menu';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Fonts, Spacing } from '@/constants/theme';
-import { useCommentScrollLock } from '@/hooks/use-comment-scroll-lock';
 import { usePosts } from '@/hooks/use-posts';
 import { DEFAULT_CAMPUS_COLORS } from '@/lib/campus-colors';
 import { useCampuses } from '@/lib/campuses';
@@ -20,8 +19,7 @@ export default function CampusFeed() {
   const { state: campuses } = useCampuses();
   // Null until the Student switches away; the feed starts on their Home Campus.
   const [viewedCampusId, setViewedCampusId] = useState<string | null>(null);
-  const { scrollEnabled, onCommentFocusChange } = useCommentScrollLock();
-  const { student, posts, busy, hasMore, error, reload, loadOlder, updatePost, removePost, draftFor, setDraftFor } =
+  const { student, posts, busy, hasMore, error, reload, loadOlder, updatePost, removePost } =
     usePosts({ campusId: viewedCampusId ?? undefined, fallbackError: 'Could not load the Campus Feed.' });
 
   const homeCampusId = student?.homeCampusId;
@@ -41,10 +39,9 @@ export default function CampusFeed() {
           data={posts}
           keyExtractor={(post) => post.id}
           contentContainerStyle={styles.content}
-          scrollEnabled={scrollEnabled}
           keyboardShouldPersistTaps="handled"
           automaticallyAdjustKeyboardInsets
-          refreshControl={<RefreshControl enabled={scrollEnabled} refreshing={busy} onRefresh={() => reload()} />}
+          refreshControl={<RefreshControl refreshing={busy} onRefresh={() => reload()} />}
           ListHeaderComponent={
             <View style={[styles.header, { backgroundColor: colors.primary }]}>
               <View style={[styles.accent, { backgroundColor: colors.secondary }]} />
@@ -95,9 +92,6 @@ export default function CampusFeed() {
                 studentId={student.id}
                 onChange={updatePost}
                 onDelete={removePost}
-                draft={draftFor(item.id)}
-                setDraft={setDraftFor(item.id)}
-                onCommentFocusChange={onCommentFocusChange}
               />
             ) : null
           }
