@@ -31,9 +31,9 @@ export default function TabsLayout() {
           {unreadCount === 0 ? undefined : unreadCount > 99 ? '99+' : String(unreadCount)}
         </NativeTabs.Trigger.Badge>
       </NativeTabs.Trigger>
-      {/* Search (#89): on iOS 26.1+ the system search tab, set apart at the end of the tab bar with its field at the
-          bottom; elsewhere a fourth tab. */}
-      <NativeTabs.Trigger name="(search)" role="search">
+      {/* Search (#89): a regular fourth tab, in line with the others (not iOS's separate search tab), with its
+          search field at the top of the screen. */}
+      <NativeTabs.Trigger name="(search)">
         <NativeTabs.Trigger.Label>Search</NativeTabs.Trigger.Label>
         <NativeTabs.Trigger.Icon sf="magnifyingglass" md="search" />
       </NativeTabs.Trigger>
