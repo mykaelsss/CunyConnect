@@ -45,8 +45,8 @@ export default function MySectionsTab() {
 
   return (
     <ThemedView style={styles.screen}>
-      <SafeAreaView style={styles.screen} edges={['top']}>
-        <ScrollView contentContainerStyle={styles.content}>
+      <SafeAreaView style={styles.screen} edges={['bottom']}>
+        <ScrollView contentInsetAdjustmentBehavior="automatic" contentContainerStyle={styles.content}>
           <ThemedText type="subtitle">My Sections</ThemedText>
           <View style={styles.group}>
             {addButtons(noSectionsYet).map(({ label, href }, index) => (

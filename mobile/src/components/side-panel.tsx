@@ -15,7 +15,7 @@ import { useReduceMotion } from '@/hooks/use-reduce-motion';
 import { useTheme } from '@/hooks/use-theme';
 
 /**
- * A panel that slides in from the right edge over a dimmed screen.
+ * A panel that slides in from the left edge over a dimmed screen.
  * Tapping the dimmed screen, or Android's back button, calls `onClose`.
  */
 export function SidePanel({
@@ -69,11 +69,11 @@ export function SidePanel({
               width: panelWidth,
               backgroundColor: theme.background,
               transform: [
-                { translateX: progress.interpolate({ inputRange: [0, 1], outputRange: [panelWidth, 0] }) },
+                { translateX: progress.interpolate({ inputRange: [0, 1], outputRange: [-panelWidth, 0] }) },
               ],
             },
           ]}>
-          <SafeAreaView style={styles.fill} edges={['top', 'bottom', 'right']}>
+          <SafeAreaView style={styles.fill} edges={['top', 'bottom', 'left']}>
             <View style={styles.fill}>{children}</View>
           </SafeAreaView>
         </Animated.View>
@@ -89,10 +89,10 @@ const styles = StyleSheet.create({
   panel: {
     position: 'absolute',
     top: 0,
-    right: 0,
+    left: 0,
     bottom: 0,
-    borderTopLeftRadius: 20,
-    borderBottomLeftRadius: 20,
+    borderTopRightRadius: 20,
+    borderBottomRightRadius: 20,
     overflow: 'hidden',
   },
   fill: {

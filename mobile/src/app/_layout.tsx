@@ -3,6 +3,7 @@ import * as SplashScreen from 'expo-splash-screen';
 import { useEffect } from 'react';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
+import { ProfileMenu } from '@/components/profile-menu';
 import { SessionError } from '@/components/session-error';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { ChatProvider } from '@/lib/chat';
@@ -53,7 +54,17 @@ function RootNavigator() {
   const hasProfile = signedIn && state.student.profile !== null;
 
   return (
-    <Stack screenOptions={{ headerShown: false }}>
+    <Stack
+      screenOptions={{
+        headerShown: false,
+        ...(hasProfile &&
+          !choosingPassword && {
+            headerLeft: () => <ProfileMenu />,
+            headerBackVisible: true,
+            headerBackButtonDisplayMode: 'minimal',
+          }),
+      }}
+    >
       <Stack.Protected guard={!signedIn}>
         <Stack.Screen name="index" />
         <Stack.Screen name="sign-up" options={{ headerShown: true, title: 'Sign up' }} />
@@ -69,17 +80,22 @@ function RootNavigator() {
       </Stack.Protected>
       <Stack.Protected guard={hasProfile && !choosingPassword}>
         <Stack.Screen name="(tabs)" />
-        <Stack.Screen name="compose-post" options={{ presentation: 'modal', headerShown: true, title: 'New post' }} />
+        <Stack.Screen name="profile" options={{ headerShown: true, title: 'My profile' }} />
+        <Stack.Screen
+          name="sections"
+          options={{ headerShown: true, title: '', headerShadowVisible: false }}
+        />
+        <Stack.Screen name="clubs" options={{ headerShown: true, title: '', headerShadowVisible: false }} />
+        <Stack.Screen
+          name="compose-post"
+          options={{ presentation: 'modal', headerShown: true, title: 'New post' }}
+        />
         <Stack.Screen name="student/[id]" options={{ headerShown: true, title: 'Student profile' }} />
         <Stack.Screen
           name="edit-profile"
           options={{ presentation: 'modal', headerShown: true, title: 'Edit profile' }}
         />
-        <Stack.Screen
-          name="settings"
-          // Settings opens from the Profile tab; without this the back button reads "(tabs)".
-          options={{ headerShown: true, title: 'Settings', headerBackTitle: 'Profile' }}
-        />
+        <Stack.Screen name="settings" options={{ headerShown: true, title: 'Settings' }} />
         <Stack.Screen
           name="add-section"
           options={{ presentation: 'modal', headerShown: true, title: 'Add a Section' }}
@@ -89,6 +105,18 @@ function RootNavigator() {
           options={{ presentation: 'modal', headerShown: true, title: 'Import from a photo' }}
         />
         <Stack.Screen name="chat/[cid]" />
+        <Stack.Screen
+          name="event/[id]"
+          options={{ headerShown: true, title: 'Event', headerBackTitle: 'Back' }}
+        />
+        <Stack.Screen
+          name="invite/[id]"
+          options={{ presentation: 'modal', headerShown: true, title: 'Invite mutuals' }}
+        />
+        <Stack.Screen
+          name="host-event"
+          options={{ presentation: 'modal', headerShown: true, title: 'Host an event' }}
+        />
         <Stack.Screen
           name="find-students"
           // Opens from the Chats tab; without this the back button reads "(tabs)".

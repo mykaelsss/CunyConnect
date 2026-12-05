@@ -1,3 +1,4 @@
+import { ProfileMenu } from '@/components/profile-menu';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
 import { useCallback, useMemo } from 'react';
@@ -141,6 +142,7 @@ function ChatHeader({ channel }: { channel: StreamChannel }) {
 
   return (
     <View style={[styles.header, { borderColor: theme.backgroundSelected }]}>
+      <ProfileMenu />
       <Pressable
         accessibilityRole="button"
         accessibilityLabel="Back to Chats"

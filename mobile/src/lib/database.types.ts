@@ -22,6 +22,81 @@ export type Database = {
         };
         Relationships: [];
       };
+      club_meetings: {
+        Row: {
+          club_id: string;
+          days: string[];
+          end_time: string;
+          id: string;
+          start_time: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          club_id: string;
+          days: string[];
+          end_time: string;
+          id?: string;
+          start_time: string;
+        };
+        Update: {
+          club_id?: string;
+          days?: string[];
+          end_time?: string;
+          id?: string;
+          start_time?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'club_meetings_club_id_fkey';
+            columns: ['club_id'];
+            isOneToOne: false;
+            referencedRelation: 'clubs';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      clubs: {
+        Row: {
+          campus_id: string;
+          categories: string[];
+          description: string | null;
+          directory_status: string;
+          directory_url: string;
+          id: string;
+          meeting_mode: string | null;
+          name: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          campus_id: string;
+          categories?: string[];
+          description?: string | null;
+          directory_status: string;
+          directory_url: string;
+          id?: string;
+          meeting_mode?: string | null;
+          name: string;
+        };
+        Update: {
+          campus_id?: string;
+          categories?: string[];
+          description?: string | null;
+          directory_status?: string;
+          directory_url?: string;
+          id?: string;
+          meeting_mode?: string | null;
+          name?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'clubs_campus_id_fkey';
+            columns: ['campus_id'];
+            isOneToOne: false;
+            referencedRelation: 'campuses';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
       comments: {
         Row: {
           author_id: string;
@@ -132,6 +207,213 @@ export type Database = {
           },
         ];
       };
+      event_attendees: {
+        Row: {
+          created_at: string;
+          event_id: string;
+          student_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          event_id: string;
+          student_id?: string;
+        };
+        Update: {
+          created_at?: string;
+          event_id?: string;
+          student_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'event_attendees_event_id_fkey';
+            columns: ['event_id'];
+            isOneToOne: false;
+            referencedRelation: 'events';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'event_attendees_student_id_fkey';
+            columns: ['student_id'];
+            isOneToOne: false;
+            referencedRelation: 'students';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      event_interests: {
+        Row: {
+          created_at: string;
+          event_id: string;
+          student_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          event_id: string;
+          student_id?: string;
+        };
+        Update: {
+          created_at?: string;
+          event_id?: string;
+          student_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'event_interests_event_id_fkey';
+            columns: ['event_id'];
+            isOneToOne: false;
+            referencedRelation: 'events';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'event_interests_student_id_fkey';
+            columns: ['student_id'];
+            isOneToOne: false;
+            referencedRelation: 'students';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      event_invites: {
+        Row: {
+          created_at: string;
+          event_id: string;
+          id: string;
+          invitee_id: string;
+          inviter_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          event_id: string;
+          id?: string;
+          invitee_id: string;
+          inviter_id?: string;
+        };
+        Update: {
+          created_at?: string;
+          event_id?: string;
+          id?: string;
+          invitee_id?: string;
+          inviter_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'event_invites_event_id_fkey';
+            columns: ['event_id'];
+            isOneToOne: false;
+            referencedRelation: 'events';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'event_invites_invitee_id_fkey';
+            columns: ['invitee_id'];
+            isOneToOne: false;
+            referencedRelation: 'students';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'event_invites_inviter_id_fkey';
+            columns: ['inviter_id'];
+            isOneToOne: false;
+            referencedRelation: 'students';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      event_views: {
+        Row: {
+          event_id: string;
+          student_id: string;
+          viewed_at: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          event_id: string;
+          student_id?: string;
+          viewed_at?: string;
+        };
+        Update: {
+          event_id?: string;
+          student_id?: string;
+          viewed_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'event_views_event_id_fkey';
+            columns: ['event_id'];
+            isOneToOne: false;
+            referencedRelation: 'events';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'event_views_student_id_fkey';
+            columns: ['student_id'];
+            isOneToOne: false;
+            referencedRelation: 'students';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      events: {
+        Row: {
+          campus_id: string;
+          created_at: string;
+          description: string;
+          ends_at: string | null;
+          host_id: string;
+          host_label: string | null;
+          id: string;
+          location: string;
+          poster_path: string | null;
+          starts_at: string;
+          title: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          campus_id: string;
+          created_at?: string;
+          description?: string;
+          ends_at?: string | null;
+          host_id?: string;
+          host_label?: string | null;
+          id?: string;
+          location: string;
+          poster_path?: string | null;
+          starts_at: string;
+          title: string;
+        };
+        Update: {
+          campus_id?: string;
+          created_at?: string;
+          description?: string;
+          ends_at?: string | null;
+          host_id?: string;
+          host_label?: string | null;
+          id?: string;
+          location?: string;
+          poster_path?: string | null;
+          starts_at?: string;
+          title?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'events_campus_id_fkey';
+            columns: ['campus_id'];
+            isOneToOne: false;
+            referencedRelation: 'campuses';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'events_host_id_campus_id_fkey';
+            columns: ['host_id', 'campus_id'];
+            isOneToOne: false;
+            referencedRelation: 'students';
+            referencedColumns: ['id', 'home_campus_id'];
+          },
+        ];
+      };
       likes: {
         Row: {
           post_id: string;
@@ -162,6 +444,31 @@ export type Database = {
             referencedColumns: ['id'];
           },
         ];
+      };
+      message_translations: {
+        Row: {
+          created_at: string;
+          language: string;
+          message_id: string;
+          source_text: string;
+          translated_text: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          language: string;
+          message_id: string;
+          source_text: string;
+          translated_text: string;
+        };
+        Update: {
+          created_at?: string;
+          language?: string;
+          message_id?: string;
+          source_text?: string;
+          translated_text?: string;
+        };
+        Relationships: [];
       };
       post_reports: {
         Row: {
@@ -424,9 +731,46 @@ export type Database = {
     };
     Functions: {
       check_new_student_sign_up: { Args: { event: Json }; Returns: Json };
+      event_invite_candidates: {
+        Args: { event_id: string };
+        Returns: {
+          going: boolean;
+          id: string;
+          invited: boolean;
+          name: string;
+          photo_path: string;
+        }[];
+      };
       has_password: { Args: Record<PropertyKey, never>; Returns: boolean };
+      is_classmate: { Args: { other_id: string }; Returns: boolean };
       is_cuny_email: { Args: { email: string }; Returns: boolean };
       is_enrolled_in: { Args: { section_id: string }; Returns: boolean };
+      list_events: {
+        Args: { only_event_id?: string };
+        Returns: {
+          campus_id: string;
+          campus_short_code: string;
+          description: string;
+          ends_at: string;
+          going: boolean;
+          going_count: number;
+          host_id: string;
+          host_label: string;
+          host_name: string;
+          id: string;
+          interested: boolean;
+          interested_count: number;
+          invited_by: string;
+          location: string;
+          mutuals_going: Json;
+          mutuals_going_count: number;
+          poster_path: string;
+          starts_at: string;
+          title: string;
+          viewed_at: string;
+        }[];
+      };
+      record_event_view: { Args: { event_id: string }; Returns: undefined };
       search_students: {
         Args: { query: string };
         Returns: {

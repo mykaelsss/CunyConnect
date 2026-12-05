@@ -76,6 +76,28 @@ _Avoid_: Timeline, wall
 Something a Student publishes to their Home Campus's Campus Feed, which other Students can like and comment on.
 _Avoid_: Status, update
 
+### Events
+
+**Event**:
+Something happening at a time and place on a Campus, hosted by a Student (optionally on behalf of a Club), with a poster.
+_Avoid_: Party, meetup
+
+**Going**:
+A Student's RSVP that they plan to attend an Event.
+_Avoid_: Attending, RSVP'd
+
+**Interested**:
+A Student's star on an Event they want to keep an eye on, without saying they are Going.
+_Avoid_: Saved, bookmarked, liked
+
+**Invite**:
+One Student asking a Classmate to an Event. Each Student can receive at most one Invite per Event, from anyone, so nobody gets spammed.
+_Avoid_: Invitation request
+
+**Mutual**:
+How the Events tab says Classmate: a Student who shares at least one Section with you, in any Term.
+_Avoid_: Friend, connection
+
 ### Clubs
 
 **Club**:

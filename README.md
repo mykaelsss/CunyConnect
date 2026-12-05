@@ -132,6 +132,27 @@ The Campuses, Terms and subjects it scrapes, and how many Courses per subject it
 Global Search refuses subjects with too many Sections in one search (Biology, for example); the scraper stops with an error naming the subject, so pick another.
 A scrape can change the seeded Sections, so check `npm test` afterwards: one test names a specific Section from Global Search.
 
+### Club data and recommendations
+
+The Club scraper reads the public [BMCC](https://www.bmcc.cuny.edu/student-affairs/student-activities/clubs/) and [Hunter](https://www.hunter.cuny.edu/students/campus-life/student-clubs/) directories with Python 3.10+ and writes an idempotent SQL import.
+It retains Hunter's inactive listings for the catalog and excludes them from recommendations.
+Descriptions and meeting formats can be missing, and only verified weekly meetings belong in `club_meetings`.
+The import includes the weekly times published for BMCC's Math Club and Computer Programming Club. [BMCC Mathematics](https://www.bmcc.cuny.edu/academics/departments/math/math-stem-student-activities/) · [BMCC Computer Information Systems](https://www.bmcc.cuny.edu/academics/departments/cis/computer-network-technology/)
+The recommendation screen flags unpublished meeting times for the Student to confirm.
+
+From `supabase/`, against the local stack:
+
+```sh
+npx supabase migration up
+python3 scripts/scrape-clubs.py > /tmp/cuny-clubs.sql
+npx supabase db query --file /tmp/cuny-clubs.sql
+```
+
+Set `ANTHROPIC_API_KEY` in `supabase/functions/.env` for the Clubs tab.
+If the local gateway returns `Function not found`, run `npx supabase functions serve` from `supabase/` and leave it running while you test.
+Open Clubs, answer all five questions in any language, and tap a result for its details.
+For the shared project, use the [hosted instructions](docs/hosted-supabase.md#import-clubs-and-enable-recommendations).
+
 ### Server functions
 
 Server functions live in `supabase/functions/`, one folder per function, and run on Supabase's Deno edge runtime.
