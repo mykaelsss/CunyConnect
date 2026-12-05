@@ -461,7 +461,7 @@ function ClubCard({
           <View style={styles.actions}>
             {joined ? (
             <ClubPill
-              label="Open Club Chat"
+              label="Open Club Community"
               color="accent"
               icon={{ ios: 'bubble.left.and.bubble.right', android: 'forum', web: 'forum' }}
               onPress={openChat}

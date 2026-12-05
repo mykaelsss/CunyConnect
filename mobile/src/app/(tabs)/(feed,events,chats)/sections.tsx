@@ -146,7 +146,7 @@ function MySectionCard({ section }: { section: MySection }) {
         </View>
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={`Go to the ${section.course.subject} ${section.course.number} chat`}
+          accessibilityLabel={`Go to the ${section.course.subject} ${section.course.number} community`}
           onPress={() => router.push({ pathname: '/chat/[cid]', params: { cid: section.chatCid } })}
           hitSlop={8}
           style={({ pressed }) => [styles.chatButton, { borderColor: theme.accent, opacity: pressed ? 0.6 : 1 }]}>
@@ -156,7 +156,7 @@ function MySectionCard({ section }: { section: MySection }) {
             tintColor={theme.accent}
           />
           <ThemedText type="smallBold" themeColor="accent">
-            Chat
+            Community
           </ThemedText>
         </Pressable>
       </View>
