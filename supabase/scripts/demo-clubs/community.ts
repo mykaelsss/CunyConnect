@@ -27,7 +27,7 @@ const azim = 'demo.azim.siddiki@stu.bmcc.cuny.edu';
 
 // ---- Computer Programming Club --------------------------------------------------------------------------------
 
-const giovanna = { ...student('Giovanna Rodriguez', 'women/52', 'Computer Science', 2026), photoFile: 'giovanna-rodriguez.jpg' };
+const giovanna = { ...student('Giovanna Rodriguez', 'women/52', 'Computer Science', 2026), photoFile: 'giovanna-rodriguez-left.jpg' };
 const jack = { ...student('Jack Flores', 'men/53', 'Computer Information Systems'), photoFile: 'jack-flores.jpg' };
 const songzhu = { ...student('Songzhu Ma', 'women/54', 'Computer Science'), photoFile: 'songzhu-ma.jpg' };
 
