@@ -41,6 +41,8 @@ const clubs = [
 for (const club of clubs) {
   // 1. The fictional Students this Club needs, created once (a confirmed account creates the Student row).
   for (const extra of club.newStudents) await findOrCreateStudent(extra);
+  // Officers with a real photo get it every run (a new file name, so phones don't show a cached portrait).
+  for (const extra of club.newStudents) if (extra.photoFile) await setPhotoFile(idsByEmail.get(extra.email)!, extra.photoFile);
 
   const { data: row, error } = await database
     .from('clubs')
@@ -156,6 +158,19 @@ async function findOrCreateStudent(extra: NewStudent) {
   if (updateError) throw updateError;
   await addProfilePhoto(data.user.id, extra.photo);
   console.log(`Created ${extra.name} (${extra.email})`);
+}
+
+async function setPhotoFile(id: string, file: string) {
+  const path = `${id}/officer-${file}`;
+  const upload = await database.storage
+    .from('profile-photos')
+    .upload(path, await readFile(new URL(`./demo-clubs/officer-photos/${file}`, import.meta.url)), {
+      contentType: 'image/jpeg',
+      upsert: true,
+    });
+  if (upload.error) throw upload.error;
+  const { error } = await database.from('students').update({ photo_path: path }).eq('id', id);
+  if (error) throw error;
 }
 
 /** The ids (and send times) of this seed's messages already in the chat. */
