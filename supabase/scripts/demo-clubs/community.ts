@@ -3,7 +3,15 @@
 // Member's point of view. Everyone here except the team is fictional; photos are randomuser.me portraits.
 import { EXTRA_STUDENTS, OWNER } from '../demo-sections/content.ts';
 
-export type NewStudent = { email: string; name: string; major: string; classYear: number; photo: string };
+export type NewStudent = {
+  email: string;
+  name: string;
+  major: string;
+  classYear: number;
+  photo: string;
+  /** A real photo in demo-clubs/officer-photos/ (from Umarbin), used instead of the randomuser.me portrait. */
+  photoFile?: string;
+};
 
 const bmcc = (name: string) => `demo.${name.toLowerCase().replace(/[^a-z ]/g, '').trim().replace(/ +/g, '.')}@stu.bmcc.cuny.edu`;
 const student = (name: string, photo: string, major: string, classYear = 2027): NewStudent => ({
@@ -19,9 +27,9 @@ const azim = 'demo.azim.siddiki@stu.bmcc.cuny.edu';
 
 // ---- Computer Programming Club --------------------------------------------------------------------------------
 
-const giovanna = student('Giovanna Rodriguez', 'women/52', 'Computer Science', 2026);
-const jack = student('Jack Flores', 'men/53', 'Computer Information Systems');
-const songzhu = student('Songzhu Ma', 'women/54', 'Computer Science');
+const giovanna = { ...student('Giovanna Rodriguez', 'women/52', 'Computer Science', 2026), photoFile: 'giovanna-rodriguez.jpg' };
+const jack = { ...student('Jack Flores', 'men/53', 'Computer Information Systems'), photoFile: 'jack-flores.jpg' };
+const songzhu = { ...student('Songzhu Ma', 'women/54', 'Computer Science'), photoFile: 'songzhu-ma.jpg' };
 
 const programmers = (
   [
