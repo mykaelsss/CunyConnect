@@ -1,5 +1,5 @@
-import { router, useLocalSearchParams } from 'expo-router';
-import { useMemo } from 'react';
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { useCallback, useMemo } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import {
@@ -15,6 +15,7 @@ import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Spacing } from '@/constants/theme';
 import { WithChat } from '@/lib/chat';
+import { useChatAlerts } from '@/lib/chat-alerts';
 import { withTranslate } from '@/lib/translate';
 
 /** Stream's long-press menu plus Translate (#17). Defined once, so Channel gets the same function every render. */
@@ -23,6 +24,14 @@ const messageActionsWithTranslate = withTranslate(messageActions);
 /** One conversation. The route is /chat/messaging:test-chat, like /chats/:cid in Rails routes. */
 export default function ChatScreen() {
   const { cid } = useLocalSearchParams<{ cid: string }>();
+  const { setOpenChat } = useChatAlerts();
+  // While this chat is on screen, its new messages raise no banner. Focus, not mount, so a screen pushed on top clears it.
+  useFocusEffect(
+    useCallback(() => {
+      setOpenChat(cid);
+      return () => setOpenChat(null);
+    }, [cid, setOpenChat]),
+  );
   return (
     <ThemedView style={styles.screen}>
       <SafeAreaView style={styles.screen} edges={['top', 'bottom']}>
@@ -48,8 +57,9 @@ function Conversation({ cid }: { cid: string }) {
   return (
     <>
       <View style={styles.header}>
+        {/* "Back", not "Chats": a banner or a Message button can open a chat from any screen. */}
         <Pressable accessibilityRole="button" onPress={() => router.back()} hitSlop={12}>
-          <ThemedText themeColor="accent">‹ Chats</ThemedText>
+          <ThemedText themeColor="accent">‹ Back</ThemedText>
         </Pressable>
         <ThemedText type="smallBold" numberOfLines={1} style={styles.headerTitle}>
           {title}
