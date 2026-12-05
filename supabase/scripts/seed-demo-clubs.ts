@@ -8,7 +8,7 @@ import { serviceDatabase, supabaseCredentials } from './support/environment.ts';
 
 const EMAIL = 'demo.umarbin.siddiki@stu.bmcc.cuny.edu';
 // Name fragments matched case-insensitively against BMCC's listed Clubs; the first match of each is used.
-const JOINED = ['computer science', 'coding', 'robotics', 'muslim', 'chess'];
+const JOINED = ['computer programming', 'coalition', 'myanmar'];
 const STARRED = ['entrepreneur', 'photography', 'math', 'film'];
 
 const { url, serviceRoleKey } = supabaseCredentials();
