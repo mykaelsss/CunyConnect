@@ -16,6 +16,7 @@ import {
   loadAttendees,
   loadEvent,
   mutualsBanner,
+  openDirections,
   recordView,
   setGoing,
   setInterested,
@@ -110,7 +111,14 @@ export default function EventScreen() {
               {event.title}
             </ThemedText>
             <Detail icon={{ ios: 'calendar', android: 'calendar_today', web: 'calendar_today' }} text={whenLabel(event.startsAt)} />
-            <Detail icon={{ ios: 'mappin.and.ellipse', android: 'location_on', web: 'location_on' }} text={`${event.location} · ${event.campusShortCode}`} />
+            <Detail
+              icon={{ ios: 'mappin.and.ellipse', android: 'location_on', web: 'location_on' }}
+              text={`${event.location} · ${event.campusShortCode}${event.address ? `\n${event.address}` : ''}`}
+            />
+            <Detail
+              icon={{ ios: 'globe', android: 'public', web: 'public' }}
+              text={event.scope === 'cuny' ? 'Open to all CUNY students' : `For ${event.campusShortCode} students`}
+            />
             <Detail
               icon={{ ios: 'person.crop.circle', android: 'account_circle', web: 'account_circle' }}
               text={`Hosted by ${event.hostLabel ?? event.hostName ?? 'a Student'}`}
@@ -141,6 +149,9 @@ export default function EventScreen() {
                 />
               </Pressable>
             </View>
+            {event.address && (
+              <Button label="Directions" variant="secondary" onPress={() => openDirections(event.address!)} />
+            )}
             <Button
               label="Invite mutuals"
               variant="secondary"

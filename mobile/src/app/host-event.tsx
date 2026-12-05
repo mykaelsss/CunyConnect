@@ -1,6 +1,6 @@
 import { Image } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
 import { useMemo, useState } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
@@ -13,7 +13,8 @@ import { ThemedView } from '@/components/themed-view';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { errorMessage } from '@/lib/error-message';
-import { hostEvent } from '@/lib/events';
+import { useCampuses } from '@/lib/campuses';
+import { hostEvent, type EventScope } from '@/lib/events';
 import { useSignedInStudent } from '@/lib/session';
 import type { PickedPhoto } from '@/lib/students';
 
@@ -31,8 +32,10 @@ function timeLabel(minutes: number): string {
 /**
  * Host an event on your Home Campus: a title, where and when, an optional "hosted by" (such as a club) and a poster.
  * Days and times are chips rather than a date picker, so it needs no extra native module.
+ * Opened from a Club Chat's details as /host-event?clubId=…&clubName=…, the event belongs to that Club.
  */
 export default function HostEvent() {
+  const { clubId, clubName } = useLocalSearchParams<{ clubId?: string; clubName?: string }>();
   const student = useSignedInStudent();
   const theme = useTheme();
   const days = useMemo(() => {
@@ -42,7 +45,13 @@ export default function HostEvent() {
   const [title, setTitle] = useState('');
   const [location, setLocation] = useState('');
   const [description, setDescription] = useState('');
-  const [hostLabel, setHostLabel] = useState('');
+  const [hostLabel, setHostLabel] = useState(clubName ?? '');
+  const [address, setAddress] = useState('');
+  const [scope, setScope] = useState<EventScope>('campus');
+  const { state: campuses } = useCampuses();
+  const campusCode =
+    (campuses.status === 'loaded' && campuses.campuses.find((item) => item.id === student?.homeCampusId)?.shortCode) ||
+    'my campus';
   const [day, setDay] = useState(1);
   const [time, setTime] = useState(18 * 60);
   const [poster, setPoster] = useState<PickedPhoto | null>(null);
@@ -69,7 +78,7 @@ export default function HostEvent() {
     setBusy(true);
     setError(null);
     try {
-      const id = await hostEvent(student, { title, location, description, hostLabel, startsAt, poster });
+      const id = await hostEvent(student, { title, location, description, hostLabel, address, scope, startsAt, poster, clubId: clubId ?? null });
       router.replace({ pathname: '/event/[id]', params: { id } });
     } catch (cause) {
       setError(errorMessage(cause, 'Could not create the event.'));
@@ -100,6 +109,27 @@ export default function HostEvent() {
           </Pressable>
           <TextField label="Title" value={title} onChangeText={setTitle} placeholder="Board game night" maxLength={120} />
           <TextField label="Where" value={location} onChangeText={setLocation} placeholder="Fiterman Hall, room 1001" maxLength={160} />
+          <TextField
+            label="Address for directions (optional)"
+            value={address}
+            onChangeText={setAddress}
+            placeholder="199 Chambers St, New York, NY 10007"
+            hint="Guests get a Directions button that opens Apple Maps or Google Maps."
+            maxLength={200}
+            textContentType="fullStreetAddress"
+          />
+          <View style={styles.group}>
+            <ThemedText type="smallBold">Who is it for?</ThemedText>
+            <View style={styles.wrap}>
+              <ChoiceChip label={`Just ${campusCode}`} selected={scope === 'campus'} onPress={() => setScope('campus')} />
+              <ChoiceChip label="All of CUNY" selected={scope === 'cuny'} onPress={() => setScope('cuny')} />
+            </View>
+            <ThemedText type="small" themeColor="textSecondary">
+              {scope === 'cuny'
+                ? `Shows in Trending CUNY-wide and on every campus, including ${campusCode}.`
+                : `Shows in Trending at ${campusCode} only.`}
+            </ThemedText>
+          </View>
           <View style={styles.group}>
             <ThemedText type="smallBold">Day</ThemedText>
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
@@ -153,4 +183,5 @@ const styles = StyleSheet.create({
   },
   group: { gap: Spacing.two },
   chips: { gap: 8 },
+  wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
 });

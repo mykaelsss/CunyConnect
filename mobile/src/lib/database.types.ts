@@ -22,6 +22,128 @@ export type Database = {
         };
         Relationships: [];
       };
+      club_interests: {
+        Row: {
+          club_id: string;
+          created_at: string;
+          student_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          club_id: string;
+          created_at?: string;
+          student_id?: string;
+        };
+        Update: {
+          club_id?: string;
+          created_at?: string;
+          student_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'club_interests_club_id_fkey';
+            columns: ['club_id'];
+            isOneToOne: false;
+            referencedRelation: 'clubs';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      club_announcements: {
+        Row: {
+          club_id: string;
+          created_at: string;
+          message_id: string;
+          sender_name: string | null;
+          sent_at: string;
+          tagged_by: string;
+          text: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          club_id: string;
+          created_at?: string;
+          message_id: string;
+          sender_name?: string | null;
+          sent_at?: string;
+          tagged_by?: string;
+          text: string;
+        };
+        Update: {
+          club_id?: string;
+          created_at?: string;
+          message_id?: string;
+          sender_name?: string | null;
+          sent_at?: string;
+          tagged_by?: string;
+          text?: string;
+        };
+        Relationships: [];
+      };
+      club_email_blasts: {
+        Row: {
+          body: string;
+          club_id: string;
+          created_at: string;
+          demo_count: number;
+          id: string;
+          recipient_count: number;
+          sender_id: string;
+          sent_count: number;
+          subject: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          body: string;
+          club_id: string;
+          created_at?: string;
+          demo_count: number;
+          id?: string;
+          recipient_count: number;
+          sender_id: string;
+          sent_count: number;
+          subject: string;
+        };
+        Update: {
+          body?: string;
+          club_id?: string;
+          created_at?: string;
+          demo_count?: number;
+          id?: string;
+          recipient_count?: number;
+          sender_id?: string;
+          sent_count?: number;
+          subject?: string;
+        };
+        Relationships: [];
+      };
+      club_join_requests: {
+        Row: {
+          club_id: string;
+          created_at: string;
+          student_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          club_id: string;
+          created_at?: string;
+          student_id?: string;
+        };
+        Update: {
+          club_id?: string;
+          created_at?: string;
+          student_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'club_join_requests_club_id_fkey';
+            columns: ['club_id'];
+            isOneToOne: false;
+            referencedRelation: 'clubs';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
       club_meetings: {
         Row: {
           club_id: string;
@@ -48,6 +170,36 @@ export type Database = {
         Relationships: [
           {
             foreignKeyName: 'club_meetings_club_id_fkey';
+            columns: ['club_id'];
+            isOneToOne: false;
+            referencedRelation: 'clubs';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      club_members: {
+        Row: {
+          club_id: string;
+          created_at: string;
+          officer_title: string | null;
+          student_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          club_id: string;
+          created_at?: string;
+          officer_title?: string | null;
+          student_id?: string;
+        };
+        Update: {
+          club_id?: string;
+          created_at?: string;
+          officer_title?: string | null;
+          student_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'club_members_club_id_fkey';
             columns: ['club_id'];
             isOneToOne: false;
             referencedRelation: 'clubs';
@@ -358,7 +510,9 @@ export type Database = {
       };
       events: {
         Row: {
+          address: string | null;
           campus_id: string;
+          club_id: string | null;
           created_at: string;
           description: string;
           ends_at: string | null;
@@ -367,12 +521,15 @@ export type Database = {
           id: string;
           location: string;
           poster_path: string | null;
+          scope: Database['public']['Enums']['event_scope'];
           starts_at: string;
           title: string;
         };
         ComputedFields: never;
         Insert: {
+          address?: string | null;
           campus_id: string;
+          club_id?: string | null;
           created_at?: string;
           description?: string;
           ends_at?: string | null;
@@ -381,11 +538,14 @@ export type Database = {
           id?: string;
           location: string;
           poster_path?: string | null;
+          scope?: Database['public']['Enums']['event_scope'];
           starts_at: string;
           title: string;
         };
         Update: {
+          address?: string | null;
           campus_id?: string;
+          club_id?: string | null;
           created_at?: string;
           description?: string;
           ends_at?: string | null;
@@ -394,6 +554,7 @@ export type Database = {
           id?: string;
           location?: string;
           poster_path?: string | null;
+          scope?: Database['public']['Enums']['event_scope'];
           starts_at?: string;
           title?: string;
         };
@@ -730,6 +891,7 @@ export type Database = {
       [_ in never]: never;
     };
     Functions: {
+      is_club_member: { Args: { club_id: string; officers_only?: boolean }; Returns: boolean };
       check_new_student_sign_up: { Args: { event: Json }; Returns: Json };
       event_invite_candidates: {
         Args: { event_id: string };
@@ -748,6 +910,7 @@ export type Database = {
       list_events: {
         Args: { only_event_id?: string };
         Returns: {
+          address: string;
           campus_id: string;
           campus_short_code: string;
           description: string;
@@ -765,12 +928,22 @@ export type Database = {
           mutuals_going: Json;
           mutuals_going_count: number;
           poster_path: string;
+          scope: Database['public']['Enums']['event_scope'];
           starts_at: string;
           title: string;
           viewed_at: string;
         }[];
       };
       record_event_view: { Args: { event_id: string }; Returns: undefined };
+      profile_in_common: {
+        Args: { other_id: string };
+        Returns: {
+          detail: string | null;
+          id: string;
+          kind: string;
+          label: string;
+        }[];
+      };
       search_students: {
         Args: { query: string };
         Returns: {
@@ -783,6 +956,7 @@ export type Database = {
       };
     };
     Enums: {
+      event_scope: 'campus' | 'cuny';
       student_type:
         'freshman' | 'transfer' | 'international' | 'returning_adult' | 'student_parent';
     };
@@ -896,6 +1070,7 @@ export type CompositeTypes<
 export const Constants = {
   public: {
     Enums: {
+      event_scope: ['campus', 'cuny'],
       student_type: ['freshman', 'transfer', 'international', 'returning_adult', 'student_parent'],
     },
   },

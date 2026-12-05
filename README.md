@@ -162,7 +162,7 @@ Edits to a function take effect on the next request, but a new function folder o
 | Function         | What it does                                                         |
 | ---------------- | -------------------------------------------------------------------- |
 | `add-section`    | Enrolls the calling Student in a Section on their Home Campus.       |
-| `remove-section` | Takes the calling Student out of a Section.                          |
+| `remove-section` | Retired: always refuses, since Sections can never be removed.          |
 | `get-chat-token` | Saves the calling Student's profile on Stream and returns their Stream token. |
 | `start-direct-message` | Opens (creating if needed) the Direct Message with another Student on the same Home Campus. |
 | `import-schedule` | Reads a photo of the calling Student's Schedule with Claude and proposes the Sections it shows. Adds nothing: the app adds each confirmed Section through `add-section`. |

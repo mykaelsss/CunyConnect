@@ -3,7 +3,6 @@ import * as SplashScreen from 'expo-splash-screen';
 import { useEffect } from 'react';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
-import { ProfileMenu } from '@/components/profile-menu';
 import { SessionError } from '@/components/session-error';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { ChatProvider } from '@/lib/chat';
@@ -57,12 +56,10 @@ function RootNavigator() {
     <Stack
       screenOptions={{
         headerShown: false,
-        ...(hasProfile &&
-          !choosingPassword && {
-            headerLeft: () => <ProfileMenu />,
-            headerBackVisible: true,
-            headerBackButtonDisplayMode: 'minimal',
-          }),
+        ...(hasProfile && !choosingPassword && {
+          headerBackVisible: true,
+          headerBackButtonDisplayMode: 'minimal',
+        }),
       }}
     >
       <Stack.Protected guard={!signedIn}>
@@ -80,12 +77,6 @@ function RootNavigator() {
       </Stack.Protected>
       <Stack.Protected guard={hasProfile && !choosingPassword}>
         <Stack.Screen name="(tabs)" />
-        <Stack.Screen name="profile" options={{ headerShown: true, title: 'My profile' }} />
-        <Stack.Screen
-          name="sections"
-          options={{ headerShown: true, title: '', headerShadowVisible: false }}
-        />
-        <Stack.Screen name="clubs" options={{ headerShown: true, title: '', headerShadowVisible: false }} />
         <Stack.Screen
           name="compose-post"
           options={{ presentation: 'modal', headerShown: true, title: 'New post' }}
@@ -95,7 +86,6 @@ function RootNavigator() {
           name="edit-profile"
           options={{ presentation: 'modal', headerShown: true, title: 'Edit profile' }}
         />
-        <Stack.Screen name="settings" options={{ headerShown: true, title: 'Settings' }} />
         <Stack.Screen
           name="add-section"
           options={{ presentation: 'modal', headerShown: true, title: 'Add a Section' }}
@@ -105,6 +95,14 @@ function RootNavigator() {
           options={{ presentation: 'modal', headerShown: true, title: 'Import from a photo' }}
         />
         <Stack.Screen name="chat/[cid]" />
+        <Stack.Screen
+          name="chat-details/[cid]"
+          options={{ headerShown: true, title: 'Community details', headerBackTitle: 'Community' }}
+        />
+        <Stack.Screen
+          name="chat-members/[cid]"
+          options={{ headerShown: true, title: 'Members', headerBackTitle: 'Details' }}
+        />
         <Stack.Screen
           name="event/[id]"
           options={{ headerShown: true, title: 'Event', headerBackTitle: 'Back' }}
@@ -118,9 +116,21 @@ function RootNavigator() {
           options={{ presentation: 'modal', headerShown: true, title: 'Host an event' }}
         />
         <Stack.Screen
+          name="club-announcements/[clubId]"
+          options={{ headerShown: true, title: 'Announcements', headerBackTitle: 'Details' }}
+        />
+        <Stack.Screen
+          name="club-events/[clubId]"
+          options={{ headerShown: true, title: 'Club events', headerBackTitle: 'Details' }}
+        />
+        <Stack.Screen
+          name="email-blast/[clubId]"
+          options={{ presentation: 'modal', headerShown: true, title: 'Email blast' }}
+        />
+        <Stack.Screen
           name="find-students"
           // Opens from the Chats tab; without this the back button reads "(tabs)".
-          options={{ headerShown: true, title: 'New message', headerBackTitle: 'Chats' }}
+          options={{ headerShown: true, title: 'New message', headerBackTitle: 'Communities' }}
         />
         <Stack.Screen
           name="students/[id]"

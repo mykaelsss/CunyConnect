@@ -1,0 +1,441 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//BMCC - ECPv6.18.3.1//NONSGML v1.0//EN
+CALSCALE:GREGORIAN
+METHOD:PUBLISH
+X-WR-CALNAME:BMCC
+X-ORIGINAL-URL:https://www.bmcc.cuny.edu
+X-WR-CALDESC:Events for BMCC
+REFRESH-INTERVAL;VALUE=DURATION:PT1H
+X-Robots-Tag:noindex
+X-PUBLISHED-TTL:PT1H
+BEGIN:VTIMEZONE
+TZID:America/New_York
+BEGIN:DAYLIGHT
+TZOFFSETFROM:-0500
+TZOFFSETTO:-0400
+TZNAME:EDT
+DTSTART:20250309T070000
+END:DAYLIGHT
+BEGIN:STANDARD
+TZOFFSETFROM:-0400
+TZOFFSETTO:-0500
+TZNAME:EST
+DTSTART:20251102T060000
+END:STANDARD
+BEGIN:DAYLIGHT
+TZOFFSETFROM:-0500
+TZOFFSETTO:-0400
+TZNAME:EDT
+DTSTART:20260308T070000
+END:DAYLIGHT
+BEGIN:STANDARD
+TZOFFSETFROM:-0400
+TZOFFSETTO:-0500
+TZNAME:EST
+DTSTART:20261101T060000
+END:STANDARD
+BEGIN:DAYLIGHT
+TZOFFSETFROM:-0500
+TZOFFSETTO:-0400
+TZNAME:EDT
+DTSTART:20270314T070000
+END:DAYLIGHT
+BEGIN:STANDARD
+TZOFFSETFROM:-0400
+TZOFFSETTO:-0500
+TZNAME:EST
+DTSTART:20271107T060000
+END:STANDARD
+END:VTIMEZONE
+BEGIN:VEVENT
+DTSTART;TZID=America/New_York:20261009T080000
+DTEND;TZID=America/New_York:20261217T170000
+DTSTAMP:20261014T143139Z
+CREATED:20261002T180443Z
+LAST-MODIFIED:20261014T143139Z
+UID:10007841-1791532800-1797526800@www.bmcc.cuny.edu
+SUMMARY:Pride Month: We Are All FIERCE! An Interactive BMCC Community Mural
+DESCRIPTION:Maite Nazario is a multidisciplinary artist from Guatemala and Puerto Rico. Their artistic practice focuses on storytelling and documenting lived experiences through surrealism\, creating art that honors the magic of life and nature while documenting the queer immigrant experience. \nFor Nazario\, this artistic practice is also an offering of devotion to Mother Earth. They have exhibited their work in Atlanta\, New York\, San Juan\, Guatemala\, and Santo Domingo\, and have created installations across the United States. Their practice includes painting\, muralism\, animation\, illustration\, and mixed media installations. Nazario’s art serves as a testament to the brilliance and resilience of their people. \nSee a list of all Pride Month events. \nIn case of questions\, contact the Center for Belonging and Inclusion at belonging@bmcc.cuny.edu or (212) 220-8165.
+URL:https://www.bmcc.cuny.edu/event/pride-month-we-are-all-fierce-an-interactive-bmcc-community-mural/
+LOCATION:Elizabeth Margaritis Butson Women’s Center Art Gallery\, Room S-340
+CATEGORIES:Evening-Weekend,LGBTQ Pride Month,Student Affairs
+END:VEVENT
+BEGIN:VEVENT
+DTSTART;VALUE=DATE:20261120
+DTEND;VALUE=DATE:20261211
+DTSTAMP:20261203T173529Z
+CREATED:20261130T045648Z
+LAST-MODIFIED:20261203T173529Z
+UID:10008029-1795132800-1796947199@www.bmcc.cuny.edu
+SUMMARY:Winter 2026 Toy Drive
+DESCRIPTION:Health Services is collecting new\, used and unwrapped toys for children of all ages from December 4 to December 17\, 2025. \nWe will be working with Second Chance Toys. Here is a list of types of toys\, games\, children’s books and games they are collecting. \nYou can drop off toys at one of the donation boxes: \n\nBy the Student Affairs Office\, Room S-350\, 199 Chambers St.\nIn front of Richard Harris Terrace\n\nIf you have any questions\, contact us at (212) 220-8288 or HealthServices@bmcc.cuny.edu.
+URL:https://www.bmcc.cuny.edu/event/winter-2026-toy-drive/
+LOCATION:199 Chambers St.\, New York\, 10007
+CATEGORIES:Health Services,Student Affairs
+END:VEVENT
+BEGIN:VEVENT
+DTSTART;TZID=America/New_York:20261201T100000
+DTEND;TZID=America/New_York:20261211T160000
+DTSTAMP:20261203T174212Z
+CREATED:20261201T200746Z
+LAST-MODIFIED:20261203T174212Z
+UID:10008037-1796119200-1797004800@www.bmcc.cuny.edu
+SUMMARY:De-Stress Fest: Relaxation Station
+DESCRIPTION:Find an array of puzzles and games set up every day of De-Stress Fest in front of the library. Pop in for a little fun and relaxation. \nSee the full schedule of De-Stress Fest events.  \nBrought to you by the A. Philip Randolph Library. Questions? Contact Sharell Walker\, shwalker@bmcc.cuny.edu.
+URL:https://www.bmcc.cuny.edu/event/de-stress-fest-relaxation-station/
+LOCATION:Library Foyer (just outside S-410 and S-430)\, 199 Chambers St.\, New York\, NY\, United States
+CATEGORIES:De-Stress Fest,Library,Student Affairs
+END:VEVENT
+BEGIN:VEVENT
+DTSTART;TZID=America/New_York:20261204T090000
+DTEND;TZID=America/New_York:20261204T210000
+DTSTAMP:20261203T170817Z
+CREATED:20261103T222507Z
+LAST-MODIFIED:20261203T170817Z
+UID:10007989-1796374800-1796418000@www.bmcc.cuny.edu
+SUMMARY:CUNY AI Innovation Challenge: Tech for Change
+DESCRIPTION:We are excited to host our second CUNY AI Innovation Challenge and BMCC’s 5th AI Innovation Challenge on December 4 and 5\, 2026. This two‑day event is truly a unique and transformational experience for our students. \nJoin a two-day hands-on innovation challenge where current CUNY undergraduate students from every major team up to solve real-world problems for CUNY and New York City using AI. Use this opportunity to express your creativity\, develop your leadership skills\, network and collaborate with your team\, get support from mentors and present to judges for prizes. \nThis event is free for all CUNY students. \nYou will form a team of 3-4 members per team to compete. This is more than a competition – this is your chance to gain practical experience. Collaborate with peers across CUNY and walk away with skills and connections that last well beyond the event. Join us to make a difference. \nAll majors are welcome. \nLearn more and register to take part in this event. \nIf you have any questions\, contact Professor Azhar at MAZHAR@bmcc.cuny.edu.or challenge.ai.innovation.hub@gmail.com.
+URL:https://www.bmcc.cuny.edu/event/cuny-ai-innovation-challenge-tech-for-change/2026-12-04/
+LOCATION:Fiterman Hall\, 245 Greenwich Street\, New York\, NY\, 10007\, United States
+CATEGORIES:Computer Information Systems,CUNY in The Heights,Entrepreneurship,Featured,GIS,Honors Program,Math,Media Arts and Technology,Science,Social Sciences, Human Services and Criminal Justice,Women in STEM
+END:VEVENT
+BEGIN:VEVENT
+DTSTART;TZID=America/New_York:20261205T120000
+DTEND;TZID=America/New_York:20261205T130000
+DTSTAMP:20261119T195801Z
+CREATED:20261119T195801Z
+LAST-MODIFIED:20261119T195801Z
+UID:10008015-1796472000-1796475600@www.bmcc.cuny.edu
+SUMMARY:Academic Coaching Workshop:  Master Your Hours: A Finals Prep Blueprint for High-Impact Studying (Students Only)
+DESCRIPTION:Cultivating a growth mindset and developing self-regulated learning strategies are key to becoming an independent and resilient learner. Academic Coaches in the Learning Resource Center (LRC) can support you in building these skills through our interactive workshops\, helping you take ownership of your learning and thrive academically.Master Your Hours: A Finals Prep Blueprint for High-Impact Studying equips students with actionable roadmap to master final exams by moving beyond passive re-reading to avoid study traps and manage mental health. It features a strategic 3-Phase countdown – from initial review to final polish and applies high-impact techniques like active recall\, spaced intervals\, interleaving\, and visual mapping. Additionally\, it provides practical tools to overcome test anxiety and utilize adaptive help-seeking for academic success. \nJoin us to learn more. Please RSVP for this virtual workshop by clicking on “Navigate360” (Log-in with your CUNYFirst credentials). You can register up to two weeks in advance and use the event information as a guide when signing up. \nLooking forward to seeing you there! \nIf you have any questions\, contact Academic Coaching at academiccoaching@bmcc.cuny.edu
+URL:https://www.bmcc.cuny.edu/event/academic-coaching-workshop-master-your-hours-a-finals-prep-blueprint-for-high-impact-studying-students-only/
+LOCATION:Zoom
+CATEGORIES:Learning Resource Center
+END:VEVENT
+BEGIN:VEVENT
+DTSTART;TZID=America/New_York:20261206T160000
+DTEND;TZID=America/New_York:20261206T210000
+DTSTAMP:20261120T183201Z
+CREATED:20261120T183129Z
+LAST-MODIFIED:20261120T183201Z
+UID:10008017-1796572800-1796590800@www.bmcc.cuny.edu
+SUMMARY:BMCC Fall 2026 Film Festival
+DESCRIPTION:BMCC students are invited to submit their films to be shown in the Fall 2026 Film Festival. \nFilms can be submitted until November 28 at 11:59 p.m. \nThe Film Festival will take place on Sunday\, December 6 from 4-9 p.m. The venue is Theatre II\, Main Building (199 Chambers Street). \n\nThe red carpet arrival is scheduled for 4 p.m.\nScreenings are 5-9 p.m.\n\nRefreshments will be served. \nThe event is free and open to the public. Guests can RSVP online. \nIf you have any questions\, contact Professor Anastassios (Tassos) Rigopoulos at arigopoulos@bmcc.cuny.edu. or the Cinema Arts Club at bmcccac@gmail.com.
+URL:https://www.bmcc.cuny.edu/event/bmcc-fall-2026-film-festival/
+LOCATION:BMCC Tribeca Performing Arts Center\, 199 Chambers St.\, 199 Chambers Street\, New York\, NY\, 10007\, United States
+CATEGORIES:CUNY in The Heights,Evening-Weekend,Featured,Media Arts and Technology,Music & Art,Speech, Communications and Theatre Arts,Student Affairs,Tribeca Performing Arts Center
+END:VEVENT
+BEGIN:VEVENT
+DTSTART;TZID=America/New_York:20261207T140000
+DTEND;TZID=America/New_York:20261207T150000
+DTSTAMP:20261104T202718Z
+CREATED:20261104T202718Z
+LAST-MODIFIED:20261104T202718Z
+UID:10007995-1796652000-1796655600@www.bmcc.cuny.edu
+SUMMARY:International Students Admissions Session
+DESCRIPTION:Connect with us without ever leaving your couch or kitchen table. Join an online college information session to talk directly to an International Admissions representative about college questions and academic options. \nIn this online information session\, you will learn how to apply to BMCC as an international applicant. For those applying for the F-1 student visa or currently in F-1 immigration status\, we will review the BMCC I-20/SEVIS transfer process. \nFind out what BMCC can offer you: \n\n50+ academic programs to prepare you for a world full of opportunities\nLow-cost\, high-value education\nExpert professors with real-world knowledge and experience\nA close-knit student community (80+ student clubs meet regularly-currently through Zoom)\nStaff and student mentoring programs to show you the ropes\nFinancial support\nAnd more!\n\nOur supportive representatives can also answer your questions about how to apply\, when to apply (it’s NOW!)\, and what to do first after you apply. \nRegister online for a session. Zoom link will be sent to those that have pre-registered for the session. \nFor further questions\, email International Admissions at internationaladmissions@bmcc.cuny.edu.
+URL:https://www.bmcc.cuny.edu/event/international-students-admissions-session-8/
+LOCATION:Zoom
+CATEGORIES:Admissions,Featured,International Student Events/Workshops
+END:VEVENT
+BEGIN:VEVENT
+DTSTART;TZID=America/New_York:20261207T160000
+DTEND;TZID=America/New_York:20261207T180000
+DTSTAMP:20260813T203011Z
+CREATED:20260813T203011Z
+LAST-MODIFIED:20260813T203011Z
+UID:10007342-1796659200-1796666400@www.bmcc.cuny.edu
+SUMMARY:Healing Through Hip-Hop and Creative Expression
+DESCRIPTION:Thrive Collective joins the Counseling Center to empower your rhymes and elevate your mindset with the essence of hip hop and creative expression in this workshop. \nLive Performances\, freestyle cypher\, introduction to R.H.Y.M.E. programs and Hip-Hop as an extension to talk therapy. \nJoin us on Mondays and Wednesdays in S-341. Check the individual listing for the exact time. \nR.H.Y.M.E.\, or Rhyme Helps Young Minds Excel\, encourages\, equips\, and empowers students with Mic Skills and Life Skills through the art of emceeing\, music and mentoring. \nIf you have any questions\, contact the Counseling Center at counselingcenter@bmcc.cuny.edu.
+URL:https://www.bmcc.cuny.edu/event/healing-through-hip-hop-and-creative-expression-7/2026-12-07/
+LOCATION:199 Chamber Street\, Room S-341
+CATEGORIES:Counseling Center,Evening-Weekend,Featured,Student Affairs,Urban Male Leadership Academy (UMLA)
+END:VEVENT
+BEGIN:VEVENT
+DTSTART;TZID=America/New_York:20261208T110000
+DTEND;TZID=America/New_York:20261208T170000
+DTSTAMP:20261201T194654Z
+CREATED:20261201T194521Z
+LAST-MODIFIED:20261201T194654Z
+UID:10008032-1796727600-1796749200@www.bmcc.cuny.edu
+SUMMARY:De-Stress Fest: Chill with Chair Massage
+DESCRIPTION:Students can recharge and relax with 10-Minute chair massages from licensed massage therapists. \n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\nSee a list of all De-Stress Fest events. \nIf you have any questions\, contact Student Affairs at (212) 220-8130 or studentaffairs@bmcc.cuny.edu/
+URL:https://www.bmcc.cuny.edu/event/de-stress-fest-chill-with-chair-massage/2026-12-08/
+LOCATION:199 Chambers St\, Cafeteria Alcove (near vending machines and SGA office)
+CATEGORIES:Counseling Center,De-Stress Fest,Featured,Student Affairs
+END:VEVENT
+BEGIN:VEVENT
+DTSTART;TZID=America/New_York:20261208T130000
+DTEND;TZID=America/New_York:20261208T150000
+DTSTAMP:20261030T215720Z
+CREATED:20261030T215720Z
+LAST-MODIFIED:20261030T215720Z
+UID:10007983-1796734800-1796742000@www.bmcc.cuny.edu
+SUMMARY:Ballroom Culture 101: Voguing Workshop 
+DESCRIPTION:The house-vogue system developed by LGBTQIA+ African Americans and Latinx Harlemites is a complex underground subculture that’s been developing since the 1960s and that we now simply refer to as ballroom. Ballroom is an amalgamation of drag\, runway modeling\, and beauty pageantry that\, in turn\, has created communities\, houses\, and scenes that are site-specific ecosystems with their place-making practices\, which have been long-sustained by trans\, queer\, and nonbinary people. As with any subcultural movement- and dance-based practice\, vogue has foundational elements or body movements—namely hand performance\, floor performance\, catwalk\, duckwalk\, and dips—that distinguish it from other complex urban or community expressions. Step into the spotlight and discover the heart and history of ballroom/kiki/vogue cultures in NYC and beyond.  \nRegister here! \nIf you have any questions\, contact the Center for Belonging and Inclusion at (212) 220-8165.
+URL:https://www.bmcc.cuny.edu/event/ballroom-culture-101-voguing-workshop-3/2026-12-08/
+LOCATION:199 Chambers St\, Room S-342
+CATEGORIES:Center for Belonging and Inclusion,Featured,Pride Center,Student Affairs
+END:VEVENT
+BEGIN:VEVENT
+DTSTART;TZID=America/New_York:20261208T130000
+DTEND;TZID=America/New_York:20261208T153000
+DTSTAMP:20261201T202731Z
+CREATED:20261003T015858Z
+LAST-MODIFIED:20261201T202731Z
+UID:10007856-1796734800-1796743800@www.bmcc.cuny.edu
+SUMMARY:Pride Month: Ballroom Culture 101: Voguing Workshop
+DESCRIPTION:Ballroom Culture 101 is an ongoing workshop series exploring the history\, culture\, and foundations of Ballroom and Vogue. Participants will learn about the communities that shaped Ballroom while developing fundamental performance elements including hand performance\, catwalk\, duckwalk\, floor performance\, and dips. Newcomers are welcome\, and participants are encouraged to return regularly as skills and confidence develop over time. \nSee a list of all Pride Month events. \nIn case of questions\, contact the Center for Belonging and Inclusion at belonging@bmcc.cuny.edu or (212) 220-8165.
+URL:https://www.bmcc.cuny.edu/event/pride-month-ballroom-culture-101-voguing-workshop/
+LOCATION:Richard Harris Terrace (199 Chambers St.\, near the Panther Station)\, 199 Chamber Street\, New York\, 10007\, United States
+CATEGORIES:Center for Belonging and Inclusion,De-Stress Fest,Featured,LGBTQ Pride Month,Pride Center,Student Affairs
+END:VEVENT
+BEGIN:VEVENT
+DTSTART;TZID=America/New_York:20261208T143000
+DTEND;TZID=America/New_York:20261208T160000
+DTSTAMP:20260930T215025Z
+CREATED:20260902T151019Z
+LAST-MODIFIED:20260930T215025Z
+UID:10007692-1796740200-1796745600@www.bmcc.cuny.edu
+SUMMARY:Table Talk Tuesday: Come Join Us!
+DESCRIPTION:Table Talk Tuesdays is an open forum intended for students to discuss real-life situations in an outside-of-the-classroom environment\, fostering lasting connections with peers\, faculty\, and staff. It’s an opportunity to engage in meaningful conversations in a relaxed setting and earn co-curricular credits. \nAll students are welcome. \nMeetings are on Tuesdays\, between 2:30 and 4 p.m. \nUpcoming Table Talk Tuesday dates: \n\nSeptember 15: Room S-341\nSeptember 29: Room S-341\nOctober 20: Room S-341\nOctober 27: Room S-341\nNovember 10: Room S-341\nNovember 24: Room S-341\nDecember 8: Room S-341\n\nThese sessions are facilitated by Dr. Margaret Barrow and Professor Evelyn Humphreys. \nSponsored by UMLA. \nIf you have any questions\, email mbarrow@bmcc.cuny.edu or ehumphreys@bmcc.cuny.edu.
+URL:https://www.bmcc.cuny.edu/event/table-talk-tuesday-come-join-us/2026-12-08/
+LOCATION:199 Chamber Street\, Room S-341
+CATEGORIES:Conexiones,Counseling Center,Featured,Student Affairs,Urban Male Leadership Academy (UMLA)
+END:VEVENT
+BEGIN:VEVENT
+DTSTART;TZID=America/New_York:20261208T160000
+DTEND;TZID=America/New_York:20261208T180000
+DTSTAMP:20261201T192758Z
+CREATED:20261125T151217Z
+LAST-MODIFIED:20261201T192758Z
+UID:10008025-1796745600-1796752800@www.bmcc.cuny.edu
+SUMMARY:Life Dance / Biodanza 
+DESCRIPTION:Life Dance/Biodanza is all about moving\, connecting\, and feeling good—inside and out. Often called “meditation through dance\,” it blends music\, movement\, and group dynamics to spark joy\, boost energy\, and create a sense of belonging. Rooted in the belief that dance is a universal language\, Life Dance / Biodanza helps you connect with yourself\, others\, and the world through simple\, life-affirming movements. While Biodanza is not therapy\, it has therapeutic effects: it fosters emotional balance\, creativity\, and meaningful relationships while offering a safe\, fun space to de-stress and express yourself.  \nNow in its second semester at BMCC\, it’s open to all students\, staff\, and faculty—facilitated by Pablo Concha.  \nSee a list of all De-Stress Fest events. \nIn case of questions\, contact the Center for Belonging and Inclusion at belonging@bmcc.cuny.edu or (212) 220-8165. \n 
+URL:https://www.bmcc.cuny.edu/event/life-dance-biodanza-3/
+LOCATION:199 Chambers Street\, Richard Harris Terrace
+CATEGORIES:Center for Belonging and Inclusion,CUNY in The Heights,De-Stress Fest,Featured,Student Affairs
+END:VEVENT
+BEGIN:VEVENT
+DTSTART;TZID=America/New_York:20261209T113000
+DTEND;TZID=America/New_York:20261209T121500
+DTSTAMP:20261104T210457Z
+CREATED:20261104T205641Z
+LAST-MODIFIED:20261104T210457Z
+UID:10007999-1796815800-1796818500@www.bmcc.cuny.edu
+SUMMARY:Take a Tour of CUNY BMCC
+DESCRIPTION:Join a college tour with one of our talented visit leaders or admissions assistants to discover more about the amenities and life of BMCC Panther students. In addition to tourism\, entertainment\, shopping\, and lots of eateries\, our college’s Tribeca location delivers beautiful views of Manhattan’s iconic skyscrapers. \nYou’ll find out what BMCC can offer you: \n\n60+ academic programs to prepare you for a world full of opportunities\nLow-cost\, high-value education\nExpert professors with real-world knowledge and experience\nA close-knit student community (80+ student clubs meet regularly)\nStaff and student mentoring programs to show you the ropes\nFinancial support\nAnd more!\n\nSpots are limited\, RSVP online \nFor more information about this event\, please contact Admissions at admissions@bmcc.cuny.edu.
+URL:https://www.bmcc.cuny.edu/event/take-a-tour-of-cuny-bmcc-5/
+LOCATION:70 Murray St.\, 10007
+CATEGORIES:Admissions,Featured
+END:VEVENT
+BEGIN:VEVENT
+DTSTART;TZID=America/New_York:20261209T120000
+DTEND;TZID=America/New_York:20261209T133000
+DTSTAMP:20261201T193621Z
+CREATED:20261120T195221Z
+LAST-MODIFIED:20261201T193621Z
+UID:10008019-1796817600-1796823000@www.bmcc.cuny.edu
+SUMMARY:De-Stress Fest: Paint and Unwind
+DESCRIPTION:The Counseling Center welcomes all students to our Paint and Unwind workshop\, where you’ll learn healthy coping strategies to help you get through this stressful season. Together with your peers\, you’ll take part in painting and coloring activities designed to help you slow down and ground your nervous system. We’d love for you to join us. Can’t wait to see you! \nSee a list of all De-Stress Fest events. \nFor any questions\, contact the Counseling Center at (212) 220-8140 or counselingcenter@bmcc.cuny.edu.
+URL:https://www.bmcc.cuny.edu/event/paint-and-unwind/
+LOCATION:Hudson Room (to the left of cafeteria)\, 199 Chambers St.\, New York\, 10007\, United States
+CATEGORIES:Counseling Center,De-Stress Fest,Featured,Student Affairs
+END:VEVENT
+BEGIN:VEVENT
+DTSTART;TZID=America/New_York:20261209T140000
+DTEND;TZID=America/New_York:20261209T153000
+DTSTAMP:20261002T173503Z
+CREATED:20260827T215557Z
+LAST-MODIFIED:20261002T173503Z
+UID:10007468-1796824800-1796830200@www.bmcc.cuny.edu
+SUMMARY:Healing Rhythms: Drumming Circle
+DESCRIPTION:Led by musician and cultural nutritionist Baba Atiba\, this restorative drumming circle hosted by the BMCC Counseling and Child Development Centers offers students the experience of the healing power of rhythm\, connection\, and community. Sessions help reduce stress\, boost well-being\, and build community through shared drumming. \nAll are welcome — no experience needed\, just come as you are. \nIf you have any questions\, contact the Counseling Center by phone at  (212) 220-8140 or by email: counselingcenter@bmcc.cuny.edu.
+URL:https://www.bmcc.cuny.edu/event/healing-rhythms-drumming-circle-8/2026-12-09/
+LOCATION:199 Chambers St. Room N-471\, 199 Chambers Street\, New York\, 10007\, United States
+CATEGORIES:Counseling Center,Music & Art,Speech, Communications and Theatre Arts,Student Affairs
+END:VEVENT
+BEGIN:VEVENT
+DTSTART;TZID=America/New_York:20261209T140000
+DTEND;TZID=America/New_York:20261209T160000
+DTSTAMP:20261201T200419Z
+CREATED:20261201T200323Z
+LAST-MODIFIED:20261201T200419Z
+UID:10008036-1796824800-1796832000@www.bmcc.cuny.edu
+SUMMARY:De-Stress Feast: Relax by Painting
+DESCRIPTION:Come join us in front of the library for this relaxing painting event. All supplies will be provided at the event. Paint your own mini canvas! \n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\nSee a list of all De-Stress Fest events. \nIf you have any questions\, contact Student Affairs at (212) 220-8130 or studentaffairs@bmcc.cuny.edu/
+URL:https://www.bmcc.cuny.edu/event/de-stress-feast-relax-by-painting/
+LOCATION:Library Foyer (just outside S-410 and S-430)\, 199 Chambers St.\, New York\, NY\, United States
+CATEGORIES:De-Stress Fest,Featured,Library,Student Affairs
+END:VEVENT
+BEGIN:VEVENT
+DTSTART;TZID=America/New_York:20261209T160000
+DTEND;TZID=America/New_York:20261209T180000
+DTSTAMP:20261204T210007Z
+CREATED:20261120T190017Z
+LAST-MODIFIED:20261204T210007Z
+UID:10008018-1796832000-1796839200@www.bmcc.cuny.edu
+SUMMARY:BMCC Third Annual Happy Hanukkah Party—all are welcome!
+DESCRIPTION:BMCC students\, faculty and staff of all cultures are invited to BMCC’s third annual Hanukkah party\, which will take place on December 9 from 4 – 6 p.m. in Fiterman Hall\, room F-1306/07. \nFood\, music\, games and lots of fun will be included! \nSponsored by the Jewish Heritage Month Committee—join us to celebrate the Festival of Lights. \nIf you have any questions\, please contact Jenna Hirsch at jhirsch@bmcc.cuny.edu. \nImage courtesy of Paintings for Hanukkah: Marc Chagall\, America Windows (far right panel)\, 1977\, Art Institute of Chicago\, © 2018 Artists Rights Society (ARS)\, New York / ADAGP\, Paris.
+URL:https://www.bmcc.cuny.edu/event/bmcc-happy-hanukah-party-all-are-welcome/
+LOCATION:Fiterman Hall\, Room 1306/7\, 245 Greenwich Street\, New York\, 10007\, United States
+CATEGORIES:Center for Belonging and Inclusion,CUNY in The Heights,Evening-Weekend,Featured,Global Initiatives,Student Affairs
+END:VEVENT
+BEGIN:VEVENT
+DTSTART;TZID=America/New_York:20261210T100000
+DTEND;TZID=America/New_York:20261210T163000
+DTSTAMP:20260915T234145Z
+CREATED:20260902T215858Z
+LAST-MODIFIED:20260915T234145Z
+UID:10007629-1796896800-1796920200@www.bmcc.cuny.edu
+SUMMARY:Migration Matters: Ask Me Anything with Albert Lee 
+DESCRIPTION:Do you have questions about college\, financial aid\, scholarships\, internships\, or your rights as an immigrant student? Stop by our Ask Me Anything session with Albert Lee\, Student Success Specialist\, and get answers in a welcoming\, judgment-free space. Regardless of your precarious immigration status\, interest in good allyship or concerns as a member of a mix-status household\, this is your chance to ask questions\, learn about resources\, and explore pathways to academic and career success at CUNY and beyond.  \nIndividual consultations will be held privately in an office and will last approximately 15 to 30 minutes\, giving you the opportunity to receive personalized guidance and have your questions answered confidentially.  \nAlbert is on the Student Success team in Room S-136J\, available on a a regular basis to help students. \nWe are having sessions in Room S-342 on the following dates to reach a broader audience:  \n\nThursday\, September 24\nThursday\, October 29\nThursday\, November 19\nThursday\, December 10\n\nNo question is too big or too small. Come by\, get informed\, and connect with resources designed to support your success.  \nIf you have any questions\, contact Albert Lee at the BMCC Immigrant Center at (212) 776-6252 or allee@bmcc.cuny.edu/
+URL:https://www.bmcc.cuny.edu/event/migration-matters-ask-me-anything-with-albert-lee/2026-12-10/
+LOCATION:199 Chambers Street\, S-342\, 199 chambers street\, S-342\, New York\, NY\, 10007\, United States
+CATEGORIES:Center for Belonging and Inclusion,Featured,Global Initiatives,Immigration Support,Student Affairs
+END:VEVENT
+BEGIN:VEVENT
+DTSTART;TZID=America/New_York:20261210T150000
+DTEND;TZID=America/New_York:20261210T180000
+DTSTAMP:20261110T205817Z
+CREATED:20261110T205817Z
+LAST-MODIFIED:20261110T205817Z
+UID:10008009-1796914800-1796925600@www.bmcc.cuny.edu
+SUMMARY:Healing Through Hip-Hip and Creative Expression Semester Showcase
+DESCRIPTION:Thrive Collective and the Counseling Center close out the semester with a final showcase celebrating the students of the Healing Through Hip-Hop and Creative Expression workshop. Come out to support your peers with live performances\, an open freestyle cypher\, and original work created this semester through R.H.Y.M.E. (Rhyme Helps Young Minds Excel)\, the program that gives students Mic Skills and Life Skills through emceeing\, music and mentoring. Everyone is welcome\, whether you want to perform or just watch. \nIf you have any questions\, contact the Counseling Center at counselingcenter@bmcc.cuny.edu.
+URL:https://www.bmcc.cuny.edu/event/healing-through-hip-hip-and-creative-expression-semester-showcase/
+LOCATION:Richard Harris Terrace (199 Chambers St.\, near the Panther Station)\, 199 Chamber Street\, New York\, 10007\, United States
+CATEGORIES:Counseling Center,Student Affairs
+END:VEVENT
+BEGIN:VEVENT
+DTSTART;TZID=America/New_York:20261210T160000
+DTEND;TZID=America/New_York:20261210T173000
+DTSTAMP:20261004T165416Z
+CREATED:20260923T191254Z
+LAST-MODIFIED:20261004T165416Z
+UID:10007843-1796918400-1796923800@www.bmcc.cuny.edu
+SUMMARY:Pride Reading Group
+DESCRIPTION:Welcome to the BMCC Pride Reading Group! \nOur titles for Fall 2026 are as follows: \n\nOctober 8: Wicked: The Life and Times of the Wicked Witch of the West\, a novel by Gregory Maguire.\nNovember 5: Welcome to St. Hell: My Trans Teen Misadventure\, a graphic memoir by Lewis Hancox.\nDecember 10: Two Boys Kissing\, a novel by David Levithan.\n\nA limited number of each title will be available for free to students registered these events. Copies can also be obtained from CUNY libraries and NYC public libraries. You can also purchase a copy from a bookstore or online vendor. \nPlease reach out to the Student Development Librarian\, Elizabeth Arestyl\, with any questions or concerns: earestyl@bmcc.cuny.edu \nRegistration is required. Please register on the Library event page. \nThis event is funded in part by the CUNY-Wide LGBTQIA+ Consortium\, the Wagner Archives of LaGuardia College\, the LGBTQ Caucus of City Council\, and the Office of the Mayor.
+URL:https://www.bmcc.cuny.edu/event/pride-reading-group/
+LOCATION:Zoom
+CATEGORIES:Featured,Library,Pride Center
+END:VEVENT
+BEGIN:VEVENT
+DTSTART;TZID=America/New_York:20261211T130000
+DTEND;TZID=America/New_York:20261211T140000
+DTSTAMP:20261201T202923Z
+CREATED:20261122T182259Z
+LAST-MODIFIED:20261201T202923Z
+UID:10008020-1796994000-1796997600@www.bmcc.cuny.edu
+SUMMARY:De-Stress Fest: Make One\, Take One
+DESCRIPTION:Stop by the cafeteria and write a piece of advice or a small pick-me-up to help your peers get through finals week. \nWhen you leave one for someone else\, take one for yourself and keep it with you for strength and motivation. We all need someone to lean on\, so be that someone for others! \nSee a list of all De-Stress Fest events. \nIf you have any questions\, contact the Counseling Center at (212) 220-8140 or email counselingcenter@bmcc.cuny.edu. \n  \nPhoto by Pete Lead on Unsplash
+URL:https://www.bmcc.cuny.edu/event/give-one-take-one/
+LOCATION:Cafeteria\, 199 Chambers St.\, 199 Chambers Street\, New York\, NY\, 10007\, United States
+CATEGORIES:Counseling Center,De-Stress Fest,Featured,Student Affairs
+END:VEVENT
+BEGIN:VEVENT
+DTSTART;TZID=America/New_York:20261214T130000
+DTEND;TZID=America/New_York:20261214T143000
+DTSTAMP:20260903T180058Z
+CREATED:20260903T180058Z
+LAST-MODIFIED:20260903T180058Z
+UID:10007610-1797253200-1797258600@www.bmcc.cuny.edu
+SUMMARY:Start Your Transfer Journey: Transfer Tools 101
+DESCRIPTION:As you begin to plan the next phase in your education\, we invite you to attend a hands-on transfer resource training.  Guided by an academic advisor\, this workshop will teach you how to effectively use DegreeWorks’ Transfer What-If tool to map out your courses and/or make changes to your major as you prepare to transfer.  You will also learn about other tools\, such as Transfer Explorer and College Navigator\, to explore baccalaureate degree programs and more! \nJoin us on Zoom! \nMeeting ID: 884 6936 3527\nPasscode: 958481 \nFor more information\, please contact Juantiesha Christian at the Academic Advisement and Transfer Center (AATC) at jchristian@bmcc.cuny.edu.
+URL:https://www.bmcc.cuny.edu/event/start-your-transfer-journey-transfer-tools-101/
+LOCATION:Zoom
+CATEGORIES:Academic Advisement & Transfer,Featured
+END:VEVENT
+BEGIN:VEVENT
+DTSTART;TZID=America/New_York:20261214T140000
+DTEND;TZID=America/New_York:20261214T150000
+DTSTAMP:20261104T202910Z
+CREATED:20261104T202910Z
+LAST-MODIFIED:20261104T202910Z
+UID:10007996-1797256800-1797260400@www.bmcc.cuny.edu
+SUMMARY:International Students Admissions Session
+DESCRIPTION:Connect with us without ever leaving your couch or kitchen table. Join an online college information session to talk directly to an International Admissions representative about college questions and academic options. \nIn this online information session\, you will learn how to apply to BMCC as an international applicant. For those applying for the F-1 student visa or currently in F-1 immigration status\, we will review the BMCC I-20/SEVIS transfer process. \nFind out what BMCC can offer you: \n\n50+ academic programs to prepare you for a world full of opportunities\nLow-cost\, high-value education\nExpert professors with real-world knowledge and experience\nA close-knit student community (80+ student clubs meet regularly-currently through Zoom)\nStaff and student mentoring programs to show you the ropes\nFinancial support\nAnd more!\n\nOur supportive representatives can also answer your questions about how to apply\, when to apply (it’s NOW!)\, and what to do first after you apply. \nRegister online for a session. Zoom link will be sent to those that have pre-registered for the session. \nFor further questions\, email International Admissions at internationaladmissions@bmcc.cuny.edu.
+URL:https://www.bmcc.cuny.edu/event/international-students-admissions-session-9/
+LOCATION:Zoom
+CATEGORIES:Admissions,Featured,International Student Events/Workshops
+END:VEVENT
+BEGIN:VEVENT
+DTSTART;TZID=America/New_York:20261215T120000
+DTEND;TZID=America/New_York:20261215T130000
+DTSTAMP:20261202T161816Z
+CREATED:20261202T161622Z
+LAST-MODIFIED:20261202T161816Z
+UID:10008039-1797336000-1797339600@www.bmcc.cuny.edu
+SUMMARY:NY State Reconnect: Learn About this Free Community College Program
+DESCRIPTION:NY State Reconnect will cover tuition\, fees and the cost of books and supplies for adult learners who haven’t yet earned a college degree—making it possible to pursue an associate degree in high-demand fields like Nursing\, Teaching\, Technology\, and Engineering. \nAttend one of our upcoming information sessions to learn more about the program and eligibility requirements along with benefits coverage. There will be 30-45 minutes for questions and answers after the presentation. \n\nRegister for the Monday\, December 15 information session at 12 p.m. EST\n\nIf you have any questions\, contact us at station@bmcc.cuny.edu.
+URL:https://www.bmcc.cuny.edu/event/ny-state-reconnect-learn-about-this-free-community-college-program-8/
+LOCATION:Zoom
+CATEGORIES:Admissions,Featured
+END:VEVENT
+BEGIN:VEVENT
+DTSTART;TZID=America/New_York:20261216T110000
+DTEND;TZID=America/New_York:20261216T121500
+DTSTAMP:20261104T211353Z
+CREATED:20261104T211229Z
+LAST-MODIFIED:20261104T211353Z
+UID:10008001-1797418800-1797423300@www.bmcc.cuny.edu
+SUMMARY:Take a Tour of CUNY BMCC
+DESCRIPTION:Join a college tour with one of our talented visit leaders or admissions assistants to discover more about the amenities and life of BMCC Panther students. In addition to tourism\, entertainment\, shopping\, and lots of eateries\, our college’s Tribeca location delivers beautiful views of Manhattan’s iconic skyscrapers. \nYou’ll find out what BMCC can offer you: \n\n60+ academic programs to prepare you for a world full of opportunities\nLow-cost\, high-value education\nExpert professors with real-world knowledge and experience\nA close-knit student community (80+ student clubs meet regularly)\nStaff and student mentoring programs to show you the ropes\nFinancial support\nAnd more!\n\nSpots are limited\, RSVP online \nFor more information about this event\, please contact Admissions at admissions@bmcc.cuny.edu.
+URL:https://www.bmcc.cuny.edu/event/take-a-tour-of-cuny-bmcc-7/
+LOCATION:70 Murray St.\, 10007
+CATEGORIES:Admissions,Featured
+END:VEVENT
+BEGIN:VEVENT
+DTSTART;TZID=America/New_York:20261216T143000
+DTEND;TZID=America/New_York:20261216T153000
+DTSTAMP:20261020T215149Z
+CREATED:20261020T215149Z
+LAST-MODIFIED:20261020T215149Z
+UID:10007954-1797431400-1797435000@www.bmcc.cuny.edu
+SUMMARY:Storytelling Live Performance at Perelman Performing Arts Center
+DESCRIPTION:The Department of Speech\, Communication and Theatre Arts  invites you to a Storytelling Live Performance. \nCome to support your fellow BMCC community members who will be trying out their material in the nearby Perelman Performing Arts Center. \nAll students\, staff and faculty are invited to attend this inclusive and supportive event. \nCCT Credits are available to students who attend and participate. \nFor more information contact Professor Ivan Brave at ibrave@bmcc.cuny.edu.
+URL:https://www.bmcc.cuny.edu/event/storytelling-live-performance-at-perelman-performing-arts-center/
+LOCATION:Perelman Performing Arts Center (PAC NYC)\, 251 Fulton Street\, New York\, NY\, 10007\, United States
+CATEGORIES:Featured,Speech, Communications and Theatre Arts,Student Affairs
+END:VEVENT
+BEGIN:VEVENT
+DTSTART;TZID=America/New_York:20261217T120000
+DTEND;TZID=America/New_York:20261217T160000
+DTSTAMP:20260902T210724Z
+CREATED:20260902T210724Z
+LAST-MODIFIED:20260902T210724Z
+UID:10007626-1797508800-1797523200@www.bmcc.cuny.edu
+SUMMARY:Free HIV/STI Testing for BMCC Students
+DESCRIPTION:The BMCC Health & Wellness Services\, in partnership with Mount Sinai’s YASSS Program\, will offer free\, confidential HIV/STD  testing on campus. \nLocation:  BMCC Health Services Office –Room N-380\, 199 Chambers St. \nTime: 12 – 4 p.m. \nNo appointment necessary.  Just walk in! \nSTI tests (dependent on availability) include: HIV\, Syphilis\, Hepatitis C\, Gonorrhea and Chlamydia. \nAdditional resources available for sexual health services\, mental health counseling PrEP and more. \nIf you have any questions\, contact Health Services at (212) 220-8256 or prevention@mountsinai.org.
+URL:https://www.bmcc.cuny.edu/event/free-hiv-sti-testing-for-bmcc-students/2026-12-17/
+LOCATION:199 Chambers St.\, Room N-380
+CATEGORIES:Featured,Health Services,Student Affairs
+END:VEVENT
+BEGIN:VEVENT
+DTSTART;TZID=America/New_York:20261221T140000
+DTEND;TZID=America/New_York:20261221T150000
+DTSTAMP:20261104T203111Z
+CREATED:20261104T203111Z
+LAST-MODIFIED:20261104T203111Z
+UID:10007997-1797861600-1797865200@www.bmcc.cuny.edu
+SUMMARY:International Students Admissions Session
+DESCRIPTION:Connect with us without ever leaving your couch or kitchen table. Join an online college information session to talk directly to an International Admissions representative about college questions and academic options. \nIn this online information session\, you will learn how to apply to BMCC as an international applicant. For those applying for the F-1 student visa or currently in F-1 immigration status\, we will review the BMCC I-20/SEVIS transfer process. \nFind out what BMCC can offer you: \n\n50+ academic programs to prepare you for a world full of opportunities\nLow-cost\, high-value education\nExpert professors with real-world knowledge and experience\nA close-knit student community (80+ student clubs meet regularly-currently through Zoom)\nStaff and student mentoring programs to show you the ropes\nFinancial support\nAnd more!\n\nOur supportive representatives can also answer your questions about how to apply\, when to apply (it’s NOW!)\, and what to do first after you apply. \nRegister online for a session. Zoom link will be sent to those that have pre-registered for the session. \nFor further questions\, email International Admissions at internationaladmissions@bmcc.cuny.edu.
+URL:https://www.bmcc.cuny.edu/event/international-students-admissions-session-10/
+LOCATION:Zoom
+CATEGORIES:Admissions,Featured,International Student Events/Workshops
+END:VEVENT
+BEGIN:VEVENT
+DTSTART;TZID=America/New_York:20261228T140000
+DTEND;TZID=America/New_York:20261228T150000
+DTSTAMP:20261104T203303Z
+CREATED:20261104T203303Z
+LAST-MODIFIED:20261104T203303Z
+UID:10007998-1798466400-1798470000@www.bmcc.cuny.edu
+SUMMARY:International Students Admissions Session
+DESCRIPTION:Connect with us without ever leaving your couch or kitchen table. Join an online college information session to talk directly to an International Admissions representative about college questions and academic options. \nIn this online information session\, you will learn how to apply to BMCC as an international applicant. For those applying for the F-1 student visa or currently in F-1 immigration status\, we will review the BMCC I-20/SEVIS transfer process. \nFind out what BMCC can offer you: \n\n50+ academic programs to prepare you for a world full of opportunities\nLow-cost\, high-value education\nExpert professors with real-world knowledge and experience\nA close-knit student community (80+ student clubs meet regularly-currently through Zoom)\nStaff and student mentoring programs to show you the ropes\nFinancial support\nAnd more!\n\nOur supportive representatives can also answer your questions about how to apply\, when to apply (it’s NOW!)\, and what to do first after you apply. \nRegister online for a session. Zoom link will be sent to those that have pre-registered for the session. \nFor further questions\, email International Admissions at internationaladmissions@bmcc.cuny.edu.
+URL:https://www.bmcc.cuny.edu/event/international-students-admissions-session-11/
+LOCATION:Zoom
+CATEGORIES:Admissions,Featured,International Student Events/Workshops
+END:VEVENT
+END:VCALENDAR

@@ -1,4 +1,3 @@
-import { ProfileMenu } from '@/components/profile-menu';
 import * as ImagePicker from 'expo-image-picker';
 import { router, Stack } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
@@ -109,19 +108,16 @@ export default function ComposePost() {
           gestureEnabled: !hasDraft,
           headerBackVisible: false,
           headerLeft: () => (
-            <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-              <ProfileMenu />
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="Cancel"
-                disabled={busy}
-                onPress={cancel}
-                hitSlop={8}
-                style={({ pressed }) => [styles.headerButton, pressed && styles.pressed]}
-              >
-                <ThemedText themeColor="accent">Cancel</ThemedText>
-              </Pressable>
-            </View>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Cancel"
+              disabled={busy}
+              onPress={cancel}
+              hitSlop={8}
+              style={({ pressed }) => [styles.headerButton, pressed && styles.pressed]}
+            >
+              <ThemedText themeColor="accent">Cancel</ThemedText>
+            </Pressable>
           ),
         }}
       />
