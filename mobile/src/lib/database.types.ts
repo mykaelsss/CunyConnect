@@ -22,6 +22,81 @@ export type Database = {
         };
         Relationships: [];
       };
+      club_meetings: {
+        Row: {
+          club_id: string;
+          days: string[];
+          end_time: string;
+          id: string;
+          start_time: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          club_id: string;
+          days: string[];
+          end_time: string;
+          id?: string;
+          start_time: string;
+        };
+        Update: {
+          club_id?: string;
+          days?: string[];
+          end_time?: string;
+          id?: string;
+          start_time?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'club_meetings_club_id_fkey';
+            columns: ['club_id'];
+            isOneToOne: false;
+            referencedRelation: 'clubs';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      clubs: {
+        Row: {
+          campus_id: string;
+          categories: string[];
+          description: string | null;
+          directory_status: string;
+          directory_url: string;
+          id: string;
+          meeting_mode: string | null;
+          name: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          campus_id: string;
+          categories?: string[];
+          description?: string | null;
+          directory_status: string;
+          directory_url: string;
+          id?: string;
+          meeting_mode?: string | null;
+          name: string;
+        };
+        Update: {
+          campus_id?: string;
+          categories?: string[];
+          description?: string | null;
+          directory_status?: string;
+          directory_url?: string;
+          id?: string;
+          meeting_mode?: string | null;
+          name?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'clubs_campus_id_fkey';
+            columns: ['campus_id'];
+            isOneToOne: false;
+            referencedRelation: 'campuses';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
       comments: {
         Row: {
           author_id: string;

@@ -1,3 +1,4 @@
+import { ProfileMenu } from '@/components/profile-menu';
 import * as ImagePicker from 'expo-image-picker';
 import { router, Stack } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
@@ -106,29 +107,36 @@ export default function ComposePost() {
           title: 'New post',
           // Swiping the sheet down would lose the draft without asking.
           gestureEnabled: !hasDraft,
+          headerBackVisible: false,
           headerLeft: () => (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Cancel"
-              disabled={busy}
-              onPress={cancel}
-              hitSlop={8}
-              style={({ pressed }) => [styles.headerButton, pressed && styles.pressed]}>
-              <ThemedText themeColor="accent">Cancel</ThemedText>
-            </Pressable>
+            <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+              <ProfileMenu />
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Cancel"
+                disabled={busy}
+                onPress={cancel}
+                hitSlop={8}
+                style={({ pressed }) => [styles.headerButton, pressed && styles.pressed]}
+              >
+                <ThemedText themeColor="accent">Cancel</ThemedText>
+              </Pressable>
+            </View>
           ),
         }}
       />
       <KeyboardAvoidingView
         style={styles.screen}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-        keyboardVerticalOffset={Platform.OS === 'ios' ? 56 : 0}>
+        keyboardVerticalOffset={Platform.OS === 'ios' ? 56 : 0}
+      >
         {/* On iOS 26 the header is see-through glass laid over the screen, so start the content below it. */}
         <ScrollView
           style={styles.screen}
           contentContainerStyle={styles.content}
           contentInsetAdjustmentBehavior="automatic"
-          keyboardShouldPersistTaps="handled">
+          keyboardShouldPersistTaps="handled"
+        >
           <View style={styles.byline}>
             <ProfilePhoto uri={photoPath ? profilePhotoUrl(photoPath) : null} size={40} />
             <View style={styles.who}>
@@ -170,7 +178,8 @@ export default function ComposePost() {
                 disabled={busy}
                 onPress={() => setPhoto(null)}
                 hitSlop={6}
-                style={({ pressed }) => [styles.remove, pressed && styles.pressed]}>
+                style={({ pressed }) => [styles.remove, pressed && styles.pressed]}
+              >
                 <SymbolView
                   name={{ ios: 'xmark', android: 'close', web: 'close' }}
                   size={13}
@@ -196,7 +205,8 @@ export default function ComposePost() {
               backgroundColor: theme.background,
               paddingBottom: Math.max(insets.bottom, 12),
             },
-          ]}>
+          ]}
+        >
           <View style={styles.toolbarRow}>
             <Pressable
               accessibilityRole="button"
@@ -207,7 +217,8 @@ export default function ComposePost() {
                 styles.tool,
                 { backgroundColor: theme.backgroundElement },
                 pressed && styles.pressed,
-              ]}>
+              ]}
+            >
               <SymbolView
                 name={{ ios: 'photo', android: 'image', web: 'image' }}
                 size={18}
@@ -227,7 +238,8 @@ export default function ComposePost() {
               style={({ pressed }) => [
                 styles.post,
                 { backgroundColor: theme.accent, opacity: !canPost && !busy ? 0.4 : pressed ? 0.8 : 1 },
-              ]}>
+              ]}
+            >
               {busy ? (
                 <ActivityIndicator color={theme.onAccent} />
               ) : (

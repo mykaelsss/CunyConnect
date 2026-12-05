@@ -31,21 +31,6 @@ export default function TabsLayout() {
           {unreadCount === 0 ? undefined : unreadCount > 99 ? '99+' : String(unreadCount)}
         </NativeTabs.Trigger.Badge>
       </NativeTabs.Trigger>
-      <NativeTabs.Trigger name="sections">
-        <NativeTabs.Trigger.Label>My Sections</NativeTabs.Trigger.Label>
-        <NativeTabs.Trigger.Icon sf={{ default: 'book', selected: 'book.fill' }} md="menu_book" />
-      </NativeTabs.Trigger>
-      <NativeTabs.Trigger name="clubs">
-        <NativeTabs.Trigger.Label>Clubs</NativeTabs.Trigger.Label>
-        <NativeTabs.Trigger.Icon sf={{ default: 'sparkles', selected: 'sparkles' }} md="groups" />
-      </NativeTabs.Trigger>
-      <NativeTabs.Trigger name="profile">
-        <NativeTabs.Trigger.Label>Profile</NativeTabs.Trigger.Label>
-        <NativeTabs.Trigger.Icon
-          sf={{ default: 'person.crop.circle', selected: 'person.crop.circle.fill' }}
-          md="account_circle"
-        />
-      </NativeTabs.Trigger>
     </NativeTabs>
   );
 }

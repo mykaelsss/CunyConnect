@@ -7,6 +7,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Button } from '@/components/button';
 import { CampusSwitcher } from '@/components/campus-switcher';
 import { PostCard } from '@/components/feed-post';
+import { ProfileMenu } from '@/components/profile-menu';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Fonts, Spacing } from '@/constants/theme';
@@ -31,6 +32,9 @@ export default function CampusFeed() {
   return (
     <ThemedView style={styles.screen}>
       <SafeAreaView style={styles.screen} edges={['top', 'bottom']}>
+        <View style={styles.menuBar}>
+          <ProfileMenu />
+        </View>
         <FlatList
           data={posts}
           keyExtractor={(post) => post.id}
@@ -115,6 +119,7 @@ export default function CampusFeed() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
+  menuBar: { alignItems: 'flex-start', paddingHorizontal: Spacing.two },
   content: {
     alignSelf: 'center',
     width: '100%',

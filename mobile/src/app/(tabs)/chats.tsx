@@ -5,6 +5,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { ChannelPaginator } from 'stream-chat';
 import { ChannelList, useChatContext } from 'stream-chat-expo';
 
+import { ProfileMenu } from '@/components/profile-menu';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Spacing } from '@/constants/theme';
@@ -13,9 +14,10 @@ import { WithChat } from '@/lib/chat';
 export default function ChatsTab() {
   return (
     <ThemedView style={styles.screen}>
-      <SafeAreaView style={styles.screen} edges={['top']}>
+      <SafeAreaView style={styles.screen} edges={['top', 'bottom']}>
         <View style={styles.header}>
-          <ThemedText type="subtitle">Chats</ThemedText>
+          <ProfileMenu />
+          <ThemedText type="subtitle" style={styles.title}>Chats</ThemedText>
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="New message"
@@ -82,7 +84,9 @@ function MyChannels() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
+  title: { flex: 1 },
   header: {
+    gap: Spacing.two,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
