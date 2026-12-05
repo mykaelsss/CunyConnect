@@ -1,7 +1,7 @@
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
 import { useCallback, useMemo } from 'react';
-import { Platform, Pressable, StyleSheet, View } from 'react-native';
+import { Alert, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { Channel as StreamChannel } from 'stream-chat';
 import {
@@ -23,6 +23,7 @@ import { ThemedView } from '@/components/themed-view';
 import { useTheme } from '@/hooks/use-theme';
 import { WithChat } from '@/lib/chat';
 import { useChatAlerts } from '@/lib/chat-alerts';
+import { clubIdFromCid, tagAnnouncement, untagAnnouncement, useAnnouncementIds, useClubRole } from '@/lib/club-tools';
 import { takeJump } from '@/lib/chat-library';
 import { setChatReader, useReaderLanguage, withTranslate } from '@/lib/translate';
 
@@ -69,6 +70,34 @@ function Conversation({ cid }: { cid: string }) {
     return client.channel(type, id);
   }, [client, cid]);
   setChatReader(useReaderLanguage());
+  // In a Club Chat, Officers also get Tag as announcement / Remove announcement in the long-press menu.
+  // The database refuses anyone else, so this only decides what to show.
+  const clubId = clubIdFromCid(cid);
+  const officer = Boolean(useClubRole(clubId)?.officerTitle);
+  const { ids: announcementIds, refresh: refreshAnnouncements } = useAnnouncementIds(clubId);
+  useFocusEffect(refreshAnnouncements);
+  const actions = useMemo(() => {
+    if (!clubId || !officer) return messageActionsWithTranslate;
+    return (params: Parameters<typeof messageActionsWithTranslate>[0]) => {
+      const list = messageActionsWithTranslate(params);
+      const { message } = params;
+      if (!message.text?.trim() || message.type === 'deleted' || message.status === 'failed' || message.status === 'sending') {
+        return list;
+      }
+      const tagged = announcementIds.has(message.id);
+      list.unshift({
+        actionType: tagged ? 'removeAnnouncement' : 'tagAnnouncement',
+        title: tagged ? 'Remove announcement' : 'Tag as announcement',
+        type: 'standard',
+        action: () => {
+          (tagged ? untagAnnouncement(clubId, message.id) : tagAnnouncement(clubId, message))
+            .then(refreshAnnouncements)
+            .catch(() => Alert.alert("Couldn't save that", 'Check your connection and try again.'));
+        },
+      });
+      return list;
+    };
+  }, [clubId, officer, announcementIds, refreshAnnouncements]);
   // "Show in chat" on the details screen: Stream loads the page around that message and the list scrolls to it.
   useFocusEffect(
     useCallback(() => {
@@ -84,7 +113,7 @@ function Conversation({ cid }: { cid: string }) {
         {/* Photos come from the system picker (ChatPhotoButton), so Stream's own picker sheet is never mounted. */}
         <Channel
           channel={channel}
-          messageActions={messageActionsWithTranslate}
+          messageActions={actions}
           shouldRenderAttachmentPicker={false}
           // Stream's keyboard view sizes to its content, so the chat overflowed below the header; flex keeps it on screen.
           // On iOS the measured frame already includes the SafeAreaView's top padding and the chat header.

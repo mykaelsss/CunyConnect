@@ -112,6 +112,10 @@ function RootNavigator() {
           options={{ presentation: 'modal', headerShown: true, title: 'Host an event' }}
         />
         <Stack.Screen
+          name="email-blast/[clubId]"
+          options={{ presentation: 'modal', headerShown: true, title: 'Email blast' }}
+        />
+        <Stack.Screen
           name="find-students"
           // Opens from the Chats tab; without this the back button reads "(tabs)".
           options={{ headerShown: true, title: 'New message', headerBackTitle: 'Chats' }}

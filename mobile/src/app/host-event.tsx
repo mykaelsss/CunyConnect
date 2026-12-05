@@ -1,6 +1,6 @@
 import { Image } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
 import { useMemo, useState } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
@@ -32,8 +32,10 @@ function timeLabel(minutes: number): string {
 /**
  * Host an event on your Home Campus: a title, where and when, an optional "hosted by" (such as a club) and a poster.
  * Days and times are chips rather than a date picker, so it needs no extra native module.
+ * Opened from a Club Chat's details as /host-event?clubId=…&clubName=…, the event belongs to that Club.
  */
 export default function HostEvent() {
+  const { clubId, clubName } = useLocalSearchParams<{ clubId?: string; clubName?: string }>();
   const student = useSignedInStudent();
   const theme = useTheme();
   const days = useMemo(() => {
@@ -43,7 +45,7 @@ export default function HostEvent() {
   const [title, setTitle] = useState('');
   const [location, setLocation] = useState('');
   const [description, setDescription] = useState('');
-  const [hostLabel, setHostLabel] = useState('');
+  const [hostLabel, setHostLabel] = useState(clubName ?? '');
   const [address, setAddress] = useState('');
   const [scope, setScope] = useState<EventScope>('campus');
   const { state: campuses } = useCampuses();
@@ -76,7 +78,7 @@ export default function HostEvent() {
     setBusy(true);
     setError(null);
     try {
-      const id = await hostEvent(student, { title, location, description, hostLabel, address, scope, startsAt, poster });
+      const id = await hostEvent(student, { title, location, description, hostLabel, address, scope, startsAt, poster, clubId: clubId ?? null });
       router.replace({ pathname: '/event/[id]', params: { id } });
     } catch (cause) {
       setError(errorMessage(cause, 'Could not create the event.'));
