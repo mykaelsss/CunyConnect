@@ -8,7 +8,6 @@ import { Communities, Going, HomeHeading, IdCard } from '@/components/profile-ho
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { MaxContentWidth, Spacing } from '@/constants/theme';
-import { useCommentScrollLock } from '@/hooks/use-comment-scroll-lock';
 import { useHomebase } from '@/hooks/use-homebase';
 import { usePosts } from '@/hooks/use-posts';
 import { useTheme } from '@/hooks/use-theme';
@@ -25,7 +24,6 @@ import { studentTypeLabel } from '@/lib/students';
 export default function ProfileScreen() {
   const student = useSignedInStudent();
   const theme = useTheme();
-  const { scrollEnabled, onCommentFocusChange } = useCommentScrollLock();
   const {
     posts,
     busy,
@@ -35,8 +33,6 @@ export default function ProfileScreen() {
     loadOlder,
     updatePost,
     removePost,
-    draftFor,
-    setDraftFor,
   } = usePosts({ authorId: student?.id, fallbackError: 'Could not load your Posts.' });
   const homebase = useHomebase(student?.id);
   const { state: campuses } = useCampuses();
@@ -59,11 +55,10 @@ export default function ProfileScreen() {
         <ScrollView
           contentInsetAdjustmentBehavior="automatic"
           contentContainerStyle={styles.content}
-          scrollEnabled={scrollEnabled}
           keyboardShouldPersistTaps="handled"
           automaticallyAdjustKeyboardInsets
           refreshControl={
-            <RefreshControl enabled={scrollEnabled} refreshing={busy && posts.length > 0} onRefresh={refresh} />
+            <RefreshControl refreshing={busy && posts.length > 0} onRefresh={refresh} />
           }
         >
           <IdCard
@@ -111,9 +106,6 @@ export default function ProfileScreen() {
                   studentId={student.id}
                   onChange={updatePost}
                   onDelete={removePost}
-                  draft={draftFor(post.id)}
-                  setDraft={setDraftFor(post.id)}
-                  onCommentFocusChange={onCommentFocusChange}
                 />
               ))}
             </View>

@@ -8,7 +8,7 @@ import { useSignedInStudent } from '@/lib/session';
 /**
  * Pages of Posts on one Campus, reloaded whenever the screen comes into view.
  * Defaults to the signed-in Student's Home Campus; pass `campusId` to browse another Campus.
- * With `authorId`, only that Student's Posts. Also keeps each Post's unsent comment draft.
+ * With `authorId`, only that Student's Posts.
  */
 export function usePosts({
   authorId,
@@ -25,7 +25,6 @@ export function usePosts({
   const [hasMore, setHasMore] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const request = useRef(0);
-  const [drafts, setDrafts] = useState<Record<string, string>>({});
 
   const load = useCallback(
     async (before?: FeedPost) => {
@@ -71,10 +70,6 @@ export function usePosts({
 
   const loadOlder = useCallback(() => load(posts[posts.length - 1]), [load, posts]);
 
-  const draftFor = (id: string) => drafts[id] ?? '';
-  const setDraftFor = (id: string) => (text: string) =>
-    setDrafts((previous) => ({ ...previous, [id]: text }));
-
   return {
     student,
     posts,
@@ -85,7 +80,5 @@ export function usePosts({
     loadOlder,
     updatePost,
     removePost,
-    draftFor,
-    setDraftFor,
   };
 }
