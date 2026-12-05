@@ -23,6 +23,7 @@ import { ThemedView } from '@/components/themed-view';
 import { useTheme } from '@/hooks/use-theme';
 import { WithChat } from '@/lib/chat';
 import { useChatAlerts } from '@/lib/chat-alerts';
+import { takeJump } from '@/lib/chat-library';
 import { setChatReader, useReaderLanguage, withTranslate } from '@/lib/translate';
 
 /** Stream's long-press menu plus Translate / Hide translation (#17). Defined once, so Channel gets the same function every render. */
@@ -68,6 +69,13 @@ function Conversation({ cid }: { cid: string }) {
     return client.channel(type, id);
   }, [client, cid]);
   setChatReader(useReaderLanguage());
+  // "Show in chat" on the details screen: Stream loads the page around that message and the list scrolls to it.
+  useFocusEffect(
+    useCallback(() => {
+      const messageId = takeJump(cid);
+      if (messageId) channel.messagePaginator.jumpToMessage(messageId).catch(() => {});
+    }, [cid, channel]),
+  );
 
   return (
     <>
@@ -122,7 +130,12 @@ function ChatHeader({ channel }: { channel: StreamChannel }) {
       </ThemedText>
     </Pressable>
   ) : (
-    <View style={styles.who} accessible accessibilityRole="header">
+    // Tap the Section Chat's name for its details: search, mute, Photos and Resources.
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`${title}, chat details`}
+      onPress={() => router.push({ pathname: '/chat-details/[cid]', params: { cid: channel.cid } })}
+      style={({ pressed }) => [styles.who, pressed && styles.pressed]}>
       <View style={[styles.sectionBadge, { backgroundColor: theme.backgroundElement }]}>
         <SymbolView name={{ ios: 'book.fill', android: 'menu_book', web: 'menu_book' }} size={16} tintColor={theme.accent} />
       </View>
@@ -136,7 +149,8 @@ function ChatHeader({ channel }: { channel: StreamChannel }) {
           </ThemedText>
         )}
       </View>
-    </View>
+      <SymbolView name={{ ios: 'info.circle', android: 'info', web: 'info' }} size={22} tintColor={theme.accent} />
+    </Pressable>
   );
 
   return (

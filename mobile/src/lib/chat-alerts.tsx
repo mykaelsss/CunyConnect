@@ -67,7 +67,9 @@ export function ChatAlertsProvider({ client, children }: { client: StreamChat | 
       if (!message || !cid || message.user?.id === client.userID) {
         return;
       }
-      if (cid === openChat.current || seen.has(message.id)) {
+      // A muted chat (Mute chat on its details screen) raises no banner.
+      const muted = client.mutedChannels.some((mute) => mute.channel?.cid === cid);
+      if (cid === openChat.current || muted || seen.has(message.id)) {
         return;
       }
       seen.add(message.id);
