@@ -8,7 +8,6 @@ import {
   StyleSheet,
   View,
 } from "react-native";
-import { useChatContext } from "stream-chat-expo";
 
 import { ProfilePhoto } from "@/components/profile-photo";
 import { TextField } from "@/components/text-field";
@@ -17,6 +16,7 @@ import { ThemedView } from "@/components/themed-view";
 import { MaxContentWidth, Spacing } from "@/constants/theme";
 import { useAsyncData } from "@/hooks/use-async-data";
 import { WithChat } from "@/lib/chat";
+import { useConnectedChatClient } from '@/lib/chat-platform';
 import {
   clearForward,
   forwardResources,
@@ -48,7 +48,7 @@ export default function ForwardResourcesScreen() {
 }
 
 function ForwardResources() {
-  const { client } = useChatContext();
+  const client = useConnectedChatClient();
   const [pending] = useState(peekForward);
   const [query, setQuery] = useState("");
   const [searchedQuery, setSearchedQuery] = useState("");
