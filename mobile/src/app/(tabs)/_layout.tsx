@@ -1,9 +1,11 @@
 import { NativeTabs } from 'expo-router/native-tabs';
 
 import { useTheme } from '@/hooks/use-theme';
+import { useChatAlerts } from '@/lib/chat-alerts';
 
 export default function TabsLayout() {
   const theme = useTheme();
+  const { unreadCount } = useChatAlerts();
   return (
     <NativeTabs
       backgroundColor={theme.background}
@@ -19,6 +21,10 @@ export default function TabsLayout() {
           sf={{ default: 'bubble.left.and.bubble.right', selected: 'bubble.left.and.bubble.right.fill' }}
           md="forum"
         />
+        {/* Unread messages across all of the Student's chats, like the red number on Messages. */}
+        <NativeTabs.Trigger.Badge hidden={unreadCount === 0}>
+          {unreadCount > 99 ? '99+' : String(unreadCount)}
+        </NativeTabs.Trigger.Badge>
       </NativeTabs.Trigger>
       <NativeTabs.Trigger name="sections">
         <NativeTabs.Trigger.Label>My Sections</NativeTabs.Trigger.Label>
