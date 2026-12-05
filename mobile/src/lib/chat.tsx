@@ -200,6 +200,14 @@ function StreamConnection({
   return null;
 }
 
+/**
+ * The connected Stream client, or null while signed out, still connecting, or if connecting failed.
+ * For screens that read chats (such as unread counts on the Profile) without showing a chat.
+ */
+export function useChatClient(): StreamChat | null {
+  return use(ChatConnectionContext).client;
+}
+
 /** Wrap a chat screen in this: it shows a spinner until Stream is connected, then provides Stream's Chat context. */
 export function WithChat({ children }: { children: ReactNode }) {
   const { client, failed, retry } = use(ChatConnectionContext);

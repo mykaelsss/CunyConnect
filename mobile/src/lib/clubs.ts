@@ -82,6 +82,21 @@ export async function getClubChoices(studentId: string): Promise<ClubChoices> {
   };
 }
 
+/** A Club the Student has joined, with their officer title (null for an ordinary Member). */
+export type MyClub = { id: string; name: string; officerTitle: string | null };
+
+/** The Clubs the Student has joined, by name. */
+export async function listMyClubs(studentId: string): Promise<MyClub[]> {
+  const { data, error } = await supabase
+    .from('club_members')
+    .select('officer_title, clubs!inner (id, name)')
+    .eq('student_id', studentId);
+  if (error) throw error;
+  return data
+    .map((row) => ({ id: row.clubs.id, name: row.clubs.name, officerTitle: row.officer_title }))
+    .sort((a, b) => a.name.localeCompare(b.name));
+}
+
 /** Sends a Join Request for the signed-in Student. Asking again changes nothing. */
 export async function requestToJoinClub(clubId: string): Promise<void> {
   const { error } = await supabase.from('club_join_requests').upsert({ club_id: clubId }, { ignoreDuplicates: true });

@@ -4,13 +4,22 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/button';
 import { PostCard } from '@/components/feed-post';
-import { StudentProfile } from '@/components/student-profile';
+import { Communities, Going, HomeHeading, IdCard } from '@/components/profile-homebase';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
-import { Fonts, MaxContentWidth, Spacing } from '@/constants/theme';
+import { MaxContentWidth, Spacing } from '@/constants/theme';
+import { useHomebase } from '@/hooks/use-homebase';
 import { usePosts } from '@/hooks/use-posts';
 import { useTheme } from '@/hooks/use-theme';
+import { campusColors } from '@/lib/campus-colors';
+import { useCampuses } from '@/lib/campuses';
 import { useSignedInStudent } from '@/lib/session';
+import { studentTypeLabel } from '@/lib/students';
+
+/**
+ * The signed-in Student's homebase: their ID card in their Home Campus's colors, the events they're going to,
+ * their communities (this Term's Sections, Clubs and recent messages, with unread counts), then their Posts.
+ */
 
 export default function ProfileScreen() {
   const student = useSignedInStudent();
@@ -27,10 +36,20 @@ export default function ProfileScreen() {
     draftFor,
     setDraftFor,
   } = usePosts({ authorId: student?.id, fallbackError: 'Could not load your Posts.' });
+  const homebase = useHomebase(student?.id);
+  const { state: campuses } = useCampuses();
   const profile = student?.profile;
   if (!student || !profile) {
     return null;
   }
+  const campusList = campuses.status === 'loaded' ? campuses.campuses : [];
+  const homeCampus = campusList.find((campus) => campus.id === student.homeCampusId);
+  const transferredFrom = campusList.find((campus) => campus.id === profile.transferredFromCampusId);
+  const colors = campusColors(homeCampus?.shortCode);
+  const refresh = () => {
+    reload();
+    homebase.reload();
+  };
 
   return (
     <ThemedView style={styles.screen}>
@@ -40,18 +59,35 @@ export default function ProfileScreen() {
           contentContainerStyle={styles.content}
           keyboardShouldPersistTaps="handled"
           automaticallyAdjustKeyboardInsets
-          refreshControl={<RefreshControl refreshing={busy} onRefresh={() => reload()} />}
+          refreshControl={<RefreshControl refreshing={busy && posts.length > 0} onRefresh={refresh} />}
         >
-          <StudentProfile
+          <IdCard
             profile={profile}
-            homeCampusId={student.homeCampusId}
+            campusName={homeCampus?.name}
+            colors={colors}
             onEdit={() => router.push('/edit-profile')}
           />
+          {(profile.bio !== '' || transferredFrom) && (
+            <View style={styles.about}>
+              {profile.bio !== '' && <ThemedText>{profile.bio}</ThemedText>}
+              {transferredFrom && profile.studentType && (
+                <ThemedText themeColor="textSecondary">
+                  {studentTypeLabel(profile.studentType)} Student from {transferredFrom.name}
+                </ThemedText>
+              )}
+            </View>
+          )}
+
+          {homebase.error && (
+            <ThemedText themeColor="danger" accessibilityRole="alert">
+              {homebase.error}
+            </ThemedText>
+          )}
+          <Going events={homebase.events} accent={colors.primary} />
+          <Communities homebase={homebase} accent={colors.primary} />
 
           <View style={[styles.posts, { borderTopColor: theme.backgroundSelected }]}>
-            <ThemedText accessibilityRole="header" style={styles.postsTitle}>
-              Your Posts
-            </ThemedText>
+            <HomeHeading title="Your Posts" />
 
             {postsError && (
               <View style={styles.postsMessage}>
@@ -118,13 +154,8 @@ const styles = StyleSheet.create({
     paddingTop: Spacing.four,
     gap: Spacing.three,
   },
-  // The same serif voice as the Campus Feed title, one size down.
-  postsTitle: {
-    fontFamily: Fonts.serif,
-    fontSize: 26,
-    lineHeight: 34,
-    fontWeight: '600',
-    letterSpacing: -0.7,
+  about: {
+    gap: Spacing.one,
   },
   postsMessage: {
     gap: Spacing.three,
