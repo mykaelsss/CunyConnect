@@ -1,7 +1,8 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
+import { useCallback, useRef, useState, type ComponentRef } from 'react';
 import { ActivityIndicator, ScrollView, StyleSheet, View } from 'react-native';
 
+import type { CommentView } from '@/components/comment-thread';
 import { PostCard } from '@/components/feed-post';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
@@ -11,11 +12,21 @@ import { loadPosts, type FeedPost } from '@/lib/feed';
 import { useSignedInStudent } from '@/lib/session';
 
 /**
- * One Post on its own, with its likes and comments: opened from a Post in Search (#89).
+ * One Post on its own, with its likes and comments: opened from a Post in Search (#89), from a notification at the
+ * comment it's about (`comment`, highlighted), or from "Continue this thread" (`thread`) (#96).
  * Row-level security and the Campus Feed's rules decide what loads, so it's the same Post as in the feed.
  */
 export default function PostScreen() {
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, comment, thread } = useLocalSearchParams<{ id: string; comment?: string; thread?: string }>();
+  const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
+  const content = useRef<ComponentRef<typeof View>>(null);
+  // Scrolls the highlighted comment into view once, a little below the top.
+  const scrolled = useRef(false);
+  const scrollTo = useCallback((view: CommentView) => {
+    if (scrolled.current || !content.current) return;
+    scrolled.current = true;
+    view.measureLayout(content.current, (_x, y) => scroll.current?.scrollTo({ y: Math.max(0, y - 96), animated: true }));
+  }, []);
   const student = useSignedInStudent();
   const { state } = useAsyncData(
     async () => (student ? ((await loadPosts(student, { postId: id }))[0] ?? null) : null),
@@ -32,10 +43,12 @@ export default function PostScreen() {
   return (
     <ThemedView style={styles.screen}>
       <ScrollView
+        ref={scroll}
         contentInsetAdjustmentBehavior="automatic"
         keyboardShouldPersistTaps="handled"
         automaticallyAdjustKeyboardInsets
         contentContainerStyle={styles.content}>
+        <View ref={content} collapsable={false}>
         {state.status === 'loading' && !post ? (
           <ActivityIndicator accessibilityLabel="Loading the Post" />
         ) : state.status === 'error' ? (
@@ -53,8 +66,12 @@ export default function PostScreen() {
             draft={draft}
             setDraft={setDraft}
             commentsOpen
+            threadRootId={thread}
+            highlightCommentId={comment}
+            onHighlightLayout={scrollTo}
           />
         )}
+        </View>
       </ScrollView>
     </ThemedView>
   );

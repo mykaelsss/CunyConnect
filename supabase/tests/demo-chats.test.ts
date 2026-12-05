@@ -7,7 +7,7 @@ import {
   SIGN_IN_STUDENTS,
   type StudentKey,
 } from '../scripts/demo-chats/content.ts';
-import { POSTS } from '../scripts/demo-chats/feed.ts';
+import { POSTS, type DemoComment } from '../scripts/demo-chats/feed.ts';
 
 // Unit tests: no database or Stream. They check that the demo content obeys the app's rules,
 // so scripts/seed-demo-chats.ts doesn't fail halfway through a demo setup.
@@ -91,6 +91,27 @@ describe('demo Campus Feed content', () => {
   it('gives every Post and comment its own id', () => {
     const ids = POSTS.map((post) => post.id);
     expect(new Set(ids).size).toBe(ids.length);
+  });
+
+  it('has every reply after the comment it answers, from and liked by Students on the Post’s Campus (#96)', () => {
+    let replies = 0;
+    const check = (comment: DemoComment, campus: string, parentAge: number) => {
+      expect(students[comment.from].campus, `${comment.from}: ${comment.text}`).toBe(campus);
+      expect(comment.minutesAgo, comment.text).toBeLessThan(parentAge);
+      for (const key of comment.likedBy ?? []) expect(students[key].campus, `${key} likes ${comment.text}`).toBe(campus);
+      expect(new Set(comment.likedBy ?? []).size).toBe((comment.likedBy ?? []).length);
+      for (const reply of comment.replies ?? []) {
+        replies++;
+        check(reply, campus, comment.minutesAgo);
+      }
+    };
+    for (const post of POSTS) {
+      for (const comment of post.comments) check(comment, students[post.from].campus, post.minutesAgo);
+    }
+    expect(replies).toBeGreaterThanOrEqual(10);
+    // One thread runs deeper than the four levels the app indents, so "Continue this thread" shows.
+    const depth = (comment: DemoComment): number => 1 + Math.max(0, ...(comment.replies ?? []).map(depth));
+    expect(Math.max(...POSTS.flatMap((post) => post.comments.map(depth)))).toBeGreaterThan(4);
   });
 
   it('only has Students comment on and like Posts from their own Home Campus, after the Post', () => {

@@ -2,14 +2,17 @@ import { NativeTabs } from 'expo-router/native-tabs';
 
 import { useTheme } from '@/hooks/use-theme';
 import { useChatAlerts } from '@/lib/chat-alerts';
+import { useUnreadNotifications } from '@/lib/notifications';
 
 export default function TabsLayout() {
   const theme = useTheme();
   const { unreadCount } = useChatAlerts();
+  const { count: unreadNotifications, refresh: refreshNotifications } = useUnreadNotifications();
   return (
     <NativeTabs
       backgroundColor={theme.background}
       indicatorColor={theme.backgroundElement}
+      screenListeners={{ focus: refreshNotifications }}
       labelStyle={{ selected: { color: theme.text } }}>
       <NativeTabs.Trigger name="(feed)">
         <NativeTabs.Trigger.Label>Campus Feed</NativeTabs.Trigger.Label>
@@ -31,8 +34,16 @@ export default function TabsLayout() {
           {unreadCount === 0 ? undefined : unreadCount > 99 ? '99+' : String(unreadCount)}
         </NativeTabs.Trigger.Badge>
       </NativeTabs.Trigger>
-      {/* Search (#89): a regular fourth tab, in line with the others (not iOS's separate search tab), with its
-          search field at the top of the screen. */}
+      <NativeTabs.Trigger name="notifications">
+        <NativeTabs.Trigger.Label>Notifications</NativeTabs.Trigger.Label>
+        <NativeTabs.Trigger.Icon
+          sf={{ default: unreadNotifications > 0 ? 'bell.fill' : 'bell', selected: 'bell.fill' }}
+          md="notifications"
+        />
+        <NativeTabs.Trigger.Badge hidden={unreadNotifications === 0}>
+          {unreadNotifications === 0 ? undefined : unreadNotifications > 99 ? '99+' : String(unreadNotifications)}
+        </NativeTabs.Trigger.Badge>
+      </NativeTabs.Trigger>
       <NativeTabs.Trigger name="(search)">
         <NativeTabs.Trigger.Label>Search</NativeTabs.Trigger.Label>
         <NativeTabs.Trigger.Icon sf="magnifyingglass" md="search" />

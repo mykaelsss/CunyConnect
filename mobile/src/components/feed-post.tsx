@@ -1,9 +1,9 @@
 import { router } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
 import { useState } from 'react';
-import { Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
-import { Button } from '@/components/button';
+import { CommentThread, type CommentView } from '@/components/comment-thread';
 import { PostPhoto } from '@/components/post-photo';
 import { ProfilePhoto } from '@/components/profile-photo';
 import { profilePhotoUrl } from '@/lib/students';
@@ -11,32 +11,16 @@ import { ThemedText } from '@/components/themed-text';
 import { TranslatableText } from '@/components/translatable-text';
 import { useTheme } from '@/hooks/use-theme';
 import { errorMessage } from '@/lib/error-message';
+import { postTimestamp } from '@/lib/timestamp';
 import { chooseOption, confirmDestructive } from '@/lib/confirm';
 import { snippetOf, stageShare } from '@/lib/share';
 import {
-  addComment,
-  COMMENT_PAGE_SIZE,
-  deleteComment,
   deletePost,
-  loadComments,
   reportPost,
   setLiked,
   type FeedPost,
 } from '@/lib/feed';
 
-/** When a Post was written, as the feed shows it: the time today, else the date. */
-export function postTimestamp(value: string) {
-  const date = new Date(value);
-  const today = new Date();
-  if (date.toDateString() === today.toDateString()) {
-    return date.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
-  }
-  return date.toLocaleDateString(undefined, {
-    month: 'short',
-    day: 'numeric',
-    ...(date.getFullYear() !== today.getFullYear() && { year: 'numeric' }),
-  });
-}
 
 const REPORT_REASONS = ['Spam or scam', 'Harassment or hate', 'Inappropriate content'];
 const NO_REASON = 'Something else';
@@ -85,6 +69,9 @@ export function PostCard({
   draft,
   setDraft,
   commentsOpen = false,
+  threadRootId,
+  highlightCommentId,
+  onHighlightLayout,
 }: {
   post: FeedPost;
   studentId: string;
@@ -95,6 +82,11 @@ export function PostCard({
   setDraft: (text: string) => void;
   /** Show the comments from the start, as on the Post screen. */
   commentsOpen?: boolean;
+  /** On the Post screen: show one comment's thread ("Continue this thread"). */
+  threadRootId?: string;
+  /** On the Post screen: open at this comment, highlighted (from a notification). */
+  highlightCommentId?: string;
+  onHighlightLayout?: (view: CommentView) => void;
 }) {
   const theme = useTheme();
   const [error, setError] = useState<string | null>(null);
@@ -138,19 +130,6 @@ export function PostCard({
     );
   }
 
-  async function moreComments() {
-    const cursor = post.comments[post.comments.length - 1];
-    const next = await loadComments(post.id, cursor);
-    onChange(post.id, (current) =>
-      current.comments[current.comments.length - 1]?.id !== cursor.id
-        ? current
-        : {
-            ...current,
-            comments: [...current.comments, ...next],
-            hasMoreComments: next.length === COMMENT_PAGE_SIZE,
-          },
-    );
-  }
 
   async function removePost() {
     const confirmed = await confirmDestructive(
@@ -175,34 +154,7 @@ export function PostCard({
     onChange(post.id, (current) => ({ ...current, reported: true }));
   }
 
-  async function removeComment(commentId: string) {
-    const confirmed = await confirmDestructive('Delete this comment?', 'You can’t undo this.', 'Delete comment');
-    if (!confirmed) return;
-    await deleteComment(commentId);
-    onChange(post.id, (current) =>
-      current.comments.some((item) => item.id === commentId)
-        ? {
-            ...current,
-            comments: current.comments.filter((item) => item.id !== commentId),
-            commentCount: current.commentCount - 1,
-          }
-        : current,
-    );
-  }
 
-  async function comment() {
-    const added = await addComment(post.id, draft);
-    setDraft('');
-    onChange(post.id, (current) =>
-      current.comments.some((item) => item.id === added.id)
-        ? current
-        : {
-            ...current,
-            comments: [added, ...current.comments],
-            commentCount: current.commentCount + 1,
-          },
-    );
-  }
 
   return (
     <View style={[styles.post, { borderColor: theme.backgroundSelected }]}>
@@ -310,69 +262,18 @@ export function PostCard({
         </Pressable>
       </View>
       {showComments && (
-        <View style={[styles.thread, { borderColor: theme.backgroundSelected }]}>
-          {post.comments.map((item) => (
-            <View key={item.id} style={styles.reply}>
-              <View style={styles.replyText}>
-                <ThemedText
-                  accessibilityRole="link"
-                  type="smallBold"
-                  onPress={() => openAuthor(item.author.id)}>
-                  {item.author.name ?? 'Student'}
-                </ThemedText>
-                <TranslatableText
-                  text={item.body}
-                  target={{ commentId: item.id }}
-                  canTranslate={item.author.id !== studentId}
-                />
-              </View>
-              {(isAuthor || item.author.id === studentId) && (
-                <MoreButton
-                  label={`More options for the comment by ${item.author.name ?? 'Student'}`}
-                  disabled={busy}
-                  onPress={() => act(() => removeComment(item.id))}
-                />
-              )}
-            </View>
-          ))}
-          {post.hasMoreComments && (
-            <Button
-              label="More comments"
-              variant="secondary"
-              disabled={busy}
-              onPress={() => act(moreComments)}
-            />
-          )}
-          <View style={[styles.composer, { backgroundColor: theme.backgroundElement }]}>
-            <TextInput
-              accessibilityLabel="Your comment"
-              placeholder="Write a comment…"
-              placeholderTextColor={theme.textSecondary}
-              value={draft}
-              onChangeText={setDraft}
-              multiline
-              editable={!busy}
-              style={[styles.input, { color: theme.text }]}
-            />
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Send comment"
-              disabled={busy || !draft.trim()}
-              accessibilityState={{ disabled: busy || !draft.trim() }}
-              onPress={() => act(comment)}
-              style={styles.send}>
-              <SymbolView
-                name={{
-                  ios: 'arrow.up.circle.fill',
-                  android: 'arrow_circle_up',
-                  web: 'arrow_circle_up',
-                }}
-                size={28}
-                tintColor={busy || !draft.trim() ? theme.textSecondary : theme.accent}
-              />
-            </Pressable>
-          </View>
-        </View>
+        <CommentThread
+          postId={post.id}
+          postAuthorId={post.author.id}
+          draft={draft}
+          setDraft={setDraft}
+          onCountChange={(delta) =>
+            onChange(post.id, (current) => ({ ...current, commentCount: Math.max(0, current.commentCount + delta) }))
+          }
+          rootId={threadRootId}
+          highlightId={highlightCommentId}
+          onHighlightLayout={onHighlightLayout}
+        />
       )}
       {error && (
         <ThemedText themeColor="danger" accessibilityRole="alert">
@@ -399,18 +300,5 @@ const styles = StyleSheet.create({
   actions: { flexDirection: 'row', flexWrap: 'wrap', gap: 22 },
   action: { minHeight: 44, minWidth: 44, flexDirection: 'row', alignItems: 'center', gap: 7 },
   pressed: { opacity: 0.65 },
-  thread: { gap: 12, borderLeftWidth: 2, marginVertical: 8, paddingLeft: 12 },
-  reply: { flexDirection: 'row', alignItems: 'flex-start', gap: 4 },
-  replyText: { flex: 1, gap: 2 },
   more: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', marginRight: -12 },
-  composer: { flexDirection: 'row', alignItems: 'flex-end', borderRadius: 14 },
-  input: {
-    flex: 1,
-    minHeight: 44,
-    maxHeight: 120,
-    fontSize: 16,
-    paddingHorizontal: 12,
-    paddingVertical: 11,
-  },
-  send: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
 });

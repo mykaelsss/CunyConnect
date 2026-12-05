@@ -4,7 +4,6 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ComponentProps,
 import { ActivityIndicator, Image, Keyboard, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { postTimestamp } from '@/components/feed-post';
 import { ProfilePhoto } from '@/components/profile-photo';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
@@ -18,6 +17,7 @@ import { useChatClient } from '@/lib/chat';
 import { errorMessage } from '@/lib/error-message';
 import { posterUrl, whenLabel, type EventSummary } from '@/lib/events';
 import { postPlainText } from '@/lib/post-markdown';
+import { postTimestamp } from '@/lib/timestamp';
 import { useSignedInStudent } from '@/lib/session';
 import {
   clearRecentSearches,
