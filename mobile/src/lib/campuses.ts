@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 
+import type { CampusColors } from './campus-colors';
 import { errorMessage } from './error-message';
 import { supabase } from './supabase';
 
@@ -7,17 +8,23 @@ export type Campus = {
   id: string;
   name: string;
   shortCode: string;
+  colors: CampusColors;
 };
 
 export async function listCampuses(): Promise<Campus[]> {
   const { data, error } = await supabase
     .from('campuses')
-    .select('id, name, short_code')
+    .select('id, name, short_code, primary_color, secondary_color')
     .order('name');
   if (error) {
     throw error;
   }
-  return data.map((row) => ({ id: row.id, name: row.name, shortCode: row.short_code }));
+  return data.map((row) => ({
+    id: row.id,
+    name: row.name,
+    shortCode: row.short_code,
+    colors: { primary: row.primary_color, secondary: row.secondary_color },
+  }));
 }
 
 type CampusesState =

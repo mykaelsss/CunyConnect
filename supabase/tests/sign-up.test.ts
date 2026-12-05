@@ -1,4 +1,6 @@
-import { describe, expect, it } from 'vitest';
+import { randomUUID } from 'node:crypto';
+
+import { describe, expect, inject, it } from 'vitest';
 
 import {
   campusId,
@@ -13,17 +15,33 @@ function uniqueEmail(domain: string): string {
   return `sign-up.${Date.now()}.${Math.floor(Math.random() * 1e6)}@${domain}`;
 }
 
+function signUp(email: string, data: Record<string, string>, client = signedOutClient()) {
+  return client.auth.signUp({
+    email,
+    password: `Aa1!${randomUUID()}`,
+    options: { data },
+  });
+}
+
+async function confirmationMessageIds(email: string): Promise<string[]> {
+  const { mailpitUrl } = inject('localSupabase');
+  const query = encodeURIComponent(`to:"${email}"`);
+  const response = await fetch(`${mailpitUrl}/api/v1/search?query=${query}`);
+  expect(response.ok).toBe(true);
+  const { messages } = (await response.json()) as { messages: { ID: string }[] };
+  return messages.map(({ ID }) => ID);
+}
+
 describe('Sign-up', () => {
   it('creates a Student on the picked Home Campus once they type in the 6-digit code from their email', async () => {
     const email = uniqueEmail('hunter.cuny.edu');
     const homeCampusId = await campusId('BMCC');
     const client = signedOutClient();
 
-    const { error: sendError } = await client.auth.signInWithOtp({
-      email,
-      options: { data: { home_campus_id: homeCampusId } },
-    });
+    const { data: signup, error: sendError } = await signUp(email, { home_campus_id: homeCampusId }, client);
     expect(sendError).toBeNull();
+    expect(signup.session).toBeNull();
+    expect(signup.user?.identities).toHaveLength(1);
 
     const code = await readEmailedCode(email);
     expect(code).toMatch(/^\d{6}$/);
@@ -43,6 +61,26 @@ describe('Sign-up', () => {
     expect(error).toBeNull();
     // The profile itself is set up on the next screen, after sign-in.
     expect(student).toEqual({ home_campus_id: homeCampusId, name: null });
+
+    const { data: hasPassword, error: passwordError } = await client.rpc('has_password');
+    expect(passwordError).toBeNull();
+    expect(hasPassword).toBe(false);
+  });
+
+  it('detects a confirmed account at signup without sending an email', async () => {
+    const email = SEEDED_STUDENT_EMAIL;
+    const homeCampusId = await campusId('HTR');
+    const before = await confirmationMessageIds(email);
+
+    const { data, error } = await signUp(email.toUpperCase(), { home_campus_id: homeCampusId });
+
+    expect(data.session).toBeNull();
+    if (error) {
+      expect(['user_already_exists', 'email_exists']).toContain(error.code);
+    } else {
+      expect(data.user?.identities).toEqual([]);
+    }
+    expect(await confirmationMessageIds(email)).toEqual(before);
   });
 
   it.each(['gmail.com', 'notcuny.edu', 'cuny.edu.example.com'])(
@@ -50,10 +88,7 @@ describe('Sign-up', () => {
     async (domain) => {
       const homeCampusId = await campusId('HTR');
 
-      const { error } = await signedOutClient().auth.signInWithOtp({
-        email: uniqueEmail(domain),
-        options: { data: { home_campus_id: homeCampusId } },
-      });
+      const { error } = await signUp(uniqueEmail(domain), { home_campus_id: homeCampusId });
 
       expect(error?.message).toBe('Use your CUNY email address (ending in cuny.edu) to sign up.');
     },
@@ -64,10 +99,7 @@ describe('Sign-up', () => {
     ['a Home Campus that does not exist', { home_campus_id: '00000000-0000-4000-8000-000000000000' }],
     ['a Home Campus that is not an id', { home_campus_id: 'HTR' }],
   ])('rejects a new Student with %s, with a message saying to pick one', async (_, data) => {
-    const { error } = await signedOutClient().auth.signInWithOtp({
-      email: uniqueEmail('hunter.cuny.edu'),
-      options: { data },
-    });
+    const { error } = await signUp(uniqueEmail('hunter.cuny.edu'), data);
 
     expect(error?.message).toBe('Pick your Home Campus before signing up.');
   });
