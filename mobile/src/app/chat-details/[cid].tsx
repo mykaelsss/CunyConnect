@@ -429,7 +429,12 @@ function CourseDocCard({
   ) : null;
 
   return (
-    <View style={[styles.syllabus, { backgroundColor: theme.backgroundElement }]}>
+    // In select mode the whole card is the checkbox, not just the title in the middle.
+    <Pressable
+      disabled={!(selecting && syllabus)}
+      onPress={() => syllabus && onToggle(syllabus)}
+      accessible={false}
+      style={[styles.syllabus, { backgroundColor: theme.backgroundElement }]}>
       <View style={[styles.rowIcon, { backgroundColor: theme.background }]}>
         <SymbolView
           name={card.icon}
@@ -466,7 +471,7 @@ function CourseDocCard({
         </View>
       )}
       {action}
-    </View>
+    </Pressable>
   );
 }
 
