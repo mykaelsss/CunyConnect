@@ -1,6 +1,7 @@
+import * as DocumentPicker from 'expo-document-picker';
 import * as ImagePicker from 'expo-image-picker';
 import { SymbolView } from 'expo-symbols';
-import { Alert, Linking, Pressable, StyleSheet } from 'react-native';
+import { Alert, Linking, Pressable, StyleSheet, View } from 'react-native';
 import type { TextComposerState } from 'stream-chat';
 import {
   useMessageComposer,
@@ -14,8 +15,9 @@ import { useTheme } from '@/hooks/use-theme';
 const commandSelector = (state: TextComposerState) => ({ command: state.command });
 
 /**
- * Fills the slot left of a chat's text box (Stream's MessageComposerLeadingView) with one photo button.
- * It opens the photo library straight away, for photos only, and adds what the Student picks to the message.
+ * Fills the slot left of a chat's text box (Stream's MessageComposerLeadingView) with a photo button and a file button.
+ * Photos open the photo library; Files opens the iPhone's Files app for PDFs, docs and slides (study guides),
+ * which then show up under Resources in the chat's details.
  * Stream uploads each one and shows a preview above the text box until the message is sent.
  * It replaces the whole slot, not only AttachButton, because Stream's attach button drives Stream's picker sheet,
  * which the chat screen does not mount.
@@ -66,20 +68,49 @@ export function ChatPhotoButton() {
     }
   }
 
+  async function pickFiles() {
+    const slots = attachmentManager.availableUploadSlots;
+    if (slots <= 0) {
+      Alert.alert('Too many attachments', 'Send this message before adding more files.');
+      return;
+    }
+    const result = await DocumentPicker.getDocumentAsync({ multiple: true, copyToCacheDirectory: true });
+    if (result.canceled) return;
+
+    for (const asset of result.assets.slice(0, slots)) {
+      await uploadNewFile({
+        uri: asset.uri,
+        name: asset.name,
+        type: asset.mimeType ?? 'application/octet-stream',
+        size: asset.size ?? 0,
+      });
+    }
+  }
+
   if (!canUpload || command) return null;
 
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel="Add photos"
-      onPress={pickPhotos}
-      style={({ pressed }) => [styles.button, pressed && styles.pressed]}>
-      <SymbolView name={{ ios: 'photo', android: 'image', web: 'image' }} size={22} tintColor={theme.textSecondary} />
-    </Pressable>
+    <View style={styles.row}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="Add photos"
+        onPress={pickPhotos}
+        style={({ pressed }) => [styles.button, pressed && styles.pressed]}>
+        <SymbolView name={{ ios: 'photo', android: 'image', web: 'image' }} size={22} tintColor={theme.textSecondary} />
+      </Pressable>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="Add files"
+        onPress={pickFiles}
+        style={({ pressed }) => [styles.button, pressed && styles.pressed]}>
+        <SymbolView name={{ ios: 'paperclip', android: 'attach_file', web: 'attach_file' }} size={22} tintColor={theme.textSecondary} />
+      </Pressable>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  button: { alignSelf: 'flex-end', width: 44, height: 44, marginBottom: 2, alignItems: 'center', justifyContent: 'center' },
+  row: { flexDirection: 'row', alignSelf: 'flex-end' },
+  button: { alignSelf: 'flex-end', width: 40, height: 44, marginBottom: 2, alignItems: 'center', justifyContent: 'center' },
   pressed: { opacity: 0.7 },
 });
