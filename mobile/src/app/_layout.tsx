@@ -86,6 +86,18 @@ function RootNavigator() {
         />
         <Stack.Screen name="chat/[cid]" />
         <Stack.Screen
+          name="event/[id]"
+          options={{ headerShown: true, title: 'Event', headerBackTitle: 'Back' }}
+        />
+        <Stack.Screen
+          name="invite/[id]"
+          options={{ presentation: 'modal', headerShown: true, title: 'Invite mutuals' }}
+        />
+        <Stack.Screen
+          name="host-event"
+          options={{ presentation: 'modal', headerShown: true, title: 'Host an event' }}
+        />
+        <Stack.Screen
           name="find-students"
           // Opens from the Chats tab; without this the back button reads "(tabs)".
           options={{ headerShown: true, title: 'New message', headerBackTitle: 'Chats' }}
