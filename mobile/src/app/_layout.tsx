@@ -84,6 +84,10 @@ function RootNavigator() {
           name="add-section"
           options={{ presentation: 'modal', headerShown: true, title: 'Add a Section' }}
         />
+        <Stack.Screen
+          name="import-schedule"
+          options={{ presentation: 'modal', headerShown: true, title: 'Import from a photo' }}
+        />
         <Stack.Screen name="chat/[cid]" />
         <Stack.Screen
           name="find-students"

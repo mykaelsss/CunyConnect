@@ -41,13 +41,25 @@ export default function MySectionsTab() {
   if (!student) {
     return null;
   }
+  const noSectionsYet = state.status === 'loaded' && state.data.length === 0;
 
   return (
     <ThemedView style={styles.screen}>
       <SafeAreaView style={styles.screen} edges={['top']}>
         <ScrollView contentContainerStyle={styles.content}>
           <ThemedText type="subtitle">My Sections</ThemedText>
-          <Button label="Add a Section" onPress={() => router.push('/add-section')} />
+          {/* With no Sections yet, importing a whole Schedule from one photo is the quickest start. */}
+          <View style={styles.group}>
+            {noSectionsYet && <Button label="Import from a photo" onPress={() => router.push('/import-schedule')} />}
+            <Button
+              label="Add a Section"
+              variant={noSectionsYet ? 'secondary' : 'primary'}
+              onPress={() => router.push('/add-section')}
+            />
+            {!noSectionsYet && (
+              <Button label="Import from a photo" variant="secondary" onPress={() => router.push('/import-schedule')} />
+            )}
+          </View>
 
           {state.status === 'loading' && <ActivityIndicator />}
           {state.status === 'error' && (
@@ -60,7 +72,8 @@ export default function MySectionsTab() {
           )}
           {state.status === 'loaded' && state.data.length === 0 && (
             <ThemedText themeColor="textSecondary">
-              Add the Sections you are enrolled in for this Term or next, to meet your Classmates.
+              Add the Sections you are enrolled in for this Term or next, to meet your Classmates. Import them all
+              at once from a photo of your CUNYfirst schedule, or add them one by one.
             </ThemedText>
           )}
           {state.status === 'loaded' &&
