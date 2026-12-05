@@ -23,7 +23,7 @@ import {
   type ScheduleProposal,
   type ScheduleReading,
 } from '@/lib/schedule-import';
-import { addSection, listSections } from '@/lib/sections';
+import { addSection, listSections, type Section, type Term } from '@/lib/sections';
 
 /** Where the import is: waiting for a photo, reading it, or showing what it found. */
 type Step =
@@ -94,7 +94,7 @@ export default function ImportSchedule() {
             {step.openSettings && (
               <Button label="Open Settings" variant="secondary" onPress={() => void Linking.openSettings()} />
             )}
-            <PhotoButtons onPick={readPhoto} />
+            <PhotoButtons again onPick={readPhoto} />
           </>
         )}
 
@@ -103,7 +103,7 @@ export default function ImportSchedule() {
             <ThemedText accessibilityRole="alert">
               Couldn’t find a class Schedule in this photo. Try a screenshot of your CUNYfirst schedule.
             </ThemedText>
-            <PhotoButtons onPick={readPhoto} />
+            <PhotoButtons again onPick={readPhoto} />
           </>
         )}
 
@@ -114,10 +114,10 @@ export default function ImportSchedule() {
         {step.kind === 'answer' && step.proposal.status === 'term_not_offered' && (
           <>
             <ThemedText accessibilityRole="alert">
-              CUNY Connect doesn’t have {step.proposal.term} yet, so nothing was added. It has{' '}
-              {step.proposal.terms.join(' and ')}.
+              CUNY Connect doesn’t have {step.proposal.term} yet, so nothing was added.
+              {step.proposal.terms.length > 0 && ` It has ${step.proposal.terms.join(' and ')}.`}
             </ThemedText>
-            <PhotoButtons onPick={readPhoto} />
+            <PhotoButtons again onPick={readPhoto} />
           </>
         )}
 
@@ -134,11 +134,16 @@ export default function ImportSchedule() {
   );
 }
 
-function PhotoButtons({ onPick }: { onPick: (source: PhotoSource) => void }) {
+/** Take a photo or choose a screenshot; `again` after one didn't work: Retake or Choose another. */
+function PhotoButtons({ again = false, onPick }: { again?: boolean; onPick: (source: PhotoSource) => void }) {
   return (
     <View style={styles.group}>
-      <Button label="Take a photo" onPress={() => onPick('camera')} />
-      <Button label="Choose a screenshot" variant="secondary" onPress={() => onPick('library')} />
+      <Button label={again ? 'Retake' : 'Take a photo'} onPress={() => onPick('camera')} />
+      <Button
+        label={again ? 'Choose another' : 'Choose a screenshot'}
+        variant="secondary"
+        onPress={() => onPick('library')}
+      />
     </View>
   );
 }
@@ -175,7 +180,7 @@ function Review({
   items,
   onRetake,
 }: {
-  term: { id: string; name: string };
+  term: Term;
   items: ProposedItem[];
   onRetake: (source: PhotoSource) => void;
 }) {
@@ -221,8 +226,6 @@ function Review({
       <ThemedText type="smallBold" themeColor="textSecondary" accessibilityRole="header">
         {term.name.toUpperCase()}
       </ThemedText>
-      {items.length === 0 && <ThemedText>We didn’t find any classes in this photo.</ThemedText>}
-
       {items.map((item, index) => {
         const choice = choices[index];
         if (choice) {
@@ -241,35 +244,28 @@ function Review({
         return <OtherItemCard key={index} item={item} />;
       })}
 
-      {allAdded ? (
-        <>
-          <ThemedText accessibilityRole="alert">
-            {toAdd.length === 1 ? 'Section added.' : `${toAdd.length} Sections added.`} You’re in their Section Chats.
-          </ThemedText>
-          <Button label="Done" onPress={() => router.back()} />
-        </>
+      {allAdded && (
+        <ThemedText accessibilityRole="alert">
+          {toAdd.length === 1 ? 'Section added.' : `${toAdd.length} Sections added.`} You’re in their Section Chats.
+        </ThemedText>
+      )}
+      {confirmed ? (
+        // Shown even if some failed: those can be retried above, or added later from My Sections.
+        !adding && <Button label="Done" onPress={() => router.back()} />
       ) : (
-        !confirmed && (
+        <>
           <Button
-            label={
-              toAdd.length === 0
-                ? 'No Sections to add'
-                : `Add ${toAdd.length === 1 ? 'this Section' : `these Sections (${toAdd.length})`}`
-            }
+            label={toAdd.length === 0 ? 'No Sections to add' : `Add these Sections (${toAdd.length})`}
             disabled={toAdd.length === 0}
-            busy={adding}
             onPress={confirm}
           />
-        )
-      )}
-      {!confirmed && (
-        <View style={styles.group}>
-          <ThemedText type="small" themeColor="textSecondary">
-            Something missing or wrong? Try a clearer photo.
-          </ThemedText>
-          <Button label="Retake photo" variant="secondary" onPress={() => onRetake('camera')} />
-          <Button label="Choose another screenshot" variant="secondary" onPress={() => onRetake('library')} />
-        </View>
+          <View style={styles.group}>
+            <ThemedText type="small" themeColor="textSecondary">
+              Something missing or wrong? Try a clearer photo.
+            </ThemedText>
+            <PhotoButtons again onPick={onRetake} />
+          </View>
+        </>
       )}
     </View>
   );
@@ -297,12 +293,7 @@ function ProposedSectionCard({
   return (
     <View style={[styles.card, { backgroundColor: theme.backgroundElement, opacity: keep ? 1 : 0.55 }]}>
       <CourseHeading course={section.course} />
-      <ThemedText type="smallBold">
-        {section.sectionCode} · Class {section.classNumber}
-      </ThemedText>
-      <ThemedText type="small" themeColor="textSecondary">
-        {section.instructor ?? 'Instructor TBA'}
-      </ThemedText>
+      <SectionDetails section={section} />
 
       {state.kind === 'added' && <ThemedText type="smallBold">Added</ThemedText>}
       {state.kind === 'failed' && (
@@ -353,7 +344,7 @@ function SwapPicker({
   courseId: string;
   termId: string;
   currentId: string;
-  onChoose: (section: Omit<MatchedSection, 'course'>) => void;
+  onChoose: (section: Section) => void;
   onCancel: () => void;
 }) {
   const theme = useTheme();
@@ -371,18 +362,7 @@ function SwapPicker({
       {others.map((section) => (
         <View key={section.id} style={[styles.card, { backgroundColor: theme.background }]}>
           <SectionDetails section={section} />
-          <Button
-            label="Use this Section"
-            variant="secondary"
-            onPress={() =>
-              onChoose({
-                id: section.id,
-                classNumber: section.classNumber,
-                sectionCode: section.sectionCode,
-                instructor: section.instructor,
-              })
-            }
-          />
+          <Button label="Use this Section" variant="secondary" onPress={() => onChoose(section)} />
         </View>
       ))}
       <Button label="Keep the Section we found" variant="secondary" onPress={onCancel} />
@@ -396,8 +376,7 @@ function describeRead(read: ReadClass): string {
   return [course || read.title || 'A class', read.sectionCode].filter(Boolean).join(' · ');
 }
 
-const outcomeLabels: Record<ProposedItem['outcome'], string> = {
-  add: 'Will be added',
+const outcomeLabels: Record<Exclude<ProposedItem['outcome'], 'add'>, string> = {
   already_added: 'Already in your Schedule',
   not_found: 'Not found: add it by searching',
   other_campus: 'Not on your Home Campus',
@@ -406,6 +385,9 @@ const outcomeLabels: Record<ProposedItem['outcome'], string> = {
 /** A class the import won't add, and why. */
 function OtherItemCard({ item }: { item: ProposedItem }) {
   const theme = useTheme();
+  if (item.outcome === 'add') {
+    return null;
+  }
   return (
     <View style={[styles.card, { backgroundColor: theme.backgroundElement }]}>
       {'section' in item ? (

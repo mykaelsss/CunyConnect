@@ -106,7 +106,8 @@ async function readSchedule(image: ScheduleImage): Promise<ScheduleReading> {
     ],
   });
   if (response.stop_reason === 'refusal') {
-    throw new ServerFunctionError(422, unreadable);
+    // Declined to read it, even after the fallback model: tell the Student, as for any image with no Schedule.
+    return { foundSchedule: false };
   }
   if (response.stop_reason === 'max_tokens') {
     throw new ServerFunctionError(502, 'Reading this Schedule took too long. Try a smaller screenshot.');

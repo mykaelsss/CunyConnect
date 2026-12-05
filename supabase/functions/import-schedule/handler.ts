@@ -34,14 +34,22 @@ export type ScheduleImportServices = {
 
 export type ProposedTerm = { id: string; name: string };
 
+/** A regular weekly meeting of a Section, as the database stores it. */
+export type SectionMeeting = { days: string[]; startTime: string; endTime: string; room: string | null };
+
 /** A Section the import found, with what the review screen shows about it. */
 export type MatchedSection = {
   id: string;
   classNumber: number;
   sectionCode: string;
   instructor: string | null;
+  instructionMode: 'in_person' | 'online' | 'hybrid';
+  meetings: SectionMeeting[];
   course: { id: string; subject: string; number: string; title: string };
 };
+
+/** What identifies a Campus in what CUNYfirst prints. */
+type CampusNames = { name: string; short_code: string };
 
 /**
  * One class read from the image and what will happen to it:
@@ -74,14 +82,11 @@ export async function proposeSchedule(
   body: Record<string, unknown>,
 ): Promise<ScheduleProposal> {
   const { database } = services;
-  const chosenTerm = body.reading === undefined ? null : termField(body);
-  const reading: ScheduleReading =
-    chosenTerm === null
-      ? await services.readSchedule(imageField(body))
-      : { ...readingField(body), term: chosenTerm };
-  if (!reading.foundSchedule || reading.classes.length === 0) {
-    return { status: 'no_schedule' };
-  }
+  // Check the whole request, and who is asking, before anything reads the image.
+  const request: { image: ScheduleImage } | { reading: FoundReading } =
+    body.reading === undefined
+      ? { image: imageField(body) }
+      : { reading: { ...readingField(body), term: termField(body) } };
 
   const { data: student, error: studentError } = await database
     .from('students')
@@ -102,7 +107,13 @@ export async function proposeSchedule(
   if (campusError || !campusRow) {
     throw campusError ?? new Error(`Student ${studentId} has no Home Campus.`);
   }
-  const homeCampus: { name: string; short_code: string } = campusRow;
+  const homeCampus: CampusNames = campusRow;
+
+  const reading: ScheduleReading = 'image' in request ? await services.readSchedule(request.image) : request.reading;
+  if (!reading.foundSchedule || reading.classes.length === 0) {
+    return { status: 'no_schedule' };
+  }
+  const classes = reading.classes.slice(0, MAX_CLASSES);
   const terms = await offeredTerms(database);
   const termName = reading.term === null ? null : canonicalTermName(reading.term);
   if (termName === null) {
@@ -114,11 +125,11 @@ export async function proposeSchedule(
   }
 
   const [candidates, enrolled] = await Promise.all([
-    candidateSections(database, student.home_campus_id, term.id, reading.classes),
+    candidateSections(database, student.home_campus_id, term.id, classes),
     enrolledSectionIds(database, studentId),
   ]);
   const seen = new Set<string>();
-  const items = reading.classes.slice(0, MAX_CLASSES).flatMap((read): ProposedItem[] => {
+  const items = classes.flatMap((read): ProposedItem[] => {
     const item = proposedItem(read);
     // A weekly calendar shows a class once per meeting; propose it once.
     const key = 'section' in item ? item.section.id : `${item.outcome}|${classKey(read)}`;
@@ -152,8 +163,8 @@ function normalized(text: string | null): string {
   return (text ?? '').toUpperCase().replace(/\s+/g, '');
 }
 
-/** Words in college names that don't tell one CUNY college from another. */
-const genericCollegeWords = new Set(['the', 'of', 'at', 'and', 'cuny', 'city', 'university', 'college', 'community', 'cc', 'school']);
+/** Words in college names that don't tell one CUNY college from another ("City" does: City College). */
+const genericCollegeWords = new Set(['the', 'of', 'at', 'and', 'cuny', 'university', 'college', 'community', 'cc', 'school']);
 
 /** A college name's distinctive words, lowercase, without codes' digits: "HTR01" becomes "htr". */
 function collegeWords(name: string): string[] {
@@ -166,16 +177,21 @@ function collegeWords(name: string): string[] {
 
 /**
  * Whether the college printed beside a class is the Student's Home Campus. CUNYfirst prints the full
- * name ("Hunter College") or a code ("HTR01"). A class with no college printed, or only generic words,
+ * name ("Hunter College") or a code ("HTR01"), so it must name exactly that Campus: "City College" or
+ * "Borough of Manhattan CC" is not Hunter. A class with no college printed, or only generic words,
  * counts as the Home Campus: matching still needs a real Section there to propose anything.
  */
-function isHomeCampus(college: string | null, campus: { name: string; short_code: string }): boolean {
-  const read = collegeWords(college ?? '');
-  if (read.length === 0) {
+function isHomeCampus(college: string | null, campus: CampusNames): boolean {
+  const read = new Set(collegeWords(college ?? ''));
+  if (read.size === 0) {
     return true;
   }
-  const known = new Set([...collegeWords(campus.name), campus.short_code.toLowerCase()]);
-  return read.every((word) => known.has(word));
+  const shortCode = campus.short_code.toLowerCase();
+  if (read.size === 1 && read.has(shortCode)) {
+    return true;
+  }
+  const name = new Set(collegeWords(campus.name));
+  return read.size === name.size && [...read].every((word) => name.has(word));
 }
 
 /** A section code's letters and digits without leading zeros, so "01-LEC", "1LEC" and "1 LEC" compare equal. */
@@ -210,13 +226,16 @@ function matchSection(read: ReadClass, candidates: MatchedSection[]): MatchedSec
   return bySectionCode.length === 1 ? bySectionCode[0] : null;
 }
 
-const sectionColumns = 'id, class_number, section_code, instructor, courses!inner (id, subject, number, title)';
+const sectionColumns =
+  'id, class_number, section_code, instructor, instruction_mode, section_meetings (days, start_time, end_time, room), courses!inner (id, subject, number, title)';
 
 type SectionRow = {
   id: string;
   class_number: number;
   section_code: string;
   instructor: string | null;
+  instruction_mode: MatchedSection['instructionMode'];
+  section_meetings: { days: string[]; start_time: string; end_time: string; room: string | null }[];
   courses: unknown;
 };
 
@@ -226,6 +245,15 @@ function toMatchedSection(row: SectionRow): MatchedSection {
     classNumber: row.class_number,
     sectionCode: row.section_code,
     instructor: row.instructor,
+    instructionMode: row.instruction_mode,
+    meetings: row.section_meetings
+      .map((meeting) => ({
+        days: meeting.days,
+        startTime: meeting.start_time,
+        endTime: meeting.end_time,
+        room: meeting.room,
+      }))
+      .sort((a, b) => a.startTime.localeCompare(b.startTime)),
     course: row.courses as MatchedSection['course'],
   };
 }
@@ -321,6 +349,7 @@ const readTextFields = ['subject', 'number', 'sectionCode', 'college', 'title', 
 
 /** An earlier reading the app sent back, checked field by field since it comes from the app. */
 function readingField(body: Record<string, unknown>): FoundReading {
+  const invalid = () => new ServerFunctionError(400, 'reading must be an earlier Schedule Import reading.');
   const reading = body.reading as { foundSchedule?: unknown; classes?: unknown } | null;
   if (
     typeof reading !== 'object' ||
@@ -329,19 +358,19 @@ function readingField(body: Record<string, unknown>): FoundReading {
     !Array.isArray(reading.classes) ||
     reading.classes.length > MAX_CLASSES
   ) {
-    throw new ServerFunctionError(400, 'reading must be an earlier Schedule Import reading.');
+    throw invalid();
   }
   const classes = reading.classes.map((value): ReadClass => {
     const read = (typeof value === 'object' && value !== null ? value : {}) as Record<string, unknown>;
     const classNumber = read.classNumber;
     if (classNumber !== null && !(Number.isInteger(classNumber) && (classNumber as number) > 0)) {
-      throw new ServerFunctionError(400, 'reading must be an earlier Schedule Import reading.');
+      throw invalid();
     }
     const text = Object.fromEntries(
       readTextFields.map((field) => {
         const fieldValue = read[field];
         if (fieldValue !== null && (typeof fieldValue !== 'string' || fieldValue.length > 200)) {
-          throw new ServerFunctionError(400, 'reading must be an earlier Schedule Import reading.');
+          throw invalid();
         }
         return [field, fieldValue];
       }),

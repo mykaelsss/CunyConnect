@@ -48,17 +48,15 @@ export default function MySectionsTab() {
       <SafeAreaView style={styles.screen} edges={['top']}>
         <ScrollView contentContainerStyle={styles.content}>
           <ThemedText type="subtitle">My Sections</ThemedText>
-          {/* With no Sections yet, importing a whole Schedule from one photo is the quickest start. */}
           <View style={styles.group}>
-            {noSectionsYet && <Button label="Import from a photo" onPress={() => router.push('/import-schedule')} />}
-            <Button
-              label="Add a Section"
-              variant={noSectionsYet ? 'secondary' : 'primary'}
-              onPress={() => router.push('/add-section')}
-            />
-            {!noSectionsYet && (
-              <Button label="Import from a photo" variant="secondary" onPress={() => router.push('/import-schedule')} />
-            )}
+            {addButtons(noSectionsYet).map(({ label, href }, index) => (
+              <Button
+                key={href}
+                label={label}
+                variant={index === 0 ? 'primary' : 'secondary'}
+                onPress={() => router.push(href)}
+              />
+            ))}
           </View>
 
           {state.status === 'loading' && <ActivityIndicator />}
@@ -91,6 +89,18 @@ export default function MySectionsTab() {
       </SafeAreaView>
     </ThemedView>
   );
+}
+
+/**
+ * The two ways to add Sections, the main one first. With no Sections yet, importing a whole Schedule
+ * from one photo is the quickest start.
+ */
+function addButtons(noSectionsYet: boolean) {
+  const buttons = [
+    { label: 'Add a Section', href: '/add-section' },
+    { label: 'Import from a photo', href: '/import-schedule' },
+  ] as const;
+  return noSectionsYet ? [...buttons].reverse() : buttons;
 }
 
 function MySectionCard({ section, onRemoved }: { section: MySection; onRemoved: () => void }) {

@@ -144,7 +144,9 @@ Edits to a function take effect on the next request, but a new function folder o
 | `remove-section` | Takes the calling Student out of a Section.                          |
 | `get-chat-token` | Saves the calling Student's profile on Stream and returns their Stream token. |
 | `start-direct-message` | Opens (creating if needed) the Direct Message with another Student on the same Home Campus. |
+| `import-schedule` | Reads a photo of the calling Student's Schedule with Claude and proposes the Sections it shows. Adds nothing: the app adds each confirmed Section through `add-section`. |
 
+`import-schedule` keeps its matching rules in `handler.ts` too, with Claude behind a swappable image reader, so `supabase/tests/schedule-import.test.ts` runs them against local Supabase with a fake reader and never calls Claude.
 The chat functions' logic lives in a `handler.ts` beside each `index.ts`, with Stream behind the adapter in `functions/_shared/chat.ts`, so `supabase/tests/direct-messages.test.ts` tests it with the in-memory fake instead of a real Stream account.
 Set `APP_SUPABASE_URL` in `supabase/functions/.env` (see `.env.example`) so profile photos show up on chat avatars locally.
 

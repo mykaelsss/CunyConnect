@@ -2,6 +2,7 @@ import { FunctionsHttpError } from '@supabase/supabase-js';
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import * as ImagePicker from 'expo-image-picker';
 
+import type { Course, Section, Term } from './sections';
 import { supabase } from './supabase';
 
 // Schedule Import (#14): the app's side of the import-schedule server function.
@@ -22,13 +23,8 @@ export type ReadClass = {
 
 export type ScheduleReading = { foundSchedule: true; term: string | null; classes: ReadClass[] };
 
-export type MatchedSection = {
-  id: string;
-  classNumber: number;
-  sectionCode: string;
-  instructor: string | null;
-  course: { id: string; subject: string; number: string; title: string };
-};
+/** A Section the import found, with its Course, as the review screen shows it. */
+export type MatchedSection = Section & { course: Course };
 
 export type ProposedItem =
   | { read: ReadClass; outcome: 'add' | 'already_added'; section: MatchedSection }
@@ -36,7 +32,7 @@ export type ProposedItem =
 
 export type ScheduleProposal =
   | { status: 'no_schedule' }
-  | { status: 'proposed'; term: { id: string; name: string }; items: ProposedItem[] }
+  | { status: 'proposed'; term: Term; items: ProposedItem[] }
   | { status: 'term_needed'; terms: string[]; reading: ScheduleReading }
   | { status: 'term_not_offered'; term: string; terms: string[]; reading: ScheduleReading };
 

@@ -117,6 +117,18 @@ describe('Schedule Import proposes Sections', () => {
     expect(result).toMatchObject({ items: [{ outcome: 'add', section: { id: meant.id } }] });
   });
 
+  it('lists a class as Not found when its class number belongs to another Course and its section code matches nothing', async () => {
+    const [misread, meant] = hunterSpring;
+    const read = readClass(meant, { classNumber: misread.classNumber, sectionCode: '99-XYZ' });
+    const result = await proposeSchedule(
+      withReading({ foundSchedule: true, term: 'Spring 2027', classes: [read] }),
+      studentId,
+      photo,
+    );
+
+    expect(result).toMatchObject({ items: [{ outcome: 'not_found' }] });
+  });
+
   it('matches by Course and section code when the image shows no class number', async () => {
     const [section] = hunterSpring;
     const result = await proposeSchedule(
@@ -173,6 +185,17 @@ describe('Schedule Import proposes Sections', () => {
     const atBmcc = readClass(section, { college: 'Borough of Manhattan Community College' });
     const result = await proposeSchedule(
       withReading({ foundSchedule: true, term: 'Spring 2027', classes: [atBmcc] }),
+      studentId,
+      photo,
+    );
+
+    expect(result).toMatchObject({ items: [{ outcome: 'other_campus' }] });
+  });
+
+  it('lists a class at City College as Not on your Home Campus for a Hunter Student', async () => {
+    const [section] = hunterSpring;
+    const result = await proposeSchedule(
+      withReading({ foundSchedule: true, term: 'Spring 2027', classes: [readClass(section, { college: 'City College' })] }),
       studentId,
       photo,
     );
@@ -267,6 +290,20 @@ describe('Schedule Import and the Term', () => {
 });
 
 describe('Schedule Import and the image', () => {
+  it('refuses someone signed in who is not a Student, without reading the image', async () => {
+    const readerCalls: unknown[] = [];
+    const services: ScheduleImportServices = {
+      database: serviceRoleClient(),
+      async readSchedule(image) {
+        readerCalls.push(image);
+        return { foundSchedule: false };
+      },
+    };
+
+    await expect(proposeSchedule(services, crypto.randomUUID(), photo)).rejects.toMatchObject({ status: 403 });
+    expect(readerCalls).toEqual([]);
+  });
+
   it('refuses someone who is not signed in', async () => {
     const { error } = await signedOutClient().functions.invoke('import-schedule', { body: photo });
 
