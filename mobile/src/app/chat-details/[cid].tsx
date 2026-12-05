@@ -1,7 +1,7 @@
 import { Image } from 'expo-image';
-import { router, useLocalSearchParams } from 'expo-router';
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -33,6 +33,15 @@ import {
   type SharedPhoto,
   type SharedResource,
 } from '@/lib/chat-library';
+import {
+  clubIdFromCid,
+  loadAnnouncements,
+  loadClubEvents,
+  useClubRole,
+  type Announcement,
+  type ClubEvent,
+  type ClubRole,
+} from '@/lib/club-tools';
 import { hasFilePicker, pickDocuments } from '@/lib/file-picker';
 
 type Tab = 'resources' | 'photos';
@@ -41,6 +50,8 @@ type ResourceFilter = 'all' | 'file' | 'link';
 /**
  * A Section Chat's details: search its messages, mute it, find its Course syllabus, and browse what was shared in it.
  * Resources lists only files and links (study guides, PDFs, docs), so they are easy to find again.
+ * A Club Chat has no syllabus; instead it shows the Club's events and Announcements, and Officers also get
+ * Email blast, Create event and (in the chat's long-press menu) Tag as announcement.
  * Route: /chat-details/messaging:section-..., like GET /chats/:cid/details in Rails.
  */
 export default function ChatDetailsScreen() {
@@ -69,6 +80,8 @@ function ChatDetails({ cid }: { cid: string }) {
   const [filter, setFilter] = useState<ResourceFilter>('all');
   const [query, setQuery] = useState('');
   const [viewing, setViewing] = useState<SharedPhoto | null>(null);
+  const clubId = clubIdFromCid(cid);
+  const clubRole = useClubRole(clubId);
 
   useEffect(() => {
     let live = true;
@@ -101,7 +114,7 @@ function ChatDetails({ cid }: { cid: string }) {
 
   const header = (
     <View style={styles.headerBlock}>
-      <ChatSummary channel={channel} />
+      <ChatSummary channel={channel} club={Boolean(clubId)} />
       <MuteRow channel={channel} />
       <View style={[styles.search, { backgroundColor: theme.backgroundElement }]}>
         <SymbolView
@@ -123,6 +136,9 @@ function ChatDetails({ cid }: { cid: string }) {
       </View>
       {!trimmed && (
         <>
+          {clubId ? (
+            <ClubPanel clubId={clubId} role={clubRole} onShowInChat={showInChat} />
+          ) : (
           <SyllabusCard
             channel={channel}
             syllabus={shared.syllabus}
@@ -130,6 +146,7 @@ function ChatDetails({ cid }: { cid: string }) {
             onShared={(message) => setHistory((current) => [message, ...(current ?? [])])}
             onShowInChat={showInChat}
           />
+          )}
           <View style={[styles.tabs, { backgroundColor: theme.backgroundElement }]}>
             <TabButton label={`Resources (${shared.resources.length})`} selected={tab === 'resources'} onPress={() => setTab('resources')} />
             <TabButton label={`Photos (${shared.photos.length})`} selected={tab === 'photos'} onPress={() => setTab('photos')} />
@@ -303,15 +320,162 @@ function SyllabusCard({
   );
 }
 
+/**
+ * A Club Chat's Club section: for Officers, Email blast and Create event; for everyone in the Club, its events
+ * (tap one for the Events tab's event screen; Back returns here) and its Announcements (tap to see it in the chat).
+ */
+function ClubPanel({
+  clubId,
+  role,
+  onShowInChat,
+}: {
+  clubId: string;
+  role: ClubRole | null;
+  onShowInChat: (messageId: string) => void;
+}) {
+  const theme = useTheme();
+  const [events, setEvents] = useState<ClubEvent[] | null>(null);
+  const [announcements, setAnnouncements] = useState<Announcement[] | null>(null);
+  const officer = Boolean(role?.officerTitle);
+  const clubName = role?.clubName ?? undefined;
+
+  // Reload whenever this screen comes back into view, so a just-created event or just-tagged message shows up.
+  useFocusEffect(
+    useCallback(() => {
+      let live = true;
+      loadClubEvents(clubId).then((list) => live && setEvents(list)).catch(() => live && setEvents([]));
+      loadAnnouncements(clubId).then((list) => live && setAnnouncements(list)).catch(() => live && setAnnouncements([]));
+      return () => {
+        live = false;
+      };
+    }, [clubId]),
+  );
+
+  return (
+    <View style={styles.clubPanel}>
+      {officer && (
+        <View style={styles.officerTools}>
+          <ToolButton
+            icon={{ ios: 'envelope.badge.fill', android: 'forward_to_inbox', web: 'forward_to_inbox' }}
+            label="Email blast"
+            onPress={() => router.push({ pathname: '/email-blast/[clubId]', params: { clubId, clubName: clubName ?? '' } })}
+          />
+          <ToolButton
+            icon={{ ios: 'calendar.badge.plus', android: 'event', web: 'event' }}
+            label="Create event"
+            onPress={() => router.push({ pathname: '/host-event', params: { clubId, clubName: clubName ?? '' } })}
+          />
+        </View>
+      )}
+      {officer && (
+        <ThemedText type="small" themeColor="textSecondary">
+          You’re {role?.officerTitle}. Long-press a message in the chat to tag it as an announcement.
+        </ThemedText>
+      )}
+
+      <ThemedText type="smallBold">Announcements</ThemedText>
+      {announcements === null ? (
+        <ActivityIndicator />
+      ) : announcements.length === 0 ? (
+        <ThemedText type="small" themeColor="textSecondary">
+          No announcements yet.
+        </ThemedText>
+      ) : (
+        announcements.map((item) => (
+          <Pressable
+            key={item.messageId}
+            accessibilityRole="button"
+            accessibilityHint="Shows this announcement in the chat"
+            onPress={() => onShowInChat(item.messageId)}
+            style={({ pressed }) => [styles.announcement, { backgroundColor: theme.backgroundElement }, pressed && styles.pressed]}>
+            <View style={styles.announcementHead}>
+              <SymbolView name={{ ios: 'megaphone.fill', android: 'campaign', web: 'campaign' }} size={14} tintColor={theme.accent} />
+              <ThemedText type="small" themeColor="textSecondary" numberOfLines={1} style={styles.flex}>
+                {item.senderName ?? 'Officer'} · {shortDate(item.sentAt)}
+              </ThemedText>
+            </View>
+            <ThemedText numberOfLines={4}>{item.text}</ThemedText>
+          </Pressable>
+        ))
+      )}
+
+      <ThemedText type="smallBold">Events</ThemedText>
+      {events === null ? (
+        <ActivityIndicator />
+      ) : events.length === 0 ? (
+        <ThemedText type="small" themeColor="textSecondary">
+          {officer ? 'No events yet. Tap Create event to add one; it shows in the Events tab too.' : 'No events yet.'}
+        </ThemedText>
+      ) : (
+        events.map((event) => (
+          <Pressable
+            key={event.id}
+            accessibilityRole="button"
+            accessibilityLabel={`${event.title}, ${whenShort(event.startsAt)}`}
+            onPress={() => router.push({ pathname: '/event/[id]', params: { id: event.id } })}
+            style={({ pressed }) => [styles.row, pressed && styles.pressed]}>
+            <View style={[styles.dateBadge, { backgroundColor: theme.backgroundElement }]}>
+              <ThemedText type="small" style={{ color: theme.accent }}>
+                {event.startsAt.toLocaleDateString(undefined, { month: 'short' })}
+              </ThemedText>
+              <ThemedText type="smallBold">{event.startsAt.getDate()}</ThemedText>
+            </View>
+            <View style={styles.flex}>
+              <ThemedText type="smallBold" numberOfLines={2}>
+                {event.title}
+              </ThemedText>
+              <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
+                {whenShort(event.startsAt)} · {event.location}
+              </ThemedText>
+            </View>
+            <SymbolView name={{ ios: 'chevron.right', android: 'chevron_right', web: 'chevron_right' }} size={13} tintColor={theme.textSecondary} />
+          </Pressable>
+        ))
+      )}
+    </View>
+  );
+}
+
+function ToolButton({
+  icon,
+  label,
+  onPress,
+}: {
+  icon: { ios: 'envelope.badge.fill' | 'calendar.badge.plus'; android: string; web: string };
+  label: string;
+  onPress: () => void;
+}) {
+  const theme = useTheme();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      onPress={onPress}
+      style={({ pressed }) => [styles.tool, { backgroundColor: theme.backgroundElement }, pressed && styles.pressed]}>
+      <View style={[styles.toolIcon, { backgroundColor: theme.background }]}>
+        <SymbolView name={icon as never} size={22} tintColor={theme.accent} />
+      </View>
+      <ThemedText type="smallBold">{label}</ThemedText>
+    </Pressable>
+  );
+}
+
+function whenShort(date: Date) {
+  return date.toLocaleString(undefined, { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+}
+
 /** The chat's name and member count at the top. */
-function ChatSummary({ channel }: { channel: StreamChannel }) {
+function ChatSummary({ channel, club }: { channel: StreamChannel; club: boolean }) {
   const theme = useTheme();
   const title = useChannelPreviewDisplayName(channel).trim() || 'Chat';
   const memberCount = channel.data?.member_count ?? 0;
   return (
     <View style={styles.summary}>
       <View style={[styles.badge, { backgroundColor: theme.backgroundElement }]}>
-        <SymbolView name={{ ios: 'book.fill', android: 'menu_book', web: 'menu_book' }} size={28} tintColor={theme.accent} />
+        <SymbolView
+          name={club ? { ios: 'person.3.fill', android: 'groups', web: 'groups' } : { ios: 'book.fill', android: 'menu_book', web: 'menu_book' }}
+          size={28}
+          tintColor={theme.accent}
+        />
       </View>
       <ThemedText type="subtitle" style={styles.centered} numberOfLines={2}>
         {title}
@@ -502,6 +666,13 @@ const styles = StyleSheet.create({
   gridRow: { flexDirection: 'row', gap: 2, marginBottom: 2 },
   syllabus: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three, padding: Spacing.three, borderRadius: 14 },
   result: { gap: 2, paddingVertical: Spacing.two },
+  clubPanel: { gap: Spacing.two },
+  officerTools: { flexDirection: 'row', gap: Spacing.two },
+  tool: { flex: 1, alignItems: 'center', gap: Spacing.one, padding: Spacing.three, borderRadius: 14 },
+  toolIcon: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
+  announcement: { gap: 4, padding: Spacing.three, borderRadius: 12 },
+  announcementHead: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  dateBadge: { width: 44, height: 44, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
   empty: { textAlign: 'center', paddingVertical: Spacing.five, paddingHorizontal: Spacing.three },
   loading: { paddingVertical: Spacing.five },
   pressed: { opacity: 0.7 },

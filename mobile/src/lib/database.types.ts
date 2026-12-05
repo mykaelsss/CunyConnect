@@ -49,6 +49,74 @@ export type Database = {
           },
         ];
       };
+      club_announcements: {
+        Row: {
+          club_id: string;
+          created_at: string;
+          message_id: string;
+          sender_name: string | null;
+          sent_at: string;
+          tagged_by: string;
+          text: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          club_id: string;
+          created_at?: string;
+          message_id: string;
+          sender_name?: string | null;
+          sent_at?: string;
+          tagged_by?: string;
+          text: string;
+        };
+        Update: {
+          club_id?: string;
+          created_at?: string;
+          message_id?: string;
+          sender_name?: string | null;
+          sent_at?: string;
+          tagged_by?: string;
+          text?: string;
+        };
+        Relationships: [];
+      };
+      club_email_blasts: {
+        Row: {
+          body: string;
+          club_id: string;
+          created_at: string;
+          demo_count: number;
+          id: string;
+          recipient_count: number;
+          sender_id: string;
+          sent_count: number;
+          subject: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          body: string;
+          club_id: string;
+          created_at?: string;
+          demo_count: number;
+          id?: string;
+          recipient_count: number;
+          sender_id: string;
+          sent_count: number;
+          subject: string;
+        };
+        Update: {
+          body?: string;
+          club_id?: string;
+          created_at?: string;
+          demo_count?: number;
+          id?: string;
+          recipient_count?: number;
+          sender_id?: string;
+          sent_count?: number;
+          subject?: string;
+        };
+        Relationships: [];
+      };
       club_join_requests: {
         Row: {
           club_id: string;
@@ -444,6 +512,7 @@ export type Database = {
         Row: {
           address: string | null;
           campus_id: string;
+          club_id: string | null;
           created_at: string;
           description: string;
           ends_at: string | null;
@@ -460,6 +529,7 @@ export type Database = {
         Insert: {
           address?: string | null;
           campus_id: string;
+          club_id?: string | null;
           created_at?: string;
           description?: string;
           ends_at?: string | null;
@@ -475,6 +545,7 @@ export type Database = {
         Update: {
           address?: string | null;
           campus_id?: string;
+          club_id?: string | null;
           created_at?: string;
           description?: string;
           ends_at?: string | null;
@@ -820,6 +891,7 @@ export type Database = {
       [_ in never]: never;
     };
     Functions: {
+      is_club_member: { Args: { club_id: string; officers_only?: boolean }; Returns: boolean };
       check_new_student_sign_up: { Args: { event: Json }; Returns: Json };
       event_invite_candidates: {
         Args: { event_id: string };
