@@ -29,15 +29,15 @@ export type DemoMessage = { from: StudentKey; text: string; minutesAgo: number }
 
 /** The two Students seed.sql creates, who sign in with password cuny-connect-local. They join the demo chats too. */
 const signInStudents = {
-  test: { email: 'test.student@hunter.cuny.edu', campus: 'HTR' },
-  other: { email: 'other.student@stu.bmcc.cuny.edu', campus: 'BMCC' },
+  test: { email: 'test.student@stu-mail.hunter.cuny.edu', campus: 'HTR' },
+  other: { email: 'other.student@stu-mail.bmcc.cuny.edu', campus: 'BMCC' },
 } as const;
 
 /** Demo-only Students. The `demo.` emails make them easy to find, and no codes are ever sent to them. */
 const demoStudents = {
   priya: {
     photo: 'women/68',
-    email: 'demo.priya.natarajan@hunter.cuny.edu',
+    email: 'demo.priya.natarajan@stu-mail.hunter.cuny.edu',
     campus: 'HTR',
     name: 'Priya Natarajan',
     major: 'Psychology',
@@ -47,7 +47,7 @@ const demoStudents = {
   },
   marcus: {
     photo: 'men/32',
-    email: 'demo.marcus.bell@hunter.cuny.edu',
+    email: 'demo.marcus.bell@stu-mail.hunter.cuny.edu',
     campus: 'HTR',
     name: 'Marcus Bell',
     major: 'Computer Science',
@@ -58,7 +58,7 @@ const demoStudents = {
   },
   sofia: {
     photo: 'women/44',
-    email: 'demo.sofia.alvarez@hunter.cuny.edu',
+    email: 'demo.sofia.alvarez@stu-mail.hunter.cuny.edu',
     campus: 'HTR',
     name: 'Sofia Alvarez',
     major: 'English',
@@ -68,7 +68,7 @@ const demoStudents = {
   },
   jordan: {
     photo: 'men/86',
-    email: 'demo.jordan.kim@hunter.cuny.edu',
+    email: 'demo.jordan.kim@stu-mail.hunter.cuny.edu',
     campus: 'HTR',
     name: 'Jordan Kim',
     major: 'Economics',
@@ -78,7 +78,7 @@ const demoStudents = {
   },
   aaliyah: {
     photo: 'women/79',
-    email: 'demo.aaliyah.johnson@stu.bmcc.cuny.edu',
+    email: 'demo.aaliyah.johnson@stu-mail.bmcc.cuny.edu',
     campus: 'BMCC',
     name: 'Aaliyah Johnson',
     major: 'Computer Science',
@@ -88,7 +88,7 @@ const demoStudents = {
   },
   kevin: {
     photo: 'men/75',
-    email: 'demo.kevin.osei@stu.bmcc.cuny.edu',
+    email: 'demo.kevin.osei@stu-mail.bmcc.cuny.edu',
     campus: 'BMCC',
     name: 'Kevin Osei',
     major: 'Liberal Arts',
@@ -98,7 +98,7 @@ const demoStudents = {
   },
   mei: {
     photo: 'women/26',
-    email: 'demo.mei.chen@stu.bmcc.cuny.edu',
+    email: 'demo.mei.chen@stu-mail.bmcc.cuny.edu',
     campus: 'BMCC',
     name: 'Mei Chen',
     major: 'Mathematics',
@@ -108,7 +108,7 @@ const demoStudents = {
   },
   diego: {
     photo: 'men/46',
-    email: 'demo.diego.ramos@stu.bmcc.cuny.edu',
+    email: 'demo.diego.ramos@stu-mail.bmcc.cuny.edu',
     campus: 'BMCC',
     name: 'Diego Ramos',
     major: 'Business Administration',
@@ -119,7 +119,7 @@ const demoStudents = {
   // More Hunter Students, so Classmates lists and the Feed look busy.
   nadia: {
     photo: 'women/12',
-    email: 'demo.nadia.rahman@hunter.cuny.edu',
+    email: 'demo.nadia.rahman@stu-mail.hunter.cuny.edu',
     campus: 'HTR',
     name: 'Nadia Rahman',
     major: 'Biology',
@@ -129,7 +129,7 @@ const demoStudents = {
   },
   tyler: {
     photo: 'men/14',
-    email: 'demo.tyler.brooks@hunter.cuny.edu',
+    email: 'demo.tyler.brooks@stu-mail.hunter.cuny.edu',
     campus: 'HTR',
     name: 'Tyler Brooks',
     major: 'Film and Media Studies',
@@ -139,7 +139,7 @@ const demoStudents = {
   },
   fatima: {
     photo: 'women/90',
-    email: 'demo.fatima.diallo@hunter.cuny.edu',
+    email: 'demo.fatima.diallo@stu-mail.hunter.cuny.edu',
     campus: 'HTR',
     name: 'Fatima Diallo',
     major: 'Nursing',
@@ -149,7 +149,7 @@ const demoStudents = {
   },
   sam: {
     photo: 'men/62',
-    email: 'demo.sam.goldberg@hunter.cuny.edu',
+    email: 'demo.sam.goldberg@stu-mail.hunter.cuny.edu',
     campus: 'HTR',
     name: 'Sam Goldberg',
     major: 'History',
@@ -159,7 +159,7 @@ const demoStudents = {
   },
   luis: {
     photo: 'men/22',
-    email: 'demo.luis.ortega@hunter.cuny.edu',
+    email: 'demo.luis.ortega@stu-mail.hunter.cuny.edu',
     campus: 'HTR',
     name: 'Luis Ortega',
     major: 'Mathematics',
@@ -169,7 +169,7 @@ const demoStudents = {
   },
   hannah: {
     photo: 'women/33',
-    email: 'demo.hannah.park@hunter.cuny.edu',
+    email: 'demo.hannah.park@stu-mail.hunter.cuny.edu',
     campus: 'HTR',
     name: 'Hannah Park',
     major: 'Computer Science',
@@ -179,7 +179,7 @@ const demoStudents = {
   },
   olivia: {
     photo: 'women/57',
-    email: 'demo.olivia.brown@hunter.cuny.edu',
+    email: 'demo.olivia.brown@stu-mail.hunter.cuny.edu',
     campus: 'HTR',
     name: 'Olivia Brown',
     major: 'Public Health',
@@ -189,7 +189,7 @@ const demoStudents = {
   },
   ethan: {
     photo: 'men/5',
-    email: 'demo.ethan.wright@hunter.cuny.edu',
+    email: 'demo.ethan.wright@stu-mail.hunter.cuny.edu',
     campus: 'HTR',
     name: 'Ethan Wright',
     major: 'Economics',
@@ -199,7 +199,7 @@ const demoStudents = {
   },
   amara: {
     photo: 'women/63',
-    email: 'demo.amara.okafor@hunter.cuny.edu',
+    email: 'demo.amara.okafor@stu-mail.hunter.cuny.edu',
     campus: 'HTR',
     name: 'Amara Okafor',
     major: 'Political Science',
@@ -210,7 +210,7 @@ const demoStudents = {
   },
   rafael: {
     photo: 'men/36',
-    email: 'demo.rafael.santos@hunter.cuny.edu',
+    email: 'demo.rafael.santos@stu-mail.hunter.cuny.edu',
     campus: 'HTR',
     name: 'Rafael Santos',
     major: 'Computer Science',
@@ -222,7 +222,7 @@ const demoStudents = {
   // The demo Transfer Student the presenter signs in as: moving from BMCC to Hunter for Spring 2027.
   camila: {
     photo: 'women/21',
-    email: 'demo.camila.reyes@hunter.cuny.edu',
+    email: 'demo.camila.reyes@stu-mail.hunter.cuny.edu',
     campus: 'HTR',
     name: 'Camila Reyes',
     major: 'Computer Science',
@@ -234,7 +234,7 @@ const demoStudents = {
   // More BMCC Students.
   jasmine: {
     photo: 'women/9',
-    email: 'demo.jasmine.lee@stu.bmcc.cuny.edu',
+    email: 'demo.jasmine.lee@stu-mail.bmcc.cuny.edu',
     campus: 'BMCC',
     name: 'Jasmine Lee',
     major: 'Nursing',
@@ -244,7 +244,7 @@ const demoStudents = {
   },
   andre: {
     photo: 'men/52',
-    email: 'demo.andre.williams@stu.bmcc.cuny.edu',
+    email: 'demo.andre.williams@stu-mail.bmcc.cuny.edu',
     campus: 'BMCC',
     name: 'Andre Williams',
     major: 'Criminal Justice',
@@ -254,7 +254,7 @@ const demoStudents = {
   },
   grace: {
     photo: 'women/48',
-    email: 'demo.grace.mensah@stu.bmcc.cuny.edu',
+    email: 'demo.grace.mensah@stu-mail.bmcc.cuny.edu',
     campus: 'BMCC',
     name: 'Grace Mensah',
     major: 'Accounting',
@@ -264,7 +264,7 @@ const demoStudents = {
   },
   tuan: {
     photo: 'men/41',
-    email: 'demo.tuan.nguyen@stu.bmcc.cuny.edu',
+    email: 'demo.tuan.nguyen@stu-mail.bmcc.cuny.edu',
     campus: 'BMCC',
     name: 'Tuan Nguyen',
     major: 'Computer Science',
@@ -274,7 +274,7 @@ const demoStudents = {
   },
   maria: {
     photo: 'women/37',
-    email: 'demo.maria.gonzalez@stu.bmcc.cuny.edu',
+    email: 'demo.maria.gonzalez@stu-mail.bmcc.cuny.edu',
     campus: 'BMCC',
     name: 'María González',
     major: 'Early Childhood Education',
@@ -284,7 +284,7 @@ const demoStudents = {
   },
   daniel: {
     photo: 'men/18',
-    email: 'demo.daniel.cohen@stu.bmcc.cuny.edu',
+    email: 'demo.daniel.cohen@stu-mail.bmcc.cuny.edu',
     campus: 'BMCC',
     name: 'Daniel Cohen',
     major: 'Video Arts and Technology',
@@ -294,7 +294,7 @@ const demoStudents = {
   },
   zara: {
     photo: 'women/15',
-    email: 'demo.zara.ahmed@stu.bmcc.cuny.edu',
+    email: 'demo.zara.ahmed@stu-mail.bmcc.cuny.edu',
     campus: 'BMCC',
     name: 'Zara Ahmed',
     major: 'Health Information Technology',
@@ -304,7 +304,7 @@ const demoStudents = {
   },
   robert: {
     photo: 'men/67',
-    email: 'demo.robert.jackson@stu.bmcc.cuny.edu',
+    email: 'demo.robert.jackson@stu-mail.bmcc.cuny.edu',
     campus: 'BMCC',
     name: 'Robert Jackson',
     major: 'Business Administration',
@@ -314,7 +314,7 @@ const demoStudents = {
   },
   lena: {
     photo: 'women/71',
-    email: 'demo.lena.petrova@stu.bmcc.cuny.edu',
+    email: 'demo.lena.petrova@stu-mail.bmcc.cuny.edu',
     campus: 'BMCC',
     name: 'Lena Petrova',
     major: 'Mathematics',
@@ -324,7 +324,7 @@ const demoStudents = {
   },
   chris: {
     photo: 'men/28',
-    email: 'demo.chris.taylor@stu.bmcc.cuny.edu',
+    email: 'demo.chris.taylor@stu-mail.bmcc.cuny.edu',
     campus: 'BMCC',
     name: 'Chris Taylor',
     major: 'Engineering Science',
@@ -334,7 +334,7 @@ const demoStudents = {
   },
   yasmin: {
     photo: 'women/82',
-    email: 'demo.yasmin.haddad@stu.bmcc.cuny.edu',
+    email: 'demo.yasmin.haddad@stu-mail.bmcc.cuny.edu',
     campus: 'BMCC',
     name: 'Yasmin Haddad',
     major: 'Liberal Arts',

@@ -155,7 +155,7 @@ console.log(`Campus Feeds: ${postRows.length} Posts, ${commentRows.length} comme
 console.log(`
 Demo data is ready. Every Student's password is ${password === 'cuny-connect-local' ? 'cuny-connect-local' : 'DEMO_STUDENT_PASSWORD'}.
   Demo Transfer Student (BMCC → Hunter, Spring 2027): ${DEMO_STUDENTS.camila.email}
-  Seeded test Students: test.student@hunter.cuny.edu, other.student@stu.bmcc.cuny.edu`);
+  Seeded test Students: test.student@stu-mail.hunter.cuny.edu, other.student@stu-mail.bmcc.cuny.edu`);
 
 function minutesAgo(minutes: number): string {
   return new Date(Date.now() - minutes * 60_000).toISOString();

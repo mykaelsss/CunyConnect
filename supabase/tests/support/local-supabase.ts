@@ -17,14 +17,14 @@ declare module 'vitest' {
 }
 
 /** The pre-verified Hunter Student that `seed.sql` creates for tests. */
-export const SEEDED_STUDENT_EMAIL = 'test.student@hunter.cuny.edu';
+export const SEEDED_STUDENT_EMAIL = 'test.student@stu-mail.hunter.cuny.edu';
 export const SEEDED_STUDENT_ID = 'a0000000-0000-4000-8000-000000000001';
 
 /** The password `seed.sql` gives every seeded Student. */
 export const SEEDED_STUDENT_PASSWORD = 'cuny-connect-local';
 
 /** A second pre-verified Student, on BMCC, for tests about other Students' data. */
-export const OTHER_SEEDED_STUDENT_EMAIL = 'other.student@stu.bmcc.cuny.edu';
+export const OTHER_SEEDED_STUDENT_EMAIL = 'other.student@stu-mail.bmcc.cuny.edu';
 export const OTHER_SEEDED_STUDENT_ID = 'a0000000-0000-4000-8000-000000000002';
 
 const clientOptions = {

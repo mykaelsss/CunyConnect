@@ -84,13 +84,13 @@ describe('Club officer tools', () => {
 
 describe('Email blast recipients', () => {
   it('counts demo and test addresses without emailing them', () => {
-    expect(isDemoAddress('demo.camila.reyes@hunter.cuny.edu')).toBe(true);
-    expect(isDemoAddress('test.student@hunter.cuny.edu')).toBe(true);
+    expect(isDemoAddress('demo.camila.reyes@stu-mail.hunter.cuny.edu')).toBe(true);
+    expect(isDemoAddress('test.student@stu-mail.hunter.cuny.edu')).toBe(true);
     expect(isDemoAddress('someone@example.com')).toBe(true);
     expect(isDemoAddress('jane.doe12@stu.bmcc.cuny.edu')).toBe(false);
-    expect(splitRecipients(['a@stu.bmcc.cuny.edu', 'demo.x@hunter.cuny.edu', 'a@stu.bmcc.cuny.edu'])).toEqual({
+    expect(splitRecipients(['a@stu.bmcc.cuny.edu', 'demo.x@stu-mail.hunter.cuny.edu', 'a@stu.bmcc.cuny.edu'])).toEqual({
       real: ['a@stu.bmcc.cuny.edu'],
-      demo: ['demo.x@hunter.cuny.edu'],
+      demo: ['demo.x@stu-mail.hunter.cuny.edu'],
     });
   });
 });

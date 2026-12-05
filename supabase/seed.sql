@@ -18,8 +18,8 @@ insert into public.terms (name) values
 -- The empty-string token columns matter: Supabase Auth fails to load users whose tokens are null.
 with seeded (id, email, home_campus) as (
   values
-    ('a0000000-0000-4000-8000-000000000001'::uuid, 'test.student@hunter.cuny.edu', 'HTR'),
-    ('a0000000-0000-4000-8000-000000000002'::uuid, 'other.student@stu.bmcc.cuny.edu', 'BMCC')
+    ('a0000000-0000-4000-8000-000000000001'::uuid, 'test.student@stu-mail.hunter.cuny.edu', 'HTR'),
+    ('a0000000-0000-4000-8000-000000000002'::uuid, 'other.student@stu-mail.bmcc.cuny.edu', 'BMCC')
 )
 insert into auth.users (
   instance_id, id, aud, role, email, encrypted_password, email_confirmed_at,
