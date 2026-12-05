@@ -1,5 +1,6 @@
 import { Pressable, StyleSheet, type StyleProp, type TextStyle, View } from 'react-native';
 
+import { PostBody } from '@/components/post-body';
 import { ThemedText } from '@/components/themed-text';
 import { TranslationBlock } from '@/components/translation-block';
 import { shouldAutoTranslate } from '@/lib/language-guess';
@@ -20,12 +21,15 @@ export function TranslatableText({
   text,
   target,
   canTranslate = true,
+  markdown = false,
   style,
 }: {
   text: string;
   target: TranslationTarget;
   /** False on the Student's own Post or comment: they wrote it, so they can read it. */
   canTranslate?: boolean;
+  /** True for a Post's body, which is Markdown (#84) and shows with its formatting; comments stay plain. */
+  markdown?: boolean;
   style?: StyleProp<TextStyle>;
 }) {
   const reader = useReaderLanguage();
@@ -34,8 +38,8 @@ export function TranslatableText({
 
   return (
     <View>
-      <ThemedText style={style}>{text}</ThemedText>
-      {translation && <TranslationBlock translation={translation} />}
+      {markdown ? <PostBody markdown={text} /> : <ThemedText style={style}>{text}</ThemedText>}
+      {translation && <TranslationBlock translation={translation} markdown={markdown} />}
       {canTranslate && (auto || shown) && (
         <Pressable
           accessibilityRole="button"

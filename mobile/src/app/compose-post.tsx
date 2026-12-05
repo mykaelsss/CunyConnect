@@ -1,7 +1,7 @@
 import * as ImagePicker from 'expo-image-picker';
 import { router, Stack } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import {
   ActivityIndicator,
   KeyboardAvoidingView,
@@ -12,6 +12,11 @@ import {
   TextInput,
   View,
 } from 'react-native';
+import {
+  EnrichedMarkdownTextInput,
+  type EnrichedMarkdownTextInputInstance,
+  type StyleState,
+} from 'react-native-enriched-markdown';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { PostPhoto } from '@/components/post-photo';
@@ -23,6 +28,7 @@ import { useCampuses } from '@/lib/campuses';
 import { confirmDestructive } from '@/lib/confirm';
 import { errorMessage } from '@/lib/error-message';
 import { publishPost } from '@/lib/feed';
+import { isWebLink } from '@/lib/post-markdown';
 import { useSignedInStudent } from '@/lib/session';
 import { profilePhotoUrl, type PickedPhoto } from '@/lib/students';
 
@@ -38,7 +44,14 @@ export default function ComposePost() {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
   const { state: campuses } = useCampuses();
-  const [body, setBody] = useState('');
+  const editor = useRef<EnrichedMarkdownTextInputInstance>(null);
+  // The editor is uncontrolled: it reports the Post as Markdown (what's published) and as plain text (whether
+  // anything has been written: formatting alone doesn't count).
+  const [markdown, setMarkdown] = useState('');
+  const [text, setText] = useState('');
+  const [format, setFormat] = useState<StyleState | null>(null);
+  const [selection, setSelection] = useState({ start: 0, end: 0 });
+  const [link, setLink] = useState<{ url: string; label: string; error: string | null } | null>(null);
   const [photo, setPhoto] = useState<PickedPhoto | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -49,8 +62,35 @@ export default function ComposePost() {
       : undefined;
   const name = student?.profile?.name ?? 'You';
   const photoPath = student?.profile?.photoPath;
-  const canPost = !busy && body.trim().length > 0;
-  const hasDraft = body.trim().length > 0 || photo !== null;
+  const canPost = !busy && text.trim().length > 0;
+  const hasDraft = text.trim().length > 0 || photo !== null;
+  const onLink = format?.link.isActive ?? false;
+  const hasSelection = selection.end > selection.start;
+
+  function openLink() {
+    setLink({ url: onLink ? (format?.link.destination ?? '') : '', label: '', error: null });
+  }
+
+  /** Links the selected words (or changes the link the cursor is on), or else adds a new link with its own text. */
+  function saveLink() {
+    if (!link) return;
+    const typed = link.url.trim();
+    const url = /^[a-z][a-z0-9+.-]*:/i.test(typed) ? typed : `https://${typed}`;
+    if (!typed || !isWebLink(url)) {
+      setLink({ ...link, error: 'Enter a web address, like forms.gle/abc or https://hunter.cuny.edu.' });
+      return;
+    }
+    if (onLink || hasSelection) editor.current?.setLink(url);
+    else editor.current?.insertLink(link.label.trim() || typed, url);
+    setLink(null);
+    editor.current?.focus();
+  }
+
+  function removeLink() {
+    editor.current?.removeLink();
+    setLink(null);
+    editor.current?.focus();
+  }
 
   async function pickPhoto() {
     setError(null);
@@ -78,7 +118,7 @@ export default function ComposePost() {
     setBusy(true);
     setError(null);
     try {
-      await publishPost(student, body, photo);
+      await publishPost(student, markdown, photo);
       router.back();
     } catch (cause) {
       setError(errorMessage(cause, 'Could not post. Check your connection and try again.'));
@@ -152,16 +192,24 @@ export default function ComposePost() {
             </View>
           </View>
 
-          <TextInput
+          <EnrichedMarkdownTextInput
+            ref={editor}
             accessibilityLabel="Post text"
             placeholder="Share something with your campus"
             placeholderTextColor={theme.textSecondary}
-            value={body}
-            onChangeText={setBody}
+            onChangeMarkdown={setMarkdown}
+            onChangeText={setText}
+            onChangeState={setFormat}
+            onChangeSelection={setSelection}
             editable={!busy}
             multiline
             autoFocus
             scrollEnabled={false}
+            cursorColor={theme.accent}
+            selectionColor={theme.accent}
+            // Only the formatting a Post can have (#84): no underline, strikethrough or spoilers.
+            formatMenuConfig={{ underline: { enabled: false }, strikethrough: { enabled: false }, spoiler: { enabled: false } }}
+            markdownStyle={{ link: { color: theme.accent, underline: true }, list: { itemSpacing: 2 } }}
             style={[styles.body, { color: theme.text }]}
           />
 
@@ -203,6 +251,103 @@ export default function ComposePost() {
             },
           ]}
         >
+          {link ? (
+            <View style={styles.linkPanel}>
+              <TextInput
+                accessibilityLabel="Link address"
+                placeholder="Web address"
+                placeholderTextColor={theme.textSecondary}
+                value={link.url}
+                onChangeText={(url) => setLink({ ...link, url, error: null })}
+                onSubmitEditing={saveLink}
+                autoFocus
+                autoCapitalize="none"
+                autoCorrect={false}
+                keyboardType="url"
+                returnKeyType="done"
+                style={[styles.linkField, { color: theme.text, backgroundColor: theme.backgroundElement }]}
+              />
+              {!onLink && !hasSelection && (
+                <TextInput
+                  accessibilityLabel="Link text"
+                  placeholder="Text to show (optional)"
+                  placeholderTextColor={theme.textSecondary}
+                  value={link.label}
+                  onChangeText={(label) => setLink({ ...link, label })}
+                  onSubmitEditing={saveLink}
+                  returnKeyType="done"
+                  style={[styles.linkField, { color: theme.text, backgroundColor: theme.backgroundElement }]}
+                />
+              )}
+              {link.error && (
+                <ThemedText type="small" themeColor="danger" accessibilityRole="alert">
+                  {link.error}
+                </ThemedText>
+              )}
+              <View style={styles.linkActions}>
+                {onLink && (
+                  <Pressable accessibilityRole="button" onPress={removeLink} hitSlop={8} style={styles.linkAction}>
+                    <ThemedText themeColor="danger">Remove link</ThemedText>
+                  </Pressable>
+                )}
+                <View style={styles.spacer} />
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={() => {
+                    setLink(null);
+                    editor.current?.focus();
+                  }}
+                  hitSlop={8}
+                  style={styles.linkAction}
+                >
+                  <ThemedText themeColor="textSecondary">Cancel</ThemedText>
+                </Pressable>
+                <Pressable accessibilityRole="button" onPress={saveLink} hitSlop={8} style={styles.linkAction}>
+                  <ThemedText type="smallBold" themeColor="accent" style={styles.linkSave}>
+                    {onLink ? 'Update link' : 'Add link'}
+                  </ThemedText>
+                </Pressable>
+              </View>
+            </View>
+          ) : (
+            <View style={styles.formatRow} accessibilityRole="toolbar" accessibilityLabel="Formatting">
+              <FormatButton
+                label="Bold"
+                symbol={{ ios: 'bold', android: 'format_bold', web: 'format_bold' }}
+                active={format?.bold.isActive}
+                disabled={busy}
+                onPress={() => editor.current?.toggleBold()}
+              />
+              <FormatButton
+                label="Italic"
+                symbol={{ ios: 'italic', android: 'format_italic', web: 'format_italic' }}
+                active={format?.italic.isActive}
+                disabled={busy}
+                onPress={() => editor.current?.toggleItalic()}
+              />
+              <FormatButton
+                label="Bulleted list"
+                symbol={{ ios: 'list.bullet', android: 'format_list_bulleted', web: 'format_list_bulleted' }}
+                active={format?.unorderedList.isActive}
+                disabled={busy}
+                onPress={() => editor.current?.toggleUnorderedList()}
+              />
+              <FormatButton
+                label="Numbered list"
+                symbol={{ ios: 'list.number', android: 'format_list_numbered', web: 'format_list_numbered' }}
+                active={format?.orderedList.isActive}
+                disabled={busy}
+                onPress={() => editor.current?.toggleOrderedList()}
+              />
+              <FormatButton
+                label="Link"
+                symbol={{ ios: 'link', android: 'link', web: 'link' }}
+                active={onLink}
+                disabled={busy}
+                onPress={openLink}
+              />
+            </View>
+          )}
           <View style={styles.toolbarRow}>
             <Pressable
               accessibilityRole="button"
@@ -251,6 +396,39 @@ export default function ComposePost() {
   );
 }
 
+/** One formatting toggle above the keyboard: filled in the accent color while its style is on where the cursor is. */
+function FormatButton({
+  label,
+  symbol,
+  active = false,
+  disabled,
+  onPress,
+}: {
+  label: string;
+  symbol: React.ComponentProps<typeof SymbolView>['name'];
+  active?: boolean;
+  disabled: boolean;
+  onPress: () => void;
+}) {
+  const theme = useTheme();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={{ selected: active, disabled }}
+      disabled={disabled}
+      onPress={onPress}
+      style={({ pressed }) => [
+        styles.format,
+        { backgroundColor: active ? theme.accent : 'transparent' },
+        pressed && styles.pressed,
+      ]}
+    >
+      <SymbolView name={symbol} size={18} weight="semibold" tintColor={active ? theme.onAccent : theme.text} />
+    </Pressable>
+  );
+}
+
 const styles = StyleSheet.create({
   screen: { flex: 1 },
   content: {
@@ -290,7 +468,21 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(0,0,0,0.6)',
   },
   error: { marginTop: 12 },
-  toolbar: { borderTopWidth: StyleSheet.hairlineWidth, paddingTop: 10, paddingHorizontal: 20 },
+  toolbar: { borderTopWidth: StyleSheet.hairlineWidth, paddingTop: 6, paddingHorizontal: 20, gap: 6 },
+  formatRow: {
+    width: '100%',
+    maxWidth: CONTENT_WIDTH - 40,
+    alignSelf: 'center',
+    flexDirection: 'row',
+    gap: 4,
+  },
+  format: { width: 44, height: 40, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
+  linkPanel: { width: '100%', maxWidth: CONTENT_WIDTH - 40, alignSelf: 'center', gap: 8, paddingVertical: 4 },
+  linkField: { minHeight: 44, borderRadius: 10, paddingHorizontal: 12, fontSize: 16 },
+  linkActions: { flexDirection: 'row', alignItems: 'center', gap: 18 },
+  linkAction: { minHeight: 44, justifyContent: 'center' },
+  linkSave: { fontSize: 16 },
+  spacer: { flex: 1 },
   toolbarRow: {
     width: '100%',
     maxWidth: CONTENT_WIDTH - 40,
