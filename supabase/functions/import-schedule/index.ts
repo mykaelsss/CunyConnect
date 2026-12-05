@@ -10,13 +10,15 @@ import { proposeSchedule, type ReadClass, type ScheduleImage, type ScheduleReadi
 
 const anthropic = new Anthropic({ apiKey: Deno.env.get('ANTHROPIC_API_KEY') });
 
-const instructions = `You read photos and screenshots of university students' class schedules, usually from CUNYfirst, the City University of New York's student system.
+const instructions = `You read photos and screenshots of university students' class schedules from the City University of New York (CUNY): usually CUNYfirst, CUNY's student system, or Schedule Builder, its class planner.
 CUNYfirst shows a schedule as a weekly calendar or as a list of classes. Each class has a subject and catalog number (such as PSYCH 10000 or CSC 101), a section (such as 01-LEC or 1LEC), a 4 or 5 digit class number, its meeting days and times, a room and an instructor. The page may also name the Term (such as Spring 2027) and the college (such as Hunter College, or a code such as HTR01).
+Schedule Builder shows each class as a card: the subject and catalog number in a colored box (such as MAT over 302), the title, a status badge (such as Enrolled, Waitlisted or In cart), and a line such as "Stay enrolled in 16967-LEC". There, the digits before "-LEC" are the class number (16967), and LEC is only the kind of class, not a section: leave section null. When a lecture and a lab are listed together, such as "19637-LEC - 18224-LAB", report the class once, with the lecture's class number (19637). Ignore checkboxes, pins, trash and other icons, and wording such as "Stay enrolled in".
 
 Report what the image shows, exactly as written. Never guess or invent a value: use null for anything the image does not show or that you cannot read clearly.
 - found_schedule: true only if the image shows a class schedule. A blurry photo you cannot read, or an image of something else, is false.
 - term: the Term as written, or null.
 - classes: each class once, even when a weekly calendar shows it on several days.
+- enrollment_status: "enrolled" if the class is marked Enrolled, or the page shows no status at all (such as a CUNYfirst weekly calendar of enrolled classes); "not_enrolled" if it is marked anything else, such as Waitlisted, In cart, Dropped or Not enrolled.
 - college: the college printed beside that class, or at the top of the page if it applies to every class, or null.
 - subject and catalog_number: separately, such as "PSYCH" and "10000".
 - class_number: digits only, as a number.`;
@@ -42,8 +44,10 @@ const readingSchema = {
           days: nullableString,
           times: nullableString,
           instructor: nullableString,
+          enrollment_status: { type: 'string', enum: ['enrolled', 'not_enrolled'] },
         },
         required: [
+          'enrollment_status',
           'subject',
           'catalog_number',
           'class_number',
@@ -75,6 +79,7 @@ type ClaudeReading = {
     days: string | null;
     times: string | null;
     instructor: string | null;
+    enrollment_status: 'enrolled' | 'not_enrolled';
   }[];
 };
 
@@ -125,7 +130,8 @@ async function readSchedule(image: ScheduleImage): Promise<ScheduleReading> {
   return {
     foundSchedule: true,
     term: parsed.term,
-    classes: parsed.classes.map(
+    // Only Sections the Student is actually in: not waitlisted classes, or ones still in their cart.
+    classes: parsed.classes.filter((read) => read.enrollment_status === 'enrolled').map(
       (read): ReadClass => ({
         subject: read.subject,
         number: read.catalog_number,
