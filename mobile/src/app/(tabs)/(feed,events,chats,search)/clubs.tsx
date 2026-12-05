@@ -72,15 +72,16 @@ export default function ClubsScreen() {
  * respond at once (an optimistic update: like updating local state before the Express call returns, then rolling
  * back on error).
  */
-function useClubChoices(studentId: string | null): ClubActions & { loaded: boolean } {
+function useClubChoices(studentId: string | null): ClubActions {
   const [choices, setChoices] = useState<ClubChoices>({ joined: new Map(), pending: new Set(), starred: new Set() });
-  const [loaded, setLoaded] = useState(false);
   useEffect(() => {
     if (!studentId) return;
     let cancelled = false;
     getClubChoices(studentId).then(
-      (next) => !cancelled && (setChoices(next), setLoaded(true)),
-      () => !cancelled && setLoaded(true),
+      (next) => {
+        if (!cancelled) setChoices(next);
+      },
+      () => {},
     );
     return () => {
       cancelled = true;
@@ -109,7 +110,7 @@ function useClubChoices(studentId: string | null): ClubActions & { loaded: boole
     withdrawJoinRequest(clubId, studentId).catch(() => setChoices(change));
   }
 
-  return { choices, toggleStar, requestToJoin, withdraw, loaded };
+  return { choices, toggleStar, requestToJoin, withdraw };
 }
 
 /** A state update that adds or removes one Club from a set; applying it twice undoes it (the rollback). */
@@ -128,7 +129,7 @@ function ClubDirectory({
   onQuiz,
 }: {
   campusId: string;
-  actions: ClubActions & { loaded: boolean };
+  actions: ClubActions;
   onQuiz: () => void;
 }) {
   const { state, reload } = useAsyncData(
@@ -140,14 +141,12 @@ function ClubDirectory({
   const { clubId, clubName } = useLocalSearchParams<{ clubId?: string; clubName?: string }>();
   const [query, setQuery] = useState(clubName ?? '');
   const [expandedId, setExpandedId] = useState<string | null>(clubId ?? null);
-  const [tab, setTab] = useState<ClubTab | null>(clubId ? 'discover' : null);
-  // Open on My Clubs, or on Discover while the Student hasn't joined any Club yet.
-  useEffect(() => {
-    if (actions.loaded && tab === null) setTab(actions.choices.joined.size ? 'mine' : 'discover');
-  }, [actions.loaded, actions.choices.joined.size, tab]);
+  const [selectedTab, setSelectedTab] = useState<ClubTab | null>(clubId ? 'discover' : null);
+  const defaultTab = actions.choices.joined.size ? 'mine' : 'discover';
+  const tab = selectedTab ?? defaultTab;
   // The Pending chip exists only while a Join Request is waiting; withdrawing the last one falls back to Discover.
   const pendingCount = actions.choices.pending.size;
-  const shown = tab === 'pending' && !pendingCount ? 'discover' : (tab ?? 'discover');
+  const shown = tab === 'pending' && !pendingCount ? 'discover' : tab;
   const tabs = pendingCount ? [...clubTabs, { key: 'pending' as const, label: `Pending · ${pendingCount}` }] : clubTabs;
   const theme = useTheme();
   const term = shown === 'discover' ? query.trim().toLowerCase() : '';
@@ -201,7 +200,7 @@ function ClubDirectory({
                       key={key}
                       accessibilityRole="tab"
                       accessibilityState={{ selected }}
-                      onPress={() => setTab(key)}
+                      onPress={() => setSelectedTab(key)}
                       style={[
                         styles.chip,
                         {
