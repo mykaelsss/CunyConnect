@@ -59,3 +59,32 @@ export async function getClubDirectory(campusId: string): Promise<DirectoryClub[
     if (data.length < pageSize) return clubs;
   }
 }
+
+export type ClubChoices = { joined: Set<string>; starred: Set<string> };
+
+/** The Clubs this Student joined (My Clubs) and starred (Interested). */
+export async function getClubChoices(studentId: string): Promise<ClubChoices> {
+  const [members, interests] = await Promise.all([
+    supabase.from('club_members').select('club_id').eq('student_id', studentId),
+    supabase.from('club_interests').select('club_id').eq('student_id', studentId),
+  ]);
+  if (members.error) throw members.error;
+  if (interests.error) throw interests.error;
+  return {
+    joined: new Set(members.data.map((row) => row.club_id)),
+    starred: new Set(interests.data.map((row) => row.club_id)),
+  };
+}
+
+/** Join or leave (club_members), or star or unstar (club_interests), a Club for the signed-in Student. */
+export async function setClubChoice(
+  table: 'club_members' | 'club_interests',
+  clubId: string,
+  studentId: string,
+  on: boolean,
+): Promise<void> {
+  const { error } = on
+    ? await supabase.from(table).upsert({ club_id: clubId }, { ignoreDuplicates: true })
+    : await supabase.from(table).delete().eq('club_id', clubId).eq('student_id', studentId);
+  if (error) throw error;
+}
