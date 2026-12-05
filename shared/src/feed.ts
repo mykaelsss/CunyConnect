@@ -1,7 +1,7 @@
 import type { PickedPhoto, Student } from './students';
-import { supabase } from './supabase';
+import type { CunyClient } from './client';
 
-const photos = supabase.storage.from('post-photos');
+const photos = (db: CunyClient) => db.storage.from('post-photos');
 export const POST_PAGE_SIZE = 20;
 type Cursor = { created_at: string; id: string };
 
@@ -17,6 +17,7 @@ function olderThan({ created_at, id }: Cursor) {
  * (the Post screen, opened from Search or from a Post shared in a chat).
  */
 export async function loadPosts(
+  db: CunyClient,
   student: Student,
   {
     before,
@@ -25,7 +26,7 @@ export async function loadPosts(
     postId,
   }: { before?: Cursor; authorId?: string; campusId?: string; postId?: string } = {},
 ) {
-  let query = supabase
+  let query = db
     .from('posts')
     .select(
       `id, body, photo_path, photo_width, photo_height, created_at, author:students!posts_author_id_campus_id_fkey(id, name, photo_path),
@@ -48,7 +49,7 @@ export async function loadPosts(
   const paths = data.flatMap((post) => (post.photo_path ? [post.photo_path] : []));
   const urls = new Map<string, string>();
   if (paths.length) {
-    const result = await photos.createSignedUrls(paths, 60 * 60);
+    const result = await photos(db).createSignedUrls(paths, 60 * 60);
     if (result.error) throw result.error;
     for (const photo of result.data) {
       if (photo.path && photo.signedUrl) urls.set(photo.path, photo.signedUrl);
@@ -70,15 +71,15 @@ export async function loadPosts(
 
 export type FeedPost = Awaited<ReturnType<typeof loadPosts>>[number];
 
-export async function publishPost(student: Student, body: string, photo: PickedPhoto | null) {
+export async function publishPost(db: CunyClient, student: Student, body: string, photo: PickedPhoto | null) {
   let path: string | null = null;
   if (photo) {
     path = `${student.id}/${Date.now()}.${photo.mimeType.split('/')[1]}`;
     const bytes = await (await fetch(photo.uri)).arrayBuffer();
-    const { error } = await photos.upload(path, bytes, { contentType: photo.mimeType });
+    const { error } = await photos(db).upload(path, bytes, { contentType: photo.mimeType });
     if (error) throw error;
   }
-  const result = await supabase.from('posts').insert({
+  const result = await db.from('posts').insert({
     campus_id: student.homeCampusId,
     body: body.trim(),
     photo_path: path,
@@ -87,38 +88,38 @@ export async function publishPost(student: Student, body: string, photo: PickedP
   });
   if (result.error) {
     // Only discard the upload when Postgres definitively rejected the insert.
-    if (path && result.status >= 400 && result.status < 500) await photos.remove([path]);
+    if (path && result.status >= 400 && result.status < 500) await photos(db).remove([path]);
     throw result.error;
   }
 }
 
 /** Reports another Student's Post, with an optional reason. Reporting the same Post again does nothing. */
-export async function reportPost(postId: string, reason: string | null) {
-  await supabase
+export async function reportPost(db: CunyClient, postId: string, reason: string | null) {
+  await db
     .from('post_reports')
     .upsert({ post_id: postId, reason }, { onConflict: 'post_id,reporter_id', ignoreDuplicates: true })
     .throwOnError();
 }
 
 /** Deletes the signed-in Student's own Post, with its likes and comments, then its photo. */
-export async function deletePost(post: Pick<FeedPost, 'id' | 'photo_path'>) {
-  const { data } = await supabase.from('posts').delete().eq('id', post.id).select('id').throwOnError();
+export async function deletePost(db: CunyClient, post: Pick<FeedPost, 'id' | 'photo_path'>) {
+  const { data } = await db.from('posts').delete().eq('id', post.id).select('id').throwOnError();
   if (data.length === 0) {
     throw new Error('You can only delete your own Posts.');
   }
   // The Post is gone either way; a photo left behind is only wasted storage.
-  if (post.photo_path) await photos.remove([post.photo_path]);
+  if (post.photo_path) await photos(db).remove([post.photo_path]);
 }
 
 
-export async function setLiked(postId: string, studentId: string, liked: boolean) {
+export async function setLiked(db: CunyClient, postId: string, studentId: string, liked: boolean) {
   if (liked) {
-    await supabase
+    await db
       .from('likes')
       .upsert({ post_id: postId }, { ignoreDuplicates: true })
       .throwOnError();
   } else {
-    await supabase
+    await db
       .from('likes')
       .delete()
       .eq('post_id', postId)

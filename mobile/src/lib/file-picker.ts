@@ -1,6 +1,5 @@
+import type { PickedFile } from '@cuny-connect/shared/chat-library';
 import { requireOptionalNativeModule } from 'expo';
-
-import type { PickedFile } from '@/lib/chat-library';
 
 /**
  * The file picker is native code, so it only exists in app builds made after it was added. On an older build the

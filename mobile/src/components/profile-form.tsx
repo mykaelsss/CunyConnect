@@ -1,15 +1,4 @@
-import * as ImagePicker from 'expo-image-picker';
-import { useState } from 'react';
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
-
-import { Button } from '@/components/button';
-import { ChoiceChip } from '@/components/choice-chip';
-import { ProfilePhoto } from '@/components/profile-photo';
-import { TextField } from '@/components/text-field';
-import { ThemedText } from '@/components/themed-text';
-import { MaxContentWidth, Spacing } from '@/constants/theme';
-import { useCampuses } from '@/lib/campuses';
-import { errorMessage } from '@/lib/error-message';
+import { errorMessage } from '@cuny-connect/shared/error-message';
 import {
   profilePhotoUrl,
   removeProfilePhoto,
@@ -20,7 +9,19 @@ import {
   type Profile,
   type Student,
   type StudentType,
-} from '@/lib/students';
+} from '@cuny-connect/shared/students';
+import { useCampuses } from '@cuny-connect/shared/use-campuses';
+import * as ImagePicker from 'expo-image-picker';
+import { useState } from 'react';
+import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+
+import { Button } from '@/components/button';
+import { ChoiceChip } from '@/components/choice-chip';
+import { ProfilePhoto } from '@/components/profile-photo';
+import { TextField } from '@/components/text-field';
+import { ThemedText } from '@/components/themed-text';
+import { MaxContentWidth, Spacing } from '@/constants/theme';
+import { supabase } from '@/lib/supabase';
 
 const BIO_MAX_LENGTH = 500;
 /** The longest name or major the database accepts. */
@@ -52,7 +53,7 @@ export function ProfileForm({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const photoUri = pickedPhoto?.uri ?? (initial?.photoPath ? profilePhotoUrl(initial.photoPath) : null);
+  const photoUri = pickedPhoto?.uri ?? (initial?.photoPath ? profilePhotoUrl(supabase, initial.photoPath) : null);
 
   async function pickPhoto() {
     const result = await ImagePicker.launchImageLibraryAsync({
@@ -83,7 +84,7 @@ export function ProfileForm({
     try {
       const oldPhotoPath = initial?.photoPath ?? null;
       const photoPath = pickedPhoto
-        ? await uploadProfilePhoto(student.id, pickedPhoto)
+        ? await uploadProfilePhoto(supabase, student.id, pickedPhoto)
         : oldPhotoPath;
       const profile: Profile = {
         name,
@@ -94,9 +95,9 @@ export function ProfileForm({
         studentType,
         transferredFromCampusId,
       };
-      await saveProfile(student.id, profile);
+      await saveProfile(supabase, student.id, profile);
       if (oldPhotoPath && photoPath !== oldPhotoPath) {
-        void removeProfilePhoto(oldPhotoPath);
+        void removeProfilePhoto(supabase, oldPhotoPath);
       }
       await onSaved();
     } catch (cause) {
@@ -206,7 +207,7 @@ function TransferredFromPicker({
   selected: string | null;
   onSelect: (campusId: string | null) => void;
 }) {
-  const { state } = useCampuses();
+  const { state } = useCampuses(supabase);
   return (
     <View style={styles.group}>
       <ThemedText type="smallBold">Transferred from (optional)</ThemedText>

@@ -1,3 +1,6 @@
+import { requestJump } from '@cuny-connect/shared/chat-library';
+import { loadAnnouncements, type Announcement } from '@cuny-connect/shared/club-tools';
+import { clubChatCid } from '@cuny-connect/shared/clubs';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, FlatList, StyleSheet } from 'react-native';
@@ -6,16 +9,14 @@ import { AnnouncementCard } from '@/components/club-rows';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Spacing } from '@/constants/theme';
-import { requestJump } from '@/lib/chat-library';
-import { clubChatCid } from '@/lib/clubs';
-import { loadAnnouncements, type Announcement } from '@/lib/club-tools';
+import { supabase } from '@/lib/supabase';
 
 /** Every Announcement in a Club Chat, newest first. Tap one to see it in the chat. Route: /club-announcements/<clubId>. */
 export default function ClubAnnouncementsScreen() {
   const { clubId } = useLocalSearchParams<{ clubId: string }>();
   const [items, setItems] = useState<Announcement[] | null>(null);
   useEffect(() => {
-    loadAnnouncements(clubId)
+    loadAnnouncements(supabase, clubId)
       .then(setItems)
       .catch(() => setItems([]));
   }, [clubId]);

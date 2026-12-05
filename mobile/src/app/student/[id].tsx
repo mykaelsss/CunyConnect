@@ -1,3 +1,5 @@
+import { errorMessage } from '@cuny-connect/shared/error-message';
+import { getStudent, type Student } from '@cuny-connect/shared/students';
 import { useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { ScrollView } from 'react-native';
@@ -8,8 +10,7 @@ import { StudentProfile } from '@/components/student-profile';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Spacing } from '@/constants/theme';
-import { errorMessage } from '@/lib/error-message';
-import { getStudent, type Student } from '@/lib/students';
+import { supabase } from '@/lib/supabase';
 
 export default function StudentScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -22,7 +23,7 @@ function ProfileById({ id }: { id: string }) {
 
   useEffect(() => {
     let active = true;
-    getStudent(id).then(
+    getStudent(supabase, id).then(
       (result) => {
         if (active) setStudent(result);
       },

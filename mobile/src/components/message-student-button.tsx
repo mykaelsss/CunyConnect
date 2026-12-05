@@ -1,3 +1,6 @@
+import { startDirectMessage } from '@cuny-connect/shared/direct-messages';
+import { errorMessage } from '@cuny-connect/shared/error-message';
+import type { Student } from '@cuny-connect/shared/students';
 import { router } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
 import { useState } from 'react';
@@ -6,10 +9,8 @@ import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 import { ThemedText } from '@/components/themed-text';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
-import { startDirectMessage } from '@/lib/direct-messages';
-import { errorMessage } from '@/lib/error-message';
 import { useSignedInStudent } from '@/lib/session';
-import type { Student } from '@/lib/students';
+import { supabase } from '@/lib/supabase';
 
 /**
  * A small accent-tinted pill under another Student's name that starts (or reopens) a Direct Message.
@@ -32,7 +33,7 @@ export function MessageStudentButton({ student }: { student: Student }) {
     setBusy(true);
     setError(null);
     try {
-      const cid = await startDirectMessage(student.id);
+      const cid = await startDirectMessage(supabase, student.id);
       router.push({ pathname: '/chat/[cid]', params: { cid } });
     } catch (cause) {
       setError(errorMessage(cause, 'Could not open a Direct Message.'));

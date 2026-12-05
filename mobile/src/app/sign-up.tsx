@@ -1,12 +1,14 @@
+import { startSignUp } from '@cuny-connect/shared/auth';
+import { campusButtonColors } from '@cuny-connect/shared/campus-colors';
+import { errorMessage } from '@cuny-connect/shared/error-message';
+import { uuid } from 'expo';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useRef, useState } from 'react';
 
 import { AuthScreen } from '@/components/auth-screen';
 import { Button } from '@/components/button';
 import { EmailField } from '@/components/email-field';
-import { startSignUp } from '@/lib/auth';
-import { campusButtonColors } from '@/lib/campus-colors';
-import { errorMessage } from '@/lib/error-message';
+import { supabase } from '@/lib/supabase';
 
 /**
  * A new Student arrives here from the Campus picker with their Home Campus and enters their CUNY email.
@@ -45,7 +47,7 @@ export default function SignUp() {
     setError(null);
     setSending(true);
     try {
-      const result = await startSignUp(address, campusId);
+      const result = await startSignUp(supabase, address, campusId, uuid.v4());
       if (result === 'existingAccount') {
         signIn(true);
         return;

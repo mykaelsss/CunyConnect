@@ -1,5 +1,5 @@
 import type { Database } from './database.types';
-import { supabase } from './supabase';
+import type { CunyClient } from './client';
 
 export type StudentType = Database['public']['Enums']['student_type'];
 
@@ -45,8 +45,8 @@ export type PickedPhoto = { uri: string; mimeType: string; width: number; height
 
 const PROFILE_PHOTOS_BUCKET = 'profile-photos';
 
-export async function getStudent(id: string): Promise<Student> {
-  const { data, error } = await supabase
+export async function getStudent(db: CunyClient, id: string): Promise<Student> {
+  const { data, error } = await db
     .from('students')
     .select(
       'id, home_campus_id, preferred_language, name, major, class_year, bio, photo_path, student_type, transferred_from_campus_id',
@@ -76,8 +76,8 @@ export async function getStudent(id: string): Promise<Student> {
   };
 }
 
-export async function saveProfile(studentId: string, profile: Profile): Promise<void> {
-  const { error } = await supabase
+export async function saveProfile(db: CunyClient, studentId: string, profile: Profile): Promise<void> {
+  const { error } = await db
     .from('students')
     .update({
       name: profile.name.trim(),
@@ -114,8 +114,8 @@ export const preferredLanguages = [
 ] as const;
 
 /** Saves the language Translate uses for this Student; null goes back to the phone's language. */
-export async function savePreferredLanguage(studentId: string, language: string | null): Promise<void> {
-  const { error } = await supabase
+export async function savePreferredLanguage(db: CunyClient, studentId: string, language: string | null): Promise<void> {
+  const { error } = await db
     .from('students')
     .update({ preferred_language: language })
     .eq('id', studentId);
@@ -129,13 +129,14 @@ export async function savePreferredLanguage(studentId: string, language: string 
  * ready to save on their profile. Each upload gets a new name, so a cached old photo never shows.
  */
 export async function uploadProfilePhoto(
+  db: CunyClient,
   studentId: string,
   photo: PickedPhoto,
 ): Promise<string> {
   const extension = photo.mimeType.split('/')[1] ?? 'jpg';
   const path = `${studentId}/${Date.now()}.${extension}`;
   const body = await (await fetch(photo.uri)).arrayBuffer();
-  const { error } = await supabase.storage
+  const { error } = await db.storage
     .from(PROFILE_PHOTOS_BUCKET)
     .upload(path, body, { contentType: photo.mimeType });
   if (error) {
@@ -145,12 +146,12 @@ export async function uploadProfilePhoto(
 }
 
 /** Removes a photo the Student has replaced. Failing to do so only leaves an unused file behind. */
-export async function removeProfilePhoto(path: string): Promise<void> {
-  await supabase.storage.from(PROFILE_PHOTOS_BUCKET).remove([path]);
+export async function removeProfilePhoto(db: CunyClient, path: string): Promise<void> {
+  await db.storage.from(PROFILE_PHOTOS_BUCKET).remove([path]);
 }
 
-export function profilePhotoUrl(path: string): string {
-  return supabase.storage.from(PROFILE_PHOTOS_BUCKET).getPublicUrl(path).data.publicUrl;
+export function profilePhotoUrl(db: CunyClient, path: string): string {
+  return db.storage.from(PROFILE_PHOTOS_BUCKET).getPublicUrl(path).data.publicUrl;
 }
 
 /** A Student as they appear in search results. */
@@ -166,11 +167,11 @@ export type StudentSearchResult = {
  * Students on the signed-in Student's Home Campus whose name contains the query, excluding themselves.
  * The database function search_students decides the Home Campus from the session, so the app can't widen it.
  */
-export async function searchStudents(query: string): Promise<StudentSearchResult[]> {
+export async function searchStudents(db: CunyClient, query: string): Promise<StudentSearchResult[]> {
   if (query.trim() === '') {
     return [];
   }
-  const { data, error } = await supabase.rpc('search_students', { query });
+  const { data, error } = await db.rpc('search_students', { query });
   if (error) {
     throw error;
   }
@@ -194,8 +195,8 @@ export type InCommonItem = {
  * What the signed-in Student shares with another Student: Sections taken together, Clubs both belong to,
  * and Events both are Going to. The database function profile_in_common takes "me" from the session.
  */
-export async function getInCommon(otherId: string): Promise<InCommonItem[]> {
-  const { data } = await supabase.rpc('profile_in_common', { other_id: otherId }).throwOnError();
+export async function getInCommon(db: CunyClient, otherId: string): Promise<InCommonItem[]> {
+  const { data } = await db.rpc('profile_in_common', { other_id: otherId }).throwOnError();
   return data.map((row) => ({
     kind: row.kind as InCommonItem['kind'],
     id: row.id,

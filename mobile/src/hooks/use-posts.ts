@@ -1,9 +1,10 @@
+import { errorMessage } from '@cuny-connect/shared/error-message';
+import { loadPosts, POST_PAGE_SIZE, type FeedPost } from '@cuny-connect/shared/feed';
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 
-import { errorMessage } from '@/lib/error-message';
-import { loadPosts, POST_PAGE_SIZE, type FeedPost } from '@/lib/feed';
 import { useSignedInStudent } from '@/lib/session';
+import { supabase } from '@/lib/supabase';
 
 /**
  * Pages of Posts on one Campus, reloaded whenever the screen comes into view.
@@ -33,7 +34,7 @@ export function usePosts({
       setBusy(true);
       setError(null);
       try {
-        const page = await loadPosts(student, { before, authorId, campusId });
+        const page = await loadPosts(supabase, student, { before, authorId, campusId });
         if (current !== request.current) return;
         setPosts((previous) => (before ? [...previous, ...page] : page));
         setHasMore(page.length === POST_PAGE_SIZE);

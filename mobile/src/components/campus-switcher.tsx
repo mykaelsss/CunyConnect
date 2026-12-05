@@ -1,3 +1,4 @@
+import type { Campus } from '@cuny-connect/shared/campuses';
 import { SymbolView } from 'expo-symbols';
 import { useState } from 'react';
 import { FlatList, Modal, Pressable, StyleSheet, View } from 'react-native';
@@ -7,7 +8,6 @@ import { ThemedText } from '@/components/themed-text';
 import { Spacing } from '@/constants/theme';
 import { useReduceMotion } from '@/hooks/use-reduce-motion';
 import { useTheme } from '@/hooks/use-theme';
-import type { Campus } from '@/lib/campuses';
 
 /**
  * The Campus name shown in the feed header, which opens a picker of every Campus.

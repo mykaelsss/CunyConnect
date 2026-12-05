@@ -18,11 +18,15 @@ Students can also describe their Student Type (freshman, transfer, international
 
 ## Stack
 
-The repository uses npm workspaces and a single lockfile for the universal Expo app and Supabase tooling.
-
-- **Mobile and web app:** [Expo](https://expo.dev) (React Native, React Native Web, TypeScript, Expo Router), in [`mobile/`](mobile/). Both platforms share the routes, account, and UI components.
+- **Mobile app:** [Expo](https://expo.dev) (React Native, TypeScript, Expo Router), in [`mobile/`](mobile/).
+- **Shared code:** types, Supabase queries, Stream helpers and platform-neutral React hooks, in [`shared/`](shared/), so every app talks to the backend the same way.
 - **Backend:** [Supabase](https://supabase.com) for Students, Campuses, Courses, Sections, Posts and everything else outside of chat, in [`supabase/`](supabase/) (migrations, seed data, server functions and tests).
 - **Chat:** [Stream Chat](https://getstream.io/chat/) for Section Chats and Direct Messages.
+
+The repository is an npm workspaces monorepo with one lockfile: `shared/`, `mobile/` and `supabase/` are workspaces, and one `npm install` at the root installs them all.
+Each function in `shared/` takes the Supabase client to use as its first argument.
+The mobile app passes its single signed-in client.
+Code that needs React Native or Expo stays in the app.
 
 Supabase is the source of truth for Section enrollment.
 Server-side functions mirror enrollment into Stream channel membership and mint Stream user tokens, so the Stream secret never ships in the app.
@@ -36,7 +40,7 @@ After that they sign in with their email and password, or have a code emailed to
 A forgotten password is reset with an emailed code.
 In My Sections they find their Home Campus's Courses by subject and number, add the Sections they are enrolled in for Fall 2026 or Spring 2027, and see their Classmates in each.
 Students can post photos and text, like Posts, and comment in their Home Campus Feed.
-Communities includes Section Chats, Club Chats, and Direct Messages.
+The Chats tab is still a placeholder.
 
 ## Getting started
 
@@ -44,16 +48,18 @@ Communities includes Section Chats, Club Chats, and Direct Messages.
 
 - [Node.js](https://nodejs.org) (LTS) and npm.
 - [Docker](https://www.docker.com/products/docker-desktop/), running, for local Supabase.
-- For native development, the iOS simulator (Xcode) or an Expo development build on a phone. A browser is sufficient for web development.
+- The iOS simulator (Xcode) or the [Expo Go](https://expo.dev/go) app on a phone.
 
 The Supabase CLI is a dev dependency of `supabase/`, so there is nothing else to install globally.
 
 ### One-time setup
 
+From the repository root:
+
 ```sh
-npm ci
-cp mobile/.env.example mobile/.env
+npm install
 npm run db:start
+cp mobile/.env.example mobile/.env
 ```
 
 `npm run db:start` starts local Supabase in Docker, applies the migrations and loads `supabase/seed.sql`.
@@ -67,17 +73,12 @@ Every `.env` file is gitignored; only the `.env.example` files are committed.
 
 ### Run the app
 
-| Target | Command from the repository root |
-| --- | --- |
-| Browser | `npm run dev:web` |
-| iOS or Android | `npm run dev:mobile` |
-| Production browser build | `npm run build:web` |
+```sh
+npm run mobile
+```
 
-Open the local URL printed by Expo for the browser. The web app uses a sidebar on desktop and bottom tabs on smaller screens.
-For native development, press `i` or `a` to launch a simulator or connect a device with the development build.
-Both targets read `mobile/.env` and use the same Supabase and Stream projects.
-
-The web build writes to `mobile/dist/`. For a hosted build, set the public environment variables before building and use a static host that serves `index.html` for application routes such as `/post/<id>`. Serve bundled files directly. Supabase and Stream server secrets stay in the backend.
+Press `i` to open the iOS simulator, or scan the QR code with Expo Go on a phone.
+Local Supabase must be running (`npm run db:start`).
 
 Local Supabase sends no real email.
 Sign-up, sign-in and password reset codes land in Mailpit at http://127.0.0.1:54324, for any address ending in `cuny.edu`.
@@ -105,7 +106,7 @@ They include the trigger that records when a Student has chosen a password, whic
 ### Run the tests
 
 ```sh
-cd supabase && npm test
+npm test
 ```
 
 This starts local Supabase if needed, applies any new migrations, and runs the tests in `supabase/tests/`.
@@ -115,11 +116,14 @@ Each test signs in as a Student from `seed.sql`, or signs up a new one with an e
 
 | Where       | Command             | What it does                                                         |
 | ----------- | ------------------- | -------------------------------------------------------------------- |
+| root        | `npm run typecheck` | Typechecks every workspace.                                          |
+| root        | `npm run lint`      | Lints every workspace that has a linter.                             |
 | `supabase/` | `npm run db:reset`  | Rebuilds the local database from the migrations and `seed.sql`.     |
 | `supabase/` | `npm run db:stop`   | Stops local Supabase.                                                |
-| `supabase/` | `npm run gen:types` | Regenerates `mobile/src/lib/database.types.ts` from the local schema. |
+| `supabase/` | `npm run gen:types` | Regenerates `shared/src/database.types.ts` from the local schema. |
 | `supabase/` | `npm run seed:scrape` | Re-scrapes Courses and Sections from CUNY Global Class Search into `supabase/seeds/global-search.sql`. |
 | `supabase/` | `npm run typecheck` | Typechecks the tests.                                                |
+| `shared/`   | `npm run typecheck` | Typechecks the shared code.                                          |
 | `mobile/`   | `npm run typecheck` | Typechecks the app.                                                  |
 | `mobile/`   | `npm run lint`      | Lints the app.                                                       |
 

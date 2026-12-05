@@ -1,3 +1,16 @@
+import { errorMessage } from '@cuny-connect/shared/error-message';
+import {
+  loadAttendees,
+  loadEvent,
+  mutualsBanner,
+  recordView,
+  setGoing,
+  setInterested,
+  whenLabel,
+  type EventSummary,
+} from '@cuny-connect/shared/events';
+import { stageShare } from '@cuny-connect/shared/share';
+import { profilePhotoUrl } from '@cuny-connect/shared/students';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
 import { useEffect, useState } from 'react';
@@ -12,21 +25,9 @@ import { Spacing } from '@/constants/theme';
 import { useAsyncData } from '@/hooks/use-async-data';
 import { useTheme } from '@/hooks/use-theme';
 import { confirmDestructive } from '@/lib/confirm';
-import { errorMessage } from '@/lib/error-message';
-import {
-  loadAttendees,
-  loadEvent,
-  mutualsBanner,
-  openDirections,
-  recordView,
-  setGoing,
-  setInterested,
-  whenLabel,
-  type EventSummary,
-} from '@/lib/events';
+import { openDirections } from '@/lib/directions';
 import { useSignedInStudent } from '@/lib/session';
-import { stageShare } from '@/lib/share';
-import { profilePhotoUrl } from '@/lib/students';
+import { supabase } from '@/lib/supabase';
 
 /** Text on the white Going button: the light theme's accent, readable on white in either theme. */
 const GOING_TEXT = '#1F4FD8';
@@ -38,7 +39,7 @@ export default function EventScreen() {
   const theme = useTheme();
   const { width } = useWindowDimensions();
   const { state, reload } = useAsyncData(
-    async () => ({ event: await loadEvent(id), attendees: await loadAttendees(id) }),
+    async () => ({ event: await loadEvent(supabase, id), attendees: await loadAttendees(supabase, id) }),
     [id],
     'Could not load this event.',
   );
@@ -52,7 +53,7 @@ export default function EventScreen() {
 
   useEffect(() => {
     // Only for Recently viewed: failing to record it should not get in the way of the event.
-    recordView(id).catch(() => {});
+    recordView(supabase, id).catch(() => {});
   }, [id]);
 
   async function toggleGoing() {
@@ -60,7 +61,7 @@ export default function EventScreen() {
     setBusy(true);
     setError(null);
     try {
-      await setGoing(event.id, student.id, !event.going);
+      await setGoing(supabase, event.id, student.id, !event.going);
       setEvent({ ...event, going: !event.going, goingCount: event.goingCount + (event.going ? -1 : 1) });
       reload();
     } catch (cause) {
@@ -84,7 +85,7 @@ export default function EventScreen() {
     const interested = !event.interested;
     setEvent({ ...event, interested, interestedCount: event.interestedCount + (interested ? 1 : -1) });
     try {
-      await setInterested(event.id, student.id, interested);
+      await setInterested(supabase, event.id, student.id, interested);
     } catch (cause) {
       setEvent(event);
       setError(errorMessage(cause, 'Could not save your star.'));
@@ -233,7 +234,7 @@ export default function EventScreen() {
                           router.push({ pathname: '/students/[id]', params: { id: person.id } })
                         }
                         style={styles.person}>
-                        <ProfilePhoto uri={person.photo_path ? profilePhotoUrl(person.photo_path) : null} size={36} />
+                        <ProfilePhoto uri={person.photo_path ? profilePhotoUrl(supabase, person.photo_path) : null} size={36} />
                         <ThemedText>
                           {person.id === student?.id ? 'You' : (person.name ?? 'A Student')}
                           {event.mutualsGoing.some((mutual) => mutual.id === person.id) ? '  · mutual' : ''}

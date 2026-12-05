@@ -1,3 +1,5 @@
+import { DEFAULT_CAMPUS_COLORS } from '@cuny-connect/shared/campus-colors';
+import { useCampuses } from '@cuny-connect/shared/use-campuses';
 import { router } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
 import { useState } from 'react';
@@ -12,11 +14,10 @@ import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Fonts, Spacing } from '@/constants/theme';
 import { usePosts } from '@/hooks/use-posts';
-import { DEFAULT_CAMPUS_COLORS } from '@/lib/campus-colors';
-import { useCampuses } from '@/lib/campuses';
+import { supabase } from '@/lib/supabase';
 
 export default function CampusFeed() {
-  const { state: campuses } = useCampuses();
+  const { state: campuses } = useCampuses(supabase);
   // Null until the Student switches away; the feed starts on their Home Campus.
   const [viewedCampusId, setViewedCampusId] = useState<string | null>(null);
   const { student, posts, busy, hasMore, error, reload, loadOlder, updatePost, removePost } =

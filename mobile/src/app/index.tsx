@@ -1,3 +1,7 @@
+import { DEFAULT_CAMPUS_COLORS } from '@cuny-connect/shared/campus-colors';
+import { type Campus } from '@cuny-connect/shared/campuses';
+import { errorMessage } from '@cuny-connect/shared/error-message';
+import { useCampuses } from '@cuny-connect/shared/use-campuses';
 import { router } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
 import { useState } from 'react';
@@ -9,15 +13,13 @@ import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Fonts, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
-import { canSignInAsTestStudent, signInAsTestStudent } from '@/lib/auth';
-import { DEFAULT_CAMPUS_COLORS } from '@/lib/campus-colors';
-import { useCampuses, type Campus } from '@/lib/campuses';
-import { errorMessage } from '@/lib/error-message';
+import { supabase } from '@/lib/supabase';
+import { canSignInAsTestStudent, signInAsTestStudent } from '@/lib/test-sign-in';
 
 /** The first screen of the app: a Student picks their Home Campus before signing up. */
 export default function CampusPicker() {
   const theme = useTheme();
-  const { state, reload } = useCampuses();
+  const { state, reload } = useCampuses(supabase);
   const [selected, setSelected] = useState<Campus | null>(null);
   const [signingInAsTest, setSigningInAsTest] = useState(false);
   const [testSignInError, setTestSignInError] = useState<string | null>(null);

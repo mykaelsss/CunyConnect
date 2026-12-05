@@ -1,3 +1,14 @@
+import { errorMessage } from '@cuny-connect/shared/error-message';
+import {
+  proposeForTerm,
+  proposeFromPhoto,
+  type MatchedSection,
+  type ProposedItem,
+  type ReadClass,
+  type ScheduleProposal,
+  type ScheduleReading,
+} from '@cuny-connect/shared/schedule-import';
+import { addSection, listSections, type Section, type Term } from '@cuny-connect/shared/sections';
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { ActivityIndicator, Linking, ScrollView, StyleSheet, View } from 'react-native';
@@ -10,20 +21,8 @@ import { ThemedView } from '@/components/themed-view';
 import { MaxContentWidth, Spacing } from '@/constants/theme';
 import { useAsyncData } from '@/hooks/use-async-data';
 import { useTheme } from '@/hooks/use-theme';
-import { errorMessage } from '@/lib/error-message';
-import {
-  PhotoAccessError,
-  pickSchedulePhoto,
-  proposeForTerm,
-  proposeFromPhoto,
-  type MatchedSection,
-  type PhotoSource,
-  type ProposedItem,
-  type ReadClass,
-  type ScheduleProposal,
-  type ScheduleReading,
-} from '@/lib/schedule-import';
-import { addSection, listSections, type Section, type Term } from '@/lib/sections';
+import { PhotoAccessError, pickSchedulePhoto, type PhotoSource } from '@/lib/schedule-photo';
+import { supabase } from '@/lib/supabase';
 
 /** Where the import is: waiting for a photo, reading it, or showing what it found. */
 type Step =
@@ -46,7 +45,7 @@ export default function ImportSchedule() {
         return; // they cancelled; stay where they were
       }
       setStep({ kind: 'reading' });
-      setStep({ kind: 'answer', proposal: await proposeFromPhoto(photo) });
+      setStep({ kind: 'answer', proposal: await proposeFromPhoto(supabase, photo) });
     } catch (cause) {
       setStep({
         kind: 'error',
@@ -59,7 +58,7 @@ export default function ImportSchedule() {
   async function chooseTerm(reading: ScheduleReading, term: string) {
     setStep({ kind: 'reading' });
     try {
-      setStep({ kind: 'answer', proposal: await proposeForTerm(reading, term) });
+      setStep({ kind: 'answer', proposal: await proposeForTerm(supabase, reading, term) });
     } catch (cause) {
       setStep({ kind: 'error', message: errorMessage(cause, 'Could not match your Sections.'), openSettings: false });
     }
@@ -204,7 +203,7 @@ function Review({
   async function add(index: number, section: MatchedSection) {
     update(index, { state: { kind: 'adding' } });
     try {
-      await addSection(section.id);
+      await addSection(supabase, section.id);
       update(index, { state: { kind: 'added' } });
     } catch (cause) {
       update(index, { state: { kind: 'failed', message: errorMessage(cause, 'Could not add that Section.') } });
@@ -348,7 +347,7 @@ function SwapPicker({
   onCancel: () => void;
 }) {
   const theme = useTheme();
-  const { state } = useAsyncData(() => listSections(courseId, termId), [courseId, termId], 'Could not load the Sections.');
+  const { state } = useAsyncData(() => listSections(supabase, courseId, termId), [courseId, termId], 'Could not load the Sections.');
   const others = state.status === 'loaded' ? state.data.filter((section) => section.id !== currentId) : [];
 
   return (

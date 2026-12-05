@@ -2,6 +2,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, StyleSheet, View } from 'react-native';
+import { useChatContext } from 'stream-chat-expo';
 
 import { ProfilePhoto } from '@/components/profile-photo';
 import { ThemedText } from '@/components/themed-text';
@@ -9,7 +10,6 @@ import { ThemedView } from '@/components/themed-view';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { WithChat } from '@/lib/chat';
-import { useConnectedChatClient } from '@/lib/chat-platform';
 
 type Member = { id: string; name: string; image: string | null };
 
@@ -30,7 +30,7 @@ export default function ChatMembersScreen() {
 
 function MemberList({ cid }: { cid: string }) {
   const theme = useTheme();
-  const client = useConnectedChatClient();
+  const { client } = useChatContext();
   const [members, setMembers] = useState<Member[] | null>(null);
   const [failed, setFailed] = useState(false);
 

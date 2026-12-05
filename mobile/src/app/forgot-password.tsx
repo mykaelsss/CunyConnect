@@ -1,11 +1,12 @@
+import { sendCode } from '@cuny-connect/shared/auth';
+import { errorMessage } from '@cuny-connect/shared/error-message';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 
 import { AuthScreen } from '@/components/auth-screen';
 import { Button } from '@/components/button';
 import { EmailField } from '@/components/email-field';
-import { sendCode } from '@/lib/auth';
-import { errorMessage } from '@/lib/error-message';
+import { supabase } from '@/lib/supabase';
 
 /** A Student who forgot their password gets a 6-digit code by email, then chooses a new password. */
 export default function ForgotPassword() {
@@ -18,7 +19,7 @@ export default function ForgotPassword() {
     setError(null);
     setSending(true);
     try {
-      await sendCode({ purpose: 'resetPassword', email });
+      await sendCode(supabase, { purpose: 'resetPassword', email });
       router.push({ pathname: '/verify', params: { purpose: 'resetPassword', email: email.trim() } });
     } catch (cause) {
       setError(errorMessage(cause, 'Could not send your code.'));

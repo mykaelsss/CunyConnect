@@ -1,0 +1,25 @@
+{
+  "name": "@cuny-connect/shared",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Types, Supabase queries, Stream helpers and platform-neutral React hooks shared by the mobile and web apps. No React Native, Expo or Next.js code.",
+  "type": "module",
+  "exports": {
+    "./*": "./src/*.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "peerDependencies": {
+    "@supabase/supabase-js": "^2.120.0",
+    "react": "^19.3.0",
+    "stream-chat": "^10.5.0"
+  },
+  "devDependencies": {
+    "@supabase/supabase-js": "^2.120.0",
+    "@types/react": "~19.3.0",
+    "react": "19.3.0",
+    "stream-chat": "^10.5.0",
+    "typescript": "~6.0.3"
+  }
+}

@@ -1,3 +1,5 @@
+import { sendEmailBlast, type BlastResult } from '@cuny-connect/shared/club-tools';
+import { errorMessage } from '@cuny-connect/shared/error-message';
 import { router, useLocalSearchParams } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
 import { useState } from 'react';
@@ -9,8 +11,7 @@ import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
-import { sendEmailBlast, type BlastResult } from '@/lib/club-tools';
-import { errorMessage } from '@/lib/error-message';
+import { supabase } from '@/lib/supabase';
 
 /**
  * An Officer's Email blast: a subject and a message, sent from inside the app to every Member of the Club.
@@ -29,7 +30,7 @@ export default function EmailBlastScreen() {
     setBusy(true);
     setError(null);
     try {
-      setResult(await sendEmailBlast(clubId, subject, body));
+      setResult(await sendEmailBlast(supabase, clubId, subject, body));
     } catch (cause) {
       setError(errorMessage(cause, 'Could not send the email blast.'));
     } finally {

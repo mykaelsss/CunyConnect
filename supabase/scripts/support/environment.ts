@@ -2,12 +2,11 @@
 // Run them from supabase/ with:  node --env-file=functions/.env scripts/<script>.ts
 // They read STREAM_API_KEY and STREAM_API_SECRET from that file. Against hosted Supabase, also set SUPABASE_URL and
 // SUPABASE_SERVICE_ROLE_KEY; otherwise they use the local stack that `npm run db:start` runs.
-import { execFileSync } from 'node:child_process';
-
 import { createClient } from '@supabase/supabase-js';
 import { StreamChat } from 'stream-chat';
 
 import type { ChatAdapter } from '../../functions/_shared/chat.ts';
+import { runSupabaseCli } from './supabase-cli.ts';
 
 export function required(name: string): string {
   const value = process.env[name];
@@ -21,9 +20,7 @@ export function supabaseCredentials(): { url: string; serviceRoleKey: string } {
   if (process.env.SUPABASE_URL && process.env.SUPABASE_SERVICE_ROLE_KEY) {
     return { url: process.env.SUPABASE_URL, serviceRoleKey: process.env.SUPABASE_SERVICE_ROLE_KEY };
   }
-  const status = JSON.parse(
-    execFileSync('node_modules/.bin/supabase', ['status', '--output', 'json'], { encoding: 'utf8' }),
-  );
+  const status = JSON.parse(runSupabaseCli(['status', '--output', 'json']));
   return { url: status.API_URL, serviceRoleKey: status.SERVICE_ROLE_KEY };
 }
 

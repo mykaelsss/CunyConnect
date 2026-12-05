@@ -1,24 +1,7 @@
-import { router, Stack, useFocusEffect, type Href } from 'expo-router';
-import { SymbolView } from 'expo-symbols';
-import { useCallback, useEffect, useMemo, useRef, useState, type ComponentProps, type ComponentRef, type ReactNode } from 'react';
-import { ActivityIndicator, Image, Keyboard, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
-
-import { ProfilePhoto } from '@/components/profile-photo';
-import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
-import { Fonts, MaxContentWidth, Spacing } from '@/constants/theme';
-import { useColorScheme } from '@/hooks/use-color-scheme';
-import { useSearchStarters, type SuggestedSearch, type SuggestionReason } from '@/hooks/use-suggested-searches';
-import { useTheme } from '@/hooks/use-theme';
-import { DEFAULT_CAMPUS_COLORS } from '@/lib/campus-colors';
-import { useCampuses } from '@/lib/campuses';
-import { useChatClient } from '@/lib/chat';
-import { errorMessage } from '@/lib/error-message';
-import { posterUrl, whenLabel, type EventSummary } from '@/lib/events';
-import { postPlainText } from '@/lib/post-markdown';
-import { postTimestamp } from '@/lib/timestamp';
-import { useSignedInStudent } from '@/lib/session';
+import { DEFAULT_CAMPUS_COLORS } from '@cuny-connect/shared/campus-colors';
+import { errorMessage } from '@cuny-connect/shared/error-message';
+import { posterUrl, whenLabel, type EventSummary } from '@cuny-connect/shared/events';
+import { postPlainText } from '@cuny-connect/shared/post-markdown';
 import {
   clearRecentSearches,
   communityOf,
@@ -31,8 +14,35 @@ import {
   type FoundCommunity,
   type SearchKind,
   type SearchResults,
-} from '@/lib/search';
-import { profilePhotoUrl } from '@/lib/students';
+} from '@cuny-connect/shared/search';
+import { profilePhotoUrl } from '@cuny-connect/shared/students';
+import { postTimestamp } from '@cuny-connect/shared/timestamp';
+import { useCampuses } from '@cuny-connect/shared/use-campuses';
+import { router, Stack, useFocusEffect, type Href } from 'expo-router';
+import { SymbolView } from 'expo-symbols';
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ComponentProps,
+  type ComponentRef,
+  type ReactNode,
+} from 'react';
+import { ActivityIndicator, Image, Keyboard, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import { ProfilePhoto } from '@/components/profile-photo';
+import { ThemedText } from '@/components/themed-text';
+import { ThemedView } from '@/components/themed-view';
+import { Fonts, MaxContentWidth, Spacing } from '@/constants/theme';
+import { useColorScheme } from '@/hooks/use-color-scheme';
+import { useSearchStarters, type SuggestedSearch, type SuggestionReason } from '@/hooks/use-suggested-searches';
+import { useTheme } from '@/hooks/use-theme';
+import { useChatClient } from '@/lib/chat';
+import { useSignedInStudent } from '@/lib/session';
+import { supabase } from '@/lib/supabase';
 
 /** How many of each type show under "All" before "See all". */
 const PREVIEW = 3;
@@ -75,7 +85,7 @@ export default function SearchTab() {
       setBusy(true);
       setError(null);
       try {
-        const results = await searchEverything(text);
+        const results = await searchEverything(supabase, text);
         if (request !== latest.current) return;
         setSearched({ ...results, query: text });
       } catch (cause) {
@@ -496,7 +506,7 @@ function ResultTabs({ kind, onPick, tint }: { kind: SearchKind | null; onPick: (
  */
 function useHomeCampus(homeCampusId: string | undefined) {
   const scheme = useColorScheme();
-  const { state } = useCampuses();
+  const { state } = useCampuses(supabase);
   const campus = state.status === 'loaded' ? state.campuses.find((item) => item.id === homeCampusId) : undefined;
   const colors = campus?.colors ?? DEFAULT_CAMPUS_COLORS;
   return { campus, tint: scheme === 'dark' ? colors.secondary : colors.primary };
@@ -571,7 +581,7 @@ function renderRows(kind: SearchKind, items: Found[SearchKind], open: (href: Hre
         <ResultRow
           key={student.id}
           label={`${student.name}, Student`}
-          lead={<ProfilePhoto uri={student.photo_path ? profilePhotoUrl(student.photo_path) : null} size={40} />}
+          lead={<ProfilePhoto uri={student.photo_path ? profilePhotoUrl(supabase, student.photo_path) : null} size={40} />}
           title={student.name}
           detail={[student.major, student.class_year ? `Class of ${student.class_year}` : null].filter(Boolean).join(', ')}
           onPress={() => open({ pathname: '/student/[id]', params: { id: student.id } })}
@@ -593,7 +603,7 @@ function renderRows(kind: SearchKind, items: Found[SearchKind], open: (href: Hre
         <ResultRow
           key={post.id}
           label={`Post by ${post.author_name ?? 'a Student'}`}
-          lead={<ProfilePhoto uri={post.author_photo_path ? profilePhotoUrl(post.author_photo_path) : null} size={40} />}
+          lead={<ProfilePhoto uri={post.author_photo_path ? profilePhotoUrl(supabase, post.author_photo_path) : null} size={40} />}
           title={post.author_name ?? 'Student'}
           aside={postTimestamp(post.created_at)}
           detail={postPlainText(post.body)}
@@ -700,7 +710,7 @@ function ResultRow({
 function EventLead({ posterPath, startsAt }: { posterPath: string | null; startsAt: string }) {
   const theme = useTheme();
   if (posterPath) {
-    return <Image source={{ uri: posterUrl(posterPath) }} style={styles.lead} accessibilityIgnoresInvertColors />;
+    return <Image source={{ uri: posterUrl(supabase, posterPath) }} style={styles.lead} accessibilityIgnoresInvertColors />;
   }
   const date = new Date(startsAt);
   return (

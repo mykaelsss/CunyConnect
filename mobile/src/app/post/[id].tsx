@@ -1,3 +1,4 @@
+import { loadPosts, type FeedPost } from '@cuny-connect/shared/feed';
 import { router, useLocalSearchParams } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
 import { useCallback, useRef, useState, type ComponentRef } from 'react';
@@ -11,8 +12,8 @@ import { ThemedView } from '@/components/themed-view';
 import { MaxContentWidth, Spacing } from '@/constants/theme';
 import { useAsyncData } from '@/hooks/use-async-data';
 import { useTheme } from '@/hooks/use-theme';
-import { loadPosts, type FeedPost } from '@/lib/feed';
 import { useSignedInStudent } from '@/lib/session';
+import { supabase } from '@/lib/supabase';
 
 /**
  * One Post on its own, with its likes and comments: opened from a Post in Search (#89), from a notification at the
@@ -52,7 +53,7 @@ export default function PostScreen() {
   }, []);
   const student = useSignedInStudent();
   const { state } = useAsyncData(
-    async () => (student ? ((await loadPosts(student, { postId: id }))[0] ?? null) : null),
+    async () => (student ? ((await loadPosts(supabase, student, { postId: id }))[0] ?? null) : null),
     [student?.id, id],
     'Could not load this Post.',
   );

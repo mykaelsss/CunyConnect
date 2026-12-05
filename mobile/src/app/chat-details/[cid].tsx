@@ -1,3 +1,29 @@
+import {
+  collectShared,
+  loadHistory,
+  requestJump,
+  searchChat,
+  COURSE_DOCS,
+  type CourseDocKind,
+  shareCourseDoc,
+  forwardText,
+  stageForward,
+  type SharedPhoto,
+  type SharedResource,
+} from '@cuny-connect/shared/chat-library';
+import {
+  clubIdFromCid,
+  isPastClubEvent,
+  loadAnnouncements,
+  loadClubEvents,
+  loadOfficers,
+  type Announcement,
+  type ClubEvent,
+  channelImage,
+  type ClubRole,
+  type Officer,
+} from '@cuny-connect/shared/club-tools';
+import { useClubRole } from '@cuny-connect/shared/use-club-tools';
 import { Image } from 'expo-image';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { SymbolView, type SymbolViewProps } from 'expo-symbols';
@@ -17,6 +43,7 @@ import {
   useWindowDimensions,
 } from 'react-native';
 import { convertTimestampToDate, type Channel as StreamChannel, type MessageResponse } from 'stream-chat';
+import { useChannelPreviewDisplayName, useChatContext } from 'stream-chat-expo';
 
 import { Button } from '@/components/button';
 import { ChoiceChip } from '@/components/choice-chip';
@@ -27,34 +54,8 @@ import { ThemedView } from '@/components/themed-view';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { WithChat } from '@/lib/chat';
-import { useChannelPreviewDisplayName, useConnectedChatClient } from '@/lib/chat-platform';
-import {
-  collectShared,
-  loadHistory,
-  requestJump,
-  searchChat,
-  COURSE_DOCS,
-  type CourseDocKind,
-  shareCourseDoc,
-  forwardText,
-  stageForward,
-  type SharedPhoto,
-  type SharedResource,
-} from '@/lib/chat-library';
-import {
-  clubIdFromCid,
-  isPastClubEvent,
-  loadAnnouncements,
-  loadClubEvents,
-  loadOfficers,
-  useClubRole,
-  type Announcement,
-  type ClubEvent,
-  channelImage,
-  type ClubRole,
-  type Officer,
-} from '@/lib/club-tools';
 import { hasFilePicker, pickDocuments } from '@/lib/file-picker';
+import { supabase } from '@/lib/supabase';
 
 type Tab = 'resources' | 'photos';
 type ResourceFilter = 'all' | 'file' | 'link';
@@ -79,7 +80,7 @@ export default function ChatDetailsScreen() {
 
 function ChatDetails({ cid }: { cid: string }) {
   const theme = useTheme();
-  const client = useConnectedChatClient();
+  const { client } = useChatContext();
   const { width } = useWindowDimensions();
   const channel = useMemo(() => {
     const [type, id] = cid.split(':');
@@ -97,7 +98,7 @@ function ChatDetails({ cid }: { cid: string }) {
   const [selected, setSelected] = useState<Record<string, SharedResource>>({});
   const chatName = useChannelPreviewDisplayName(channel) || 'a CUNYConnect chat';
   const clubId = clubIdFromCid(cid);
-  const clubRole = useClubRole(clubId);
+  const clubRole = useClubRole(supabase, clubId);
 
   useEffect(() => {
     let live = true;
@@ -498,13 +499,13 @@ function ClubPanel({
   useFocusEffect(
     useCallback(() => {
       let live = true;
-      loadClubEvents(clubId)
+      loadClubEvents(supabase, clubId)
         .then((list) => live && setEvents(list))
         .catch(() => live && setEvents([]));
-      loadAnnouncements(clubId)
+      loadAnnouncements(supabase, clubId)
         .then((list) => live && setAnnouncements(list))
         .catch(() => live && setAnnouncements([]));
-      loadOfficers(clubId)
+      loadOfficers(supabase, clubId)
         .then((list) => live && setOfficers(list))
         .catch(() => live && setOfficers([]));
       return () => {
@@ -853,7 +854,7 @@ function ResourceRow({
  * If Stream's search is unavailable, it falls back to the history already loaded on this screen.
  */
 function useChatSearch(
-  client: ReturnType<typeof useConnectedChatClient>,
+  client: ReturnType<typeof useChatContext>['client'],
   cid: string,
   trimmed: string,
   history: MessageResponse[] | null,

@@ -1,5 +1,5 @@
 // A Section Chat's Resources for the Assistant (#15): its files, links, syllabus and course book.
-// These rules mirror collectShared in mobile/src/lib/chat-library.ts, so the Assistant finds what Students see under
+// These rules mirror collectShared in shared/src/chat-library.ts, so the Assistant finds what Students see under
 // Resources. It never returns what people wrote, only the Resources themselves.
 
 /** A message as Stream's REST API returns it. Custom fields such as course_syllabus sit beside the standard ones. */

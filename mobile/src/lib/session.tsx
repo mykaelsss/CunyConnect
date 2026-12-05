@@ -1,9 +1,13 @@
+import { hasPassword } from '@cuny-connect/shared/auth';
+import { errorMessage } from '@cuny-connect/shared/error-message';
+import {
+  clearPasswordResetPending,
+  isPasswordResetPending,
+  markPasswordResetPending,
+} from '@cuny-connect/shared/password-reset';
+import { getStudent, type Student } from '@cuny-connect/shared/students';
 import { createContext, use, useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 
-import { hasPassword } from './auth';
-import { errorMessage } from './error-message';
-import { clearPasswordResetPending, isPasswordResetPending, markPasswordResetPending } from './password-reset';
-import { getStudent, type Student } from './students';
 import { supabase } from './supabase';
 
 export type SessionState =
@@ -45,7 +49,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       return;
     }
     try {
-      const [student, hasChosenPassword] = await Promise.all([getStudent(id), hasPassword()]);
+      const [student, hasChosenPassword] = await Promise.all([getStudent(supabase, id), hasPassword(supabase)]);
       // Ignore a load that finished after the Student signed out or someone else signed in.
       if (studentId.current === id) {
         setState({ status: 'signedIn', student, passwordStep: passwordStepFor(id, hasChosenPassword) });

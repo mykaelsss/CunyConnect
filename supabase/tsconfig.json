@@ -10,9 +10,14 @@
     // Tests import server function modules, which Deno requires to name their .ts files.
     "allowImportingTsExtensions": true,
     // Deno's "npm:" imports resolve to the same packages in node_modules (see vitest.config.ts).
+    // npm workspaces hoist a package to the repository root unless another workspace needs a different version,
+    // so each path tries this workspace's node_modules first, then the root's.
     "paths": {
-      "npm:stream-chat@8": ["./node_modules/stream-chat"],
-      "npm:@supabase/supabase-js@2": ["./node_modules/@supabase/supabase-js/dist/index.d.mts"]
+      "npm:stream-chat@8": ["./node_modules/stream-chat", "../node_modules/stream-chat"],
+      "npm:@supabase/supabase-js@2": [
+        "./node_modules/@supabase/supabase-js/dist/index.d.mts",
+        "../node_modules/@supabase/supabase-js/dist/index.d.mts"
+      ]
     }
   },
   "include": ["tests/**/*.ts", "scripts/**/*.ts", "vitest.config.ts"]

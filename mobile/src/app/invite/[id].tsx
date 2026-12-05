@@ -1,3 +1,6 @@
+import { errorMessage } from '@cuny-connect/shared/error-message';
+import { inviteClassmate, loadInviteCandidates, type InviteCandidate } from '@cuny-connect/shared/events';
+import { profilePhotoUrl } from '@cuny-connect/shared/students';
 import { useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, StyleSheet, View } from 'react-native';
@@ -9,9 +12,7 @@ import { ThemedView } from '@/components/themed-view';
 import { Spacing } from '@/constants/theme';
 import { useAsyncData } from '@/hooks/use-async-data';
 import { useTheme } from '@/hooks/use-theme';
-import { errorMessage } from '@/lib/error-message';
-import { inviteClassmate, loadInviteCandidates, type InviteCandidate } from '@/lib/events';
-import { profilePhotoUrl } from '@/lib/students';
+import { supabase } from '@/lib/supabase';
 
 /**
  * Invite mutuals (Classmates from any of your Sections) to an event. Each person can only be invited once per event,
@@ -20,7 +21,7 @@ import { profilePhotoUrl } from '@/lib/students';
 export default function InviteScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const theme = useTheme();
-  const { state, reload } = useAsyncData(() => loadInviteCandidates(id), [id], 'Could not load your mutuals.');
+  const { state, reload } = useAsyncData(() => loadInviteCandidates(supabase, id), [id], 'Could not load your mutuals.');
   const [sent, setSent] = useState<Set<string>>(new Set());
   const [sending, setSending] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -29,7 +30,7 @@ export default function InviteScreen() {
     setSending(person.id);
     setError(null);
     try {
-      await inviteClassmate(id, person.id);
+      await inviteClassmate(supabase, id, person.id);
       setSent((previous) => new Set(previous).add(person.id));
     } catch (cause) {
       setError(errorMessage(cause, `Could not invite ${person.name}.`));
@@ -85,7 +86,7 @@ export default function InviteScreen() {
           const disabled = item.going || invited;
           return (
             <View style={styles.row}>
-              <ProfilePhoto uri={item.photo_path ? profilePhotoUrl(item.photo_path) : null} size={44} />
+              <ProfilePhoto uri={item.photo_path ? profilePhotoUrl(supabase, item.photo_path) : null} size={44} />
               <ThemedText style={styles.name} numberOfLines={1}>
                 {item.name}
               </ThemedText>

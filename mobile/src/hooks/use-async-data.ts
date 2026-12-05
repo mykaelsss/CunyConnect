@@ -1,6 +1,5 @@
+import { errorMessage } from '@cuny-connect/shared/error-message';
 import { useCallback, useEffect, useState, type DependencyList } from 'react';
-
-import { errorMessage } from '@/lib/error-message';
 
 export type AsyncData<T> =
   | { status: 'loading' }

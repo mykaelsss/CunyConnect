@@ -1,3 +1,8 @@
+import { errorMessage } from '@cuny-connect/shared/error-message';
+import { publishPost } from '@cuny-connect/shared/feed';
+import { isWebLink } from '@cuny-connect/shared/post-markdown';
+import { profilePhotoUrl, type PickedPhoto } from '@cuny-connect/shared/students';
+import { useCampuses } from '@cuny-connect/shared/use-campuses';
 import * as ImagePicker from 'expo-image-picker';
 import { router, Stack } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
@@ -24,13 +29,9 @@ import { ProfilePhoto } from '@/components/profile-photo';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { useTheme } from '@/hooks/use-theme';
-import { useCampuses } from '@/lib/campuses';
 import { confirmDestructive } from '@/lib/confirm';
-import { errorMessage } from '@/lib/error-message';
-import { publishPost } from '@/lib/feed';
-import { isWebLink } from '@/lib/post-markdown';
 import { useSignedInStudent } from '@/lib/session';
-import { profilePhotoUrl, type PickedPhoto } from '@/lib/students';
+import { supabase } from '@/lib/supabase';
 
 /** The link being added or changed in the toolbar: its address, the text to show for a new link, and any error. */
 type LinkDraft = { url: string; label: string; error: string | null };
@@ -46,7 +47,7 @@ export default function ComposePost() {
   const student = useSignedInStudent();
   const theme = useTheme();
   const insets = useSafeAreaInsets();
-  const { state: campuses } = useCampuses();
+  const { state: campuses } = useCampuses(supabase);
   const editor = useRef<EnrichedMarkdownTextInputInstance>(null);
   // The editor is uncontrolled: it reports the Post as Markdown (what's published) and as plain text (whether
   // anything has been written: formatting alone doesn't count).
@@ -125,7 +126,7 @@ export default function ComposePost() {
     setBusy(true);
     setError(null);
     try {
-      await publishPost(student, markdown, photo);
+      await publishPost(supabase, student, markdown, photo);
       router.back();
     } catch (cause) {
       setError(errorMessage(cause, 'Could not post. Check your connection and try again.'));
@@ -181,7 +182,7 @@ export default function ComposePost() {
           keyboardShouldPersistTaps="handled"
         >
           <View style={styles.byline}>
-            <ProfilePhoto uri={photoPath ? profilePhotoUrl(photoPath) : null} size={40} />
+            <ProfilePhoto uri={photoPath ? profilePhotoUrl(supabase, photoPath) : null} size={40} />
             <View style={styles.who}>
               <ThemedText type="smallBold" style={styles.name} numberOfLines={1}>
                 {name}

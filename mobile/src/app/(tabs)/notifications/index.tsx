@@ -1,3 +1,12 @@
+import { errorMessage } from '@cuny-connect/shared/error-message';
+import {
+  describeNotification,
+  loadNotifications,
+  markNotificationsRead,
+  type Notification,
+} from '@cuny-connect/shared/notifications';
+import { profilePhotoUrl } from '@cuny-connect/shared/students';
+import { postTimestamp } from '@cuny-connect/shared/timestamp';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, StyleSheet, View } from 'react-native';
@@ -8,10 +17,7 @@ import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { MaxContentWidth, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
-import { errorMessage } from '@/lib/error-message';
-import { describeNotification, loadNotifications, markNotificationsRead, type Notification } from '@/lib/notifications';
-import { profilePhotoUrl } from '@/lib/students';
-import { postTimestamp } from '@/lib/timestamp';
+import { supabase } from '@/lib/supabase';
 
 /**
  * The signed-in Student's notifications (#96), newest first: who commented on their Posts, replied to their comments,
@@ -27,11 +33,11 @@ export default function NotificationsScreen() {
     useCallback(() => {
       let live = true;
       setError(null);
-      loadNotifications()
+      loadNotifications(supabase)
         .then((loaded) => {
           if (!live) return;
           setNotifications(loaded);
-          if (loaded.some((item) => !item.read)) void markNotificationsRead().catch(() => {});
+          if (loaded.some((item) => !item.read)) void markNotificationsRead(supabase).catch(() => {});
         })
         .catch((cause) => live && setError(errorMessage(cause, 'Could not load your notifications.')));
       return () => {
@@ -87,7 +93,7 @@ export default function NotificationsScreen() {
                     styles.row,
                     { backgroundColor: pressed ? theme.backgroundSelected : backgroundColor },
                   ]}>
-                  <ProfilePhoto uri={item.actor.photoPath ? profilePhotoUrl(item.actor.photoPath) : null} size={44} />
+                  <ProfilePhoto uri={item.actor.photoPath ? profilePhotoUrl(supabase, item.actor.photoPath) : null} size={44} />
                   <View style={styles.rowText}>
                     <ThemedText>
                       <ThemedText style={styles.bold}>{name}</ThemedText>

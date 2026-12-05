@@ -1,16 +1,11 @@
+import { shouldAutoTranslate } from '@cuny-connect/shared/language-guess';
+import { type TranslationTarget } from '@cuny-connect/shared/translate';
 import { Pressable, StyleSheet, type StyleProp, type TextStyle, View } from 'react-native';
 
 import { PostBody } from '@/components/post-body';
 import { ThemedText } from '@/components/themed-text';
 import { TranslationBlock } from '@/components/translation-block';
-import { shouldAutoTranslate } from '@/lib/language-guess';
-import {
-  hideTranslation,
-  showTranslation,
-  useReaderLanguage,
-  useTranslation,
-  type TranslationTarget,
-} from '@/lib/translate';
+import { hideTranslation, showTranslation, useReaderLanguage, useTranslation } from '@/lib/translate';
 
 /**
  * The text of a Post or comment (#17). If it doesn't look like it's in the reader's language, its translation

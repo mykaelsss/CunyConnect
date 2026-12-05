@@ -1,3 +1,6 @@
+import { DEFAULT_CAMPUS_COLORS } from '@cuny-connect/shared/campus-colors';
+import { studentTypeLabel } from '@cuny-connect/shared/students';
+import { useCampuses } from '@cuny-connect/shared/use-campuses';
 import { router } from 'expo-router';
 import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -11,10 +14,8 @@ import { MaxContentWidth, Spacing } from '@/constants/theme';
 import { useHomebase } from '@/hooks/use-homebase';
 import { usePosts } from '@/hooks/use-posts';
 import { useTheme } from '@/hooks/use-theme';
-import { DEFAULT_CAMPUS_COLORS } from '@/lib/campus-colors';
-import { useCampuses } from '@/lib/campuses';
 import { useSignedInStudent } from '@/lib/session';
-import { studentTypeLabel } from '@/lib/students';
+import { supabase } from '@/lib/supabase';
 
 /**
  * The signed-in Student's homebase: their ID card in their Home Campus's colors, the events they're going to,
@@ -35,7 +36,7 @@ export default function ProfileScreen() {
     removePost,
   } = usePosts({ authorId: student?.id, fallbackError: 'Could not load your Posts.' });
   const homebase = useHomebase(student?.id);
-  const { state: campuses } = useCampuses();
+  const { state: campuses } = useCampuses(supabase);
   const profile = student?.profile;
   if (!student || !profile) {
     return null;

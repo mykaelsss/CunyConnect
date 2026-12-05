@@ -1,3 +1,13 @@
+import {
+  matchesFilter,
+  myEventsFilters,
+  openInviteCount,
+  recentlyViewed,
+  trending,
+  type EventSummary,
+  type MyEventsFilter,
+} from '@cuny-connect/shared/events';
+import { useCampuses } from '@cuny-connect/shared/use-campuses';
 import { router } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
 import { useMemo, useState } from 'react';
@@ -11,16 +21,7 @@ import { ThemedView } from '@/components/themed-view';
 import { Fonts, Spacing } from '@/constants/theme';
 import { useEvents } from '@/hooks/use-events';
 import { useTheme } from '@/hooks/use-theme';
-import { useCampuses } from '@/lib/campuses';
-import {
-  matchesFilter,
-  myEventsFilters,
-  openInviteCount,
-  recentlyViewed,
-  trending,
-  type EventSummary,
-  type MyEventsFilter,
-} from '@/lib/events';
+import { supabase } from '@/lib/supabase';
 
 const BIG_CARD = 220;
 const SMALL_CARD = 132;
@@ -31,7 +32,7 @@ const SMALL_CARD = 132;
  */
 export default function Events() {
   const theme = useTheme();
-  const { state: campuses } = useCampuses();
+  const { state: campuses } = useCampuses(supabase);
   const { student, events, busy, refreshing, error, reload, toggleInterested } = useEvents();
   const [filter, setFilter] = useState<MyEventsFilter>('all');
 

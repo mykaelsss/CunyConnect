@@ -1,3 +1,6 @@
+import { sendCode, signInWithPassword } from '@cuny-connect/shared/auth';
+import { campusButtonColors } from '@cuny-connect/shared/campus-colors';
+import { errorMessage } from '@cuny-connect/shared/error-message';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useRef, useState, type ComponentRef } from 'react';
 import { StyleSheet, View, type TextInput } from 'react-native';
@@ -6,9 +9,7 @@ import { AuthScreen } from '@/components/auth-screen';
 import { Button } from '@/components/button';
 import { EmailField } from '@/components/email-field';
 import { PasswordField } from '@/components/password-field';
-import { sendCode, signInWithPassword } from '@/lib/auth';
-import { campusButtonColors } from '@/lib/campus-colors';
-import { errorMessage } from '@/lib/error-message';
+import { supabase } from '@/lib/supabase';
 
 /**
  * A returning Student signs in with their CUNY email and password,
@@ -37,7 +38,7 @@ export default function SignIn() {
     setBusy('password');
     try {
       // On success the session takes the Student into the app, so there is nowhere to navigate.
-      await signInWithPassword(email, password);
+      await signInWithPassword(supabase, email, password);
     } catch (cause) {
       setError(errorMessage(cause, 'Could not sign you in.'));
       submitting.current = false;
@@ -53,7 +54,7 @@ export default function SignIn() {
     setError(null);
     setBusy('code');
     try {
-      await sendCode({ purpose: 'signIn', email });
+      await sendCode(supabase, { purpose: 'signIn', email });
       router.push({ pathname: '/verify', params: { purpose: 'signIn', email: email.trim() } });
     } catch (cause) {
       setError(errorMessage(cause, 'Could not send your code.'));

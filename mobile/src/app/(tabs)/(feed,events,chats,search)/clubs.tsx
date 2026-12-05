@@ -1,3 +1,16 @@
+import {
+  clubChatCid,
+  getClubChoices,
+  getClubDirectory,
+  getClubRecommendations,
+  requestToJoinClub,
+  withdrawJoinRequest,
+  setClubStar,
+  type ClubChoices,
+  type ClubRecommendation,
+} from '@cuny-connect/shared/clubs';
+import { errorMessage } from '@cuny-connect/shared/error-message';
+import { formatMeeting, instructionModeLabels } from '@cuny-connect/shared/sections';
 import { Link, router, useLocalSearchParams } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
 import { useEffect, useRef, useState, type ComponentProps, type ComponentRef } from 'react';
@@ -9,23 +22,10 @@ import { TextField } from '@/components/text-field';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Fonts, MaxContentWidth, Spacing } from '@/constants/theme';
-import { useTheme } from '@/hooks/use-theme';
-import {
-  clubChatCid,
-  getClubChoices,
-  getClubDirectory,
-  getClubRecommendations,
-  requestToJoinClub,
-  withdrawJoinRequest,
-  setClubStar,
-  type ClubChoices,
-  type ClubRecommendation,
-} from '@/lib/clubs';
-import { errorMessage } from '@/lib/error-message';
-import { formatMeeting, instructionModeLabels } from '@/lib/sections';
-
 import { useAsyncData } from '@/hooks/use-async-data';
+import { useTheme } from '@/hooks/use-theme';
 import { useSignedInStudent } from '@/lib/session';
+import { supabase } from '@/lib/supabase';
 
 const questions = [
   'What topics or hobbies excite you?',
@@ -77,7 +77,7 @@ function useClubChoices(studentId: string | null): ClubActions {
   useEffect(() => {
     if (!studentId) return;
     let cancelled = false;
-    getClubChoices(studentId).then(
+    getClubChoices(supabase, studentId).then(
       (next) => {
         if (!cancelled) setChoices(next);
       },
@@ -93,21 +93,21 @@ function useClubChoices(studentId: string | null): ClubActions {
     const on = !choices.starred.has(clubId);
     const change = toggled('starred', clubId);
     setChoices(change);
-    setClubStar(clubId, studentId, on).catch(() => setChoices(change));
+    setClubStar(supabase, clubId, studentId, on).catch(() => setChoices(change));
   }
 
   function requestToJoin(clubId: string) {
     if (!studentId || choices.joined.has(clubId) || choices.pending.has(clubId)) return;
     const change = toggled('pending', clubId);
     setChoices(change);
-    requestToJoinClub(clubId).catch(() => setChoices(change));
+    requestToJoinClub(supabase, clubId).catch(() => setChoices(change));
   }
 
   function withdraw(clubId: string) {
     if (!studentId || !choices.pending.has(clubId)) return;
     const change = toggled('pending', clubId);
     setChoices(change);
-    withdrawJoinRequest(clubId, studentId).catch(() => setChoices(change));
+    withdrawJoinRequest(supabase, clubId, studentId).catch(() => setChoices(change));
   }
 
   return { choices, toggleStar, requestToJoin, withdraw };
@@ -133,7 +133,7 @@ function ClubDirectory({
   onQuiz: () => void;
 }) {
   const { state, reload } = useAsyncData(
-    () => getClubDirectory(campusId),
+    () => getClubDirectory(supabase, campusId),
     [campusId],
     'Could not load clubs.',
   );
@@ -290,7 +290,7 @@ function ClubQuiz({ actions, onBack }: { actions: ClubActions; onBack: () => voi
     setBusy(true);
     setError(null);
     try {
-      setRecommendations(await getClubRecommendations(answers));
+      setRecommendations(await getClubRecommendations(supabase, answers));
       setExpandedId(null);
       scroll.current?.scrollTo({ y: 0, animated: false });
     } catch (cause) {

@@ -1,3 +1,4 @@
+import { isPastClubEvent, loadClubEvents, type ClubEvent } from '@cuny-connect/shared/club-tools';
 import { useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { ActivityIndicator, SectionList, StyleSheet } from 'react-native';
@@ -6,7 +7,7 @@ import { ClubEventRow } from '@/components/club-rows';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Spacing } from '@/constants/theme';
-import { isPastClubEvent, loadClubEvents, type ClubEvent } from '@/lib/club-tools';
+import { supabase } from '@/lib/supabase';
 
 /**
  * Every event of a Club: Upcoming, then Past. Tap one for the Events tab's event screen; Back returns to this list.
@@ -17,7 +18,7 @@ export default function ClubEventsScreen() {
   const [events, setEvents] = useState<ClubEvent[] | null>(null);
   useFocusEffect(
     useCallback(() => {
-      loadClubEvents(clubId)
+      loadClubEvents(supabase, clubId)
         .then(setEvents)
         .catch(() => setEvents([]));
     }, [clubId]),
