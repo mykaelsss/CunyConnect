@@ -52,7 +52,11 @@ _Avoid_: Peer, coursemate
 
 **Schedule**:
 The set of Sections a Student is enrolled in for one Term, including their meeting times.
-_Avoid_: Timetable, class list
+_Avoid_: Timetable, class list, calendar
+
+**Schedule Import**:
+Filling a **Student**'s **Schedule** from a photo or screenshot of it, which proposes **Sections** on their **Home Campus** that the Student confirms before any are added; it only ever adds.
+_Avoid_: Calendar scan, auto-enroll
 
 ### Social
 

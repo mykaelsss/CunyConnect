@@ -38,7 +38,7 @@
         "expo-image-picker",
         {
           "photosPermission": "CUNY Connect uses your photos so you can choose a profile photo, attach a photo to a Post, or send photos in a chat.",
-          "cameraPermission": false,
+          "cameraPermission": "CUNY Connect uses your camera so you can take a photo of your class schedule and add its Sections.",
           "microphonePermission": false
         }
       ],

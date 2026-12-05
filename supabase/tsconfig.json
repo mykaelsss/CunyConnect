@@ -11,7 +11,8 @@
     "allowImportingTsExtensions": true,
     // Deno's "npm:" imports resolve to the same packages in node_modules (see vitest.config.ts).
     "paths": {
-      "npm:stream-chat@8": ["./node_modules/stream-chat"]
+      "npm:stream-chat@8": ["./node_modules/stream-chat"],
+      "npm:@supabase/supabase-js@2": ["./node_modules/@supabase/supabase-js/dist/index.d.mts"]
     }
   },
   "include": ["tests/**/*.ts", "scripts/**/*.ts", "vitest.config.ts"]

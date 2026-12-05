@@ -41,13 +41,23 @@ export default function MySectionsTab() {
   if (!student) {
     return null;
   }
+  const noSectionsYet = state.status === 'loaded' && state.data.length === 0;
 
   return (
     <ThemedView style={styles.screen}>
       <SafeAreaView style={styles.screen} edges={['bottom']}>
         <ScrollView contentInsetAdjustmentBehavior="automatic" contentContainerStyle={styles.content}>
           <ThemedText type="subtitle">My Sections</ThemedText>
-          <Button label="Add a Section" onPress={() => router.push('/add-section')} />
+          <View style={styles.group}>
+            {addButtons(noSectionsYet).map(({ label, href }, index) => (
+              <Button
+                key={href}
+                label={label}
+                variant={index === 0 ? 'primary' : 'secondary'}
+                onPress={() => router.push(href)}
+              />
+            ))}
+          </View>
 
           {state.status === 'loading' && <ActivityIndicator />}
           {state.status === 'error' && (
@@ -60,7 +70,8 @@ export default function MySectionsTab() {
           )}
           {state.status === 'loaded' && state.data.length === 0 && (
             <ThemedText themeColor="textSecondary">
-              Add the Sections you are enrolled in for this Term or next, to meet your Classmates.
+              Add the Sections you are enrolled in for this Term or next, to meet your Classmates. Import them all
+              at once from a photo of your CUNYfirst schedule, or add them one by one.
             </ThemedText>
           )}
           {state.status === 'loaded' && <TermTabs sections={state.data} />}
@@ -76,6 +87,18 @@ const tabLabels: Record<TermTab['when'], string> = { past: '', current: ' · Now
  * One chip per Term, like the Events page's categories: past Terms to the left, next Term to the right.
  * It opens on the current Term, scrolled into view.
  */
+/**
+ * The two ways to add Sections, the main one first. With no Sections yet, importing a whole Schedule
+ * from one photo is the quickest start.
+ */
+function addButtons(noSectionsYet: boolean) {
+  const buttons = [
+    { label: 'Add a Section', href: '/add-section' },
+    { label: 'Import from a photo', href: '/import-schedule' },
+  ] as const;
+  return noSectionsYet ? [...buttons].reverse() : buttons;
+}
+
 function TermTabs({ sections }: { sections: MySection[] }) {
   const theme = useTheme();
   const { tabs, openIndex } = termTabs(sections);

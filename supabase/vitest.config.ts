@@ -6,6 +6,7 @@ export default defineConfig({
       // Server functions run on Deno, which imports npm packages as "npm:name@version".
       // Node doesn't understand that prefix, so point it at the same package in node_modules.
       'npm:stream-chat@8': 'stream-chat',
+      'npm:@supabase/supabase-js@2': '@supabase/supabase-js',
     },
   },
   test: {
