@@ -27,7 +27,7 @@ import { useSignedInStudent } from '@/lib/session';
 import { stageShare } from '@/lib/share';
 import { profilePhotoUrl } from '@/lib/students';
 
-/** One event: its poster and details, who's going, and buttons to go, star it, and invite mutuals. */
+/** One event: its poster and details, who's going, and buttons to go, star it, and share it. */
 export default function EventScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const student = useSignedInStudent();
@@ -145,7 +145,8 @@ export default function EventScreen() {
             <Detail icon={{ ios: 'calendar', android: 'calendar_today', web: 'calendar_today' }} text={whenLabel(event.startsAt)} />
             <Detail
               icon={{ ios: 'mappin.and.ellipse', android: 'location_on', web: 'location_on' }}
-              text={`${event.location} · ${event.campusShortCode}${event.address ? `\n${event.address}` : ''}`}
+              text={`${event.location} · ${event.campusShortCode}`}
+              link={event.address ? { text: event.address, onPress: () => openDirections(event.address!) } : undefined}
             />
             <Detail
               icon={{ ios: 'globe', android: 'public', web: 'public' }}
@@ -176,14 +177,6 @@ export default function EventScreen() {
                 />
               </Pressable>
             </View>
-            {event.address && (
-              <Button label="Directions" variant="secondary" onPress={() => openDirections(event.address!)} />
-            )}
-            <Button
-              label="Invite mutuals"
-              variant="secondary"
-              onPress={() => router.push({ pathname: '/invite/[id]', params: { id: event.id } })}
-            />
             {error && (
               <ThemedText themeColor="danger" accessibilityRole="alert">
                 {error}
@@ -225,12 +218,33 @@ export default function EventScreen() {
   );
 }
 
-function Detail({ icon, text }: { icon: { ios: string; android: string; web: string }; text: string }) {
+/** One line of the event's details. With a link, a tappable line under it, such as the address that opens Maps. */
+function Detail({
+  icon,
+  text,
+  link,
+}: {
+  icon: { ios: string; android: string; web: string };
+  text: string;
+  link?: { text: string; onPress: () => void };
+}) {
   const theme = useTheme();
   return (
     <View style={styles.detail}>
       <SymbolView name={icon as React.ComponentProps<typeof SymbolView>['name']} size={18} tintColor={theme.textSecondary} />
-      <ThemedText style={styles.flex}>{text}</ThemedText>
+      <View style={styles.flex}>
+        <ThemedText>{text}</ThemedText>
+        {link && (
+          <ThemedText
+            accessibilityRole="link"
+            accessibilityHint="Opens directions in Maps"
+            themeColor="accent"
+            style={styles.link}
+            onPress={link.onPress}>
+            {link.text}
+          </ThemedText>
+        )}
+      </View>
     </View>
   );
 }
@@ -241,6 +255,7 @@ const styles = StyleSheet.create({
   gap: { gap: Spacing.two },
   flex: { flex: 1 },
   title: { fontSize: 28, lineHeight: 34 },
+  link: { textDecorationLine: 'underline' },
   iconButton: { width: 52, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
   // Floats on the poster's top-right corner, on a dark disc so the star reads on any poster.
   posterStar: {
