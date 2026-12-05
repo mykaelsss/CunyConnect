@@ -1,6 +1,6 @@
 import { Link, router } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
-import { useEffect, useRef, useState, type ComponentRef } from 'react';
+import { useEffect, useRef, useState, type ComponentProps, type ComponentRef } from 'react';
 import { FlatList, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -379,23 +379,6 @@ function ClubCard({
       >
         <View style={styles.row}>
           <ThemedText style={styles.name}>{club.name}</ThemedText>
-          {joined && (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={`Go to the ${club.name} chat`}
-              onPress={openChat}
-              hitSlop={8}
-              style={({ pressed }) => [styles.pill, { borderColor: theme.accent, opacity: pressed ? 0.6 : 1 }]}>
-              <SymbolView
-                name={{ ios: 'bubble.left.and.bubble.right', android: 'forum', web: 'forum' }}
-                size={16}
-                tintColor={theme.accent}
-              />
-              <ThemedText type="smallBold" themeColor="accent">
-                Chat
-              </ThemedText>
-            </Pressable>
-          )}
           {showStar && (
             <Pressable
               accessibilityRole="button"
@@ -420,7 +403,7 @@ function ClubCard({
             {officerTitle ?? 'Member'}
           </ThemedText>
         )}
-        {pending && <PendingApproval />}
+        {pending && <ClubPill label="Pending approval" color="pending" />}
         {club.reason && <ThemedText>{club.reason}</ThemedText>}
       </Pressable>
       {expanded ? (
@@ -439,9 +422,19 @@ function ClubCard({
             </ThemedText>
           ))}
           {joined ? (
-            <Button label="Open Club Chat" onPress={openChat} />
+            <ClubPill
+              label="Open Club Chat"
+              color="accent"
+              icon={{ ios: 'bubble.left.and.bubble.right', android: 'forum', web: 'forum' }}
+              onPress={openChat}
+            />
           ) : pending ? null : (
-            <Button label="Request to join" onPress={() => actions.requestToJoin(club.id)} />
+            <ClubPill
+              label="Request to join"
+              color="accent"
+              icon={{ ios: 'plus', android: 'add', web: 'add' }}
+              onPress={() => actions.requestToJoin(club.id)}
+            />
           )}
           <Link href={club.directoryUrl as `https://${string}`} asChild>
             <ThemedText type="smallBold" themeColor="accent">
@@ -454,15 +447,39 @@ function ClubCard({
   );
 }
 
-/** The orange status a Club shows after its Request to join is sent, until an Officer approves it. */
-function PendingApproval() {
+/**
+ * A small outlined pill: Club actions (Open Club Chat, Request to join) and the orange Pending approval status
+ * share this one look. With onPress it is a button; without, a plain label.
+ */
+function ClubPill({
+  label,
+  color,
+  icon,
+  onPress,
+}: {
+  label: string;
+  color: 'accent' | 'pending';
+  icon?: ComponentProps<typeof SymbolView>['name'];
+  onPress?: () => void;
+}) {
   const theme = useTheme();
-  return (
-    <View style={[styles.pill, styles.pending, { borderColor: theme.pending }]}>
-      <ThemedText type="smallBold" themeColor="pending">
-        Pending approval
+  const content = (
+    <>
+      {icon && <SymbolView name={icon} size={14} tintColor={theme[color]} />}
+      <ThemedText type="smallBold" themeColor={color}>
+        {label}
       </ThemedText>
-    </View>
+    </>
+  );
+  if (!onPress) return <View style={[styles.pill, { borderColor: theme[color] }]}>{content}</View>;
+  return (
+    <Pressable
+      accessibilityRole="button"
+      onPress={onPress}
+      hitSlop={8}
+      style={({ pressed }) => [styles.pill, { borderColor: theme[color], opacity: pressed ? 0.6 : 1 }]}>
+      {content}
+    </Pressable>
   );
 }
 
@@ -494,8 +511,8 @@ const styles = StyleSheet.create({
     borderRadius: 999,
     paddingVertical: Spacing.one,
     paddingHorizontal: Spacing.two,
+    alignSelf: 'flex-start',
   },
-  pending: { alignSelf: 'flex-start' },
   quizLink: { minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start' },
   row: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three },
   name: { flex: 1, fontSize: 19, lineHeight: 25, fontWeight: '600' },
