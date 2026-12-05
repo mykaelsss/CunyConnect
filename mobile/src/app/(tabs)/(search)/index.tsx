@@ -1,10 +1,11 @@
 import { router, Stack, useFocusEffect, type Href } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
-import { useCallback, useEffect, useRef, useState, type ComponentProps, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ComponentProps, type ReactNode } from 'react';
 import { ActivityIndicator, Image, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import type { SearchBarCommands } from 'react-native-screens';
 
 import { ChoiceChip } from '@/components/choice-chip';
+import { postTimestamp } from '@/components/feed-post';
 import { ProfilePhoto } from '@/components/profile-photo';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
@@ -35,7 +36,8 @@ const PREVIEW = 3;
 const DEBOUNCE_MS = 250;
 
 /** Results for one search; `query` says which, so results for an older query can be shown as stale. */
-type Found = SearchResults & { communities: FoundCommunity[]; query: string };
+type Found = SearchResults & { communities: FoundCommunity[] };
+type Searched = SearchResults & { query: string };
 
 /**
  * The Search tab (#89): one field that finds Students, Events, Posts, Clubs and Courses on the Student's Home Campus
@@ -47,7 +49,7 @@ export default function SearchTab() {
   const searchBar = useRef<SearchBarCommands>(null);
   const [query, setQuery] = useState('');
   const [kind, setKind] = useState<SearchKind | null>(null);
-  const [found, setFound] = useState<Found | null>(null);
+  const [searched, setSearched] = useState<Searched | null>(null);
   const [error, setError] = useState<{ query: string; message: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [recent, setRecent] = useState<string[]>(recentSearches);
@@ -65,7 +67,7 @@ export default function SearchTab() {
       try {
         const results = await searchEverything(text);
         if (request !== latest.current) return;
-        setFound({ ...results, communities: matchCommunities(communities, text), query: text });
+        setSearched({ ...results, query: text });
       } catch (cause) {
         if (request !== latest.current) return;
         setError({ query: text, message: errorMessage(cause, 'Search didn’t work. Check your connection and try again.') });
@@ -73,7 +75,7 @@ export default function SearchTab() {
         if (request === latest.current) setBusy(false);
       }
     },
-    [communities],
+    [],
   );
 
   useEffect(() => {
@@ -85,6 +87,14 @@ export default function SearchTab() {
     const timer = setTimeout(() => void run(term), DEBOUNCE_MS);
     return () => clearTimeout(timer);
   }, [term, run]);
+
+  // The Student's own chats are matched here on the phone, as they type, whatever the database search does.
+  const myCommunities = useMemo(() => matchCommunities(communities, term), [communities, term]);
+  const empty: SearchResults = { students: [], events: [], posts: [], clubs: [], courses: [] };
+  const found: Found | null =
+    searched || myCommunities.length
+      ? { ...(searched?.query === term ? searched : (searched ?? empty)), communities: myCommunities }
+      : null;
 
   /** Opens a result, remembering what was searched for. */
   const open = useCallback(
@@ -151,22 +161,24 @@ export default function SearchTab() {
                 />
               ))}
             </ScrollView>
-            {error?.query === term ? (
+            {error?.query === term && (
               <View style={styles.message}>
                 <ThemedText accessibilityRole="alert">{error.message}</ThemedText>
-                <Pressable accessibilityRole="button" onPress={() => void run(term)} hitSlop={8}>
+                <Pressable accessibilityRole="button" onPress={() => void run(term)} style={styles.headerLink}>
                   <ThemedText type="smallBold" themeColor="accent">
                     Try again
                   </ThemedText>
                 </Pressable>
               </View>
-            ) : !found ? (
-              <ActivityIndicator style={styles.message} accessibilityLabel="Searching" />
+            )}
+            {!found ? (
+              error?.query !== term && <ActivityIndicator style={styles.message} accessibilityLabel="Searching" />
             ) : (
               <Results
                 found={found}
+                query={term}
                 kind={kind}
-                stale={busy || found.query !== term}
+                stale={busy || searched?.query !== term}
                 onSeeAll={setKind}
                 open={open}
               />
@@ -270,12 +282,14 @@ function RecentSearches({
 
 function Results({
   found,
+  query,
   kind,
   stale,
   onSeeAll,
   open,
 }: {
   found: Found;
+  query: string;
   kind: SearchKind | null;
   /** True while a newer search is on its way: the older results stay, faded. */
   stale: boolean;
@@ -288,7 +302,7 @@ function Results({
     return (
       <View style={styles.message} accessibilityLiveRegion="polite">
         <ThemedText>
-          Nothing{kind ? ` in ${SEARCH_KINDS.find((item) => item.kind === kind)!.label}` : ''} matches “{found.query}”.
+          Nothing{kind ? ` in ${SEARCH_KINDS.find((item) => item.kind === kind)!.label}` : ''} matches “{query}”.
         </ThemedText>
         <ThemedText type="small" themeColor="textSecondary">
           Try fewer or different words, or part of a name.
@@ -359,6 +373,7 @@ function renderRows(kind: SearchKind, items: Found[SearchKind], open: (href: Hre
           label={`Post by ${post.author_name ?? 'a Student'}`}
           lead={<ProfilePhoto uri={post.author_photo_path ? profilePhotoUrl(post.author_photo_path) : null} size={40} />}
           title={post.author_name ?? 'Student'}
+          aside={postTimestamp(post.created_at)}
           detail={postPlainText(post.body)}
           detailLines={2}
           onPress={() => open({ pathname: '/post/[id]', params: { id: post.id } })}
@@ -417,6 +432,7 @@ function ResultRow({
   label,
   lead,
   title,
+  aside,
   detail,
   detailLines = 1,
   onPress,
@@ -424,6 +440,8 @@ function ResultRow({
   label: string;
   lead: ReactNode;
   title: string;
+  /** A short note at the end of the title line, such as when a Post was written. */
+  aside?: string;
   detail: string;
   detailLines?: number;
   onPress: () => void;
@@ -432,14 +450,21 @@ function ResultRow({
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`${label}. ${detail}`}
+      accessibilityLabel={`${label}${aside ? `, ${aside}` : ''}. ${detail}`}
       onPress={onPress}
       style={({ pressed }) => [styles.row, styles.rowMain, { borderBottomColor: theme.backgroundSelected }, pressed && styles.pressed]}>
       {lead}
       <View style={styles.flex}>
-        <ThemedText type="smallBold" numberOfLines={1} style={styles.rowTitle}>
-          {title}
-        </ThemedText>
+        <View style={styles.titleLine}>
+          <ThemedText type="smallBold" numberOfLines={1} style={[styles.rowTitle, styles.flex]}>
+            {title}
+          </ThemedText>
+          {!!aside && (
+            <ThemedText type="small" themeColor="textSecondary">
+              {aside}
+            </ThemedText>
+          )}
+        </View>
         {!!detail && (
           <ThemedText type="small" themeColor="textSecondary" numberOfLines={detailLines}>
             {detail}
@@ -501,6 +526,7 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', borderBottomWidth: StyleSheet.hairlineWidth },
   rowMain: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: Spacing.three, minHeight: 60, paddingVertical: Spacing.two },
   rowTitle: { fontSize: 16 },
+  titleLine: { flexDirection: 'row', alignItems: 'baseline', gap: Spacing.two },
   flex: { flex: 1 },
   remove: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   lead: { width: 40, height: 40, borderRadius: 10 },

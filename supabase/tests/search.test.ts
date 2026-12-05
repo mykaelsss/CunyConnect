@@ -70,7 +70,8 @@ describe('Search', () => {
 
     const results = await search(searcher, word.toLowerCase());
 
-    expect(results.students.map((student) => student.id).sort()).toEqual([byName.id, byMajor.id].sort());
+    // By name: "Ada …" before "Grace Hopper".
+    expect(results.students.map((student) => student.id)).toEqual([byName.id, byMajor.id]);
   });
 
   it('finds Events on the Home Campus and CUNY-wide ones that are not over, soonest first', async () => {
@@ -79,10 +80,10 @@ describe('Search', () => {
     const byPlace = await hostEvent('HTR', { title: 'Open mic', location: `${word} Hall`, starts: 2 });
     const byHost = await hostEvent('HTR', { title: 'Mixer', host_label: `${word} Club`, starts: 5 });
     const cunyWide = await hostEvent('BMCC', { title: `CUNY ${word}`, scope: 'cuny', starts: 24 });
-    const stillOn = await hostEvent('HTR', { title: `Ongoing ${word}`, starts: -1 }); // no end: on for 3 hours
+    const stillOn = await hostEvent('HTR', { title: `Ongoing ${word}`, starts: -4 }); // no end: on for 6 hours
     await hostEvent('BMCC', { title: `BMCC-only ${word}`, starts: 3 });
     await hostEvent('HTR', { title: `Over ${word}`, starts: -5, ends: -4 });
-    await hostEvent('HTR', { title: `Long over ${word}`, starts: -10 });
+    await hostEvent('HTR', { title: `Long over ${word}`, starts: -7 }); // no end, started over 6 hours ago
     const { client: searcher } = await signUpNewStudent();
 
     const results = await search(searcher, word);
@@ -188,5 +189,23 @@ describe('Search', () => {
     const { error } = await signedOutClient().rpc('search_everything', { query: 'Student' });
 
     expect(error).not.toBeNull();
+  });
+
+  it('matches "%" and "_" literally, and gives at most 20 of a type', async () => {
+    const word = unique('Pct');
+    const admin = serviceRoleClient();
+    const htr = await campusId('HTR');
+    const { error } = await admin.from('posts').insert(
+      Array.from({ length: 22 }, (_, i) => ({
+        author_id: SEEDED_STUDENT_ID,
+        campus_id: htr,
+        body: `${word} ${i === 0 ? 'save 50% today' : `deal ${i}`}`,
+      })),
+    );
+    expect(error).toBeNull();
+    const { client: searcher } = await signUpNewStudent();
+
+    expect((await search(searcher, `${word} save 50%`)).posts.map((post) => post.body)).toEqual([`${word} save 50% today`]);
+    expect((await search(searcher, word)).posts).toHaveLength(20);
   });
 });

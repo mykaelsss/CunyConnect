@@ -52,6 +52,7 @@ export default function PostScreen() {
             onDelete={() => router.back()}
             draft={draft}
             setDraft={setDraft}
+            commentsOpen
           />
         )}
       </ScrollView>

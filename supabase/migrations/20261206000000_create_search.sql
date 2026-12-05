@@ -1,6 +1,8 @@
 -- Search (#89): the Search tab finds Students, Events, Posts, Clubs and Courses from one field, in one call.
 -- Like a Rails scope that always adds `where(campus_id: current_student.home_campus_id)`: the Home Campus comes from
 -- the caller's session, never from the request, so search shows exactly what browsing shows.
+-- The app has no blocking yet. When it does, this must leave out Students who blocked the caller or whom the caller
+-- blocked, along with their Posts and the Events they host, so search can't get around a block.
 
 create function public.search_everything(query text)
 returns jsonb
@@ -37,8 +39,8 @@ as $$
         limit 20
       ) as found
     ), '[]'::jsonb),
-    -- Events of the Home Campus and CUNY-wide ones, while not over: an Event with no end counts as on for three
-    -- hours after it starts, as on the Events tab.
+    -- Events of the Home Campus and CUNY-wide ones, while not over: an Event with no end counts as on for six
+    -- hours after it starts, the same cut-off as list_events on the Events tab.
     'events', coalesce((
       select jsonb_agg(found order by found.starts_at)
       from (
@@ -48,7 +50,7 @@ as $$
           join public.students as host on host.id = events.host_id,
           me, q
         where (events.campus_id = me.home_campus_id or events.scope = 'cuny')
-          and coalesce(events.ends_at, events.starts_at + interval '3 hours') >= now()
+          and coalesce(events.ends_at, events.starts_at + interval '6 hours') > now()
           and (events.title ilike q.pattern or events.description ilike q.pattern or events.location ilike q.pattern
             or events.host_label ilike q.pattern or host.name ilike q.pattern)
         order by events.starts_at
