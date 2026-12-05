@@ -1,4 +1,4 @@
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
@@ -32,8 +32,14 @@ const SEARCH_DELAY_MS = 250;
  */
 export default function AddSection() {
   const student = useSignedInStudent();
+  // Opened from a Course in Search (#89), it starts on that Course's Sections.
+  const params = useLocalSearchParams<{ courseId?: string; subject?: string; number?: string; title?: string }>();
   const [termId, setTermId] = useState<string | null>(null);
-  const [course, setCourse] = useState<Course | null>(null);
+  const [course, setCourse] = useState<Course | null>(() =>
+    params.courseId && params.subject && params.number && params.title
+      ? { id: params.courseId, subject: params.subject, number: params.number, title: params.title }
+      : null,
+  );
 
   const { state: terms } = useAsyncData(listTerms, [], 'Could not load the Terms.');
   // Start on the current Term, the first in calendar order.

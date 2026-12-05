@@ -5,8 +5,8 @@ export const unstable_settings = {
 };
 
 /**
- * One Stack, shared into each tab group (feed, events, chats) via the
- * (feed,events,chats) array segment. The tab root is `index`; the sidebar
+ * One Stack, shared into each tab group (feed, events, chats, search) via the
+ * (feed,events,chats,search) array segment. The tab root is `index`; the sidebar
  * screens below are pushed onto whichever tab is active, so the native tab
  * bar stays visible and Back returns to the tab the Student came from (#55).
  */

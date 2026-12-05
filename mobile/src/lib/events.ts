@@ -9,6 +9,11 @@ import { supabase } from './supabase';
 
 const posters = supabase.storage.from('event-posters');
 
+/** The public address of an Event's poster, from its path in the event-posters bucket. */
+export function posterUrl(path: string): string {
+  return posters.getPublicUrl(path).data.publicUrl;
+}
+
 /** A Classmate going to an event, as shown on its card. */
 export type Mutual = { id: string; name: string | null; photo_path: string | null };
 
@@ -82,7 +87,7 @@ function toSummary(row: EventRow): EventSummary {
     hostName: row.host_name,
     campusId: row.campus_id,
     campusShortCode: row.campus_short_code,
-    posterUrl: row.poster_path ? posters.getPublicUrl(row.poster_path).data.publicUrl : null,
+    posterUrl: row.poster_path ? posterUrl(row.poster_path) : null,
     goingCount: row.going_count,
     interestedCount: row.interested_count,
     going: row.going,

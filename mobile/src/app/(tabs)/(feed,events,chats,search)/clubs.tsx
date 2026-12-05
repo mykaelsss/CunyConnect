@@ -1,4 +1,4 @@
-import { Link, router } from 'expo-router';
+import { Link, router, useLocalSearchParams } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
 import { useEffect, useRef, useState, type ComponentProps, type ComponentRef } from 'react';
 import { Alert, FlatList, Pressable, ScrollView, StyleSheet, View } from 'react-native';
@@ -136,9 +136,11 @@ function ClubDirectory({
     [campusId],
     'Could not load clubs.',
   );
-  const [query, setQuery] = useState('');
-  const [expandedId, setExpandedId] = useState<string | null>(null);
-  const [tab, setTab] = useState<ClubTab | null>(null);
+  // Opened from a Club in Search (#89): Discover, narrowed to that Club, with its card open.
+  const { clubId, clubName } = useLocalSearchParams<{ clubId?: string; clubName?: string }>();
+  const [query, setQuery] = useState(clubName ?? '');
+  const [expandedId, setExpandedId] = useState<string | null>(clubId ?? null);
+  const [tab, setTab] = useState<ClubTab | null>(clubId ? 'discover' : null);
   // Open on My Clubs, or on Discover while the Student hasn't joined any Club yet.
   useEffect(() => {
     if (actions.loaded && tab === null) setTab(actions.choices.joined.size ? 'mine' : 'discover');
