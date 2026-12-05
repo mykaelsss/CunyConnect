@@ -317,9 +317,18 @@ function ChatSummary({ channel }: { channel: StreamChannel }) {
         {title}
       </ThemedText>
       {memberCount > 0 && (
-        <ThemedText type="small" themeColor="textSecondary">
-          {memberCount === 1 ? '1 member' : `${memberCount} members`}
-        </ThemedText>
+        // Tap to see who is in the chat.
+        <Pressable
+          accessibilityRole="button"
+          accessibilityHint="Shows everyone in this chat"
+          onPress={() => router.push({ pathname: '/chat-members/[cid]', params: { cid: channel.cid } })}
+          hitSlop={8}
+          style={({ pressed }) => [styles.members, pressed && styles.pressed]}>
+          <ThemedText type="small" style={{ color: theme.accent }}>
+            {memberCount === 1 ? '1 member' : `${memberCount} members`}
+          </ThemedText>
+          <SymbolView name={{ ios: 'chevron.right', android: 'chevron_right', web: 'chevron_right' }} size={11} tintColor={theme.accent} />
+        </Pressable>
       )}
     </View>
   );
@@ -481,6 +490,7 @@ const styles = StyleSheet.create({
   summary: { alignItems: 'center', gap: Spacing.one },
   badge: { width: 64, height: 64, borderRadius: 32, alignItems: 'center', justifyContent: 'center', marginBottom: Spacing.one },
   centered: { textAlign: 'center' },
+  members: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   muteRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three, padding: Spacing.three, borderRadius: 14 },
   search: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, paddingHorizontal: Spacing.three, borderRadius: 12 },
   searchInput: { flex: 1, paddingVertical: 10, fontSize: 16 },
