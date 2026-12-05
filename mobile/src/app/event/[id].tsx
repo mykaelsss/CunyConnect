@@ -1,0 +1,212 @@
+import { router, Stack, useLocalSearchParams } from 'expo-router';
+import { SymbolView } from 'expo-symbols';
+import { useEffect, useState } from 'react';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+
+import { Button } from '@/components/button';
+import { EventPoster } from '@/components/event-card';
+import { ProfilePhoto } from '@/components/profile-photo';
+import { ThemedText } from '@/components/themed-text';
+import { ThemedView } from '@/components/themed-view';
+import { Spacing } from '@/constants/theme';
+import { useAsyncData } from '@/hooks/use-async-data';
+import { useTheme } from '@/hooks/use-theme';
+import { errorMessage } from '@/lib/error-message';
+import {
+  loadAttendees,
+  loadEvent,
+  mutualsBanner,
+  recordView,
+  setGoing,
+  setInterested,
+  whenLabel,
+  type EventSummary,
+} from '@/lib/events';
+import { useSignedInStudent } from '@/lib/session';
+import { profilePhotoUrl } from '@/lib/students';
+
+/** One event: its poster and details, who's going, and buttons to go, star it, and invite mutuals. */
+export default function EventScreen() {
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const student = useSignedInStudent();
+  const theme = useTheme();
+  const { width } = useWindowDimensions();
+  const { state, reload } = useAsyncData(
+    async () => ({ event: await loadEvent(id), attendees: await loadAttendees(id) }),
+    [id],
+    'Could not load this event.',
+  );
+  // A change made on this screen, shown until the next load of the event replaces it.
+  const [override, setOverride] = useState<{ base: typeof state; event: EventSummary } | null>(null);
+  const loaded = state.status === 'loaded' ? state.data.event : null;
+  const event = override && override.base === state ? override.event : loaded;
+  const setEvent = (next: EventSummary) => setOverride({ base: state, event: next });
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    // Only for Recently viewed: failing to record it should not get in the way of the event.
+    recordView(id).catch(() => {});
+  }, [id]);
+
+  async function toggleGoing() {
+    if (!event || !student) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await setGoing(event.id, student.id, !event.going);
+      setEvent({ ...event, going: !event.going, goingCount: event.goingCount + (event.going ? -1 : 1) });
+      reload();
+    } catch (cause) {
+      setError(errorMessage(cause, 'Could not save your RSVP.'));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function toggleStar() {
+    if (!event || !student) return;
+    const interested = !event.interested;
+    setEvent({ ...event, interested, interestedCount: event.interestedCount + (interested ? 1 : -1) });
+    try {
+      await setInterested(event.id, student.id, interested);
+    } catch (cause) {
+      setEvent(event);
+      setError(errorMessage(cause, 'Could not save your star.'));
+    }
+  }
+
+  const posterSize = Math.min(width - 40, 520);
+  const attendees = state.status === 'loaded' ? state.data.attendees : [];
+
+  return (
+    <ThemedView style={styles.screen}>
+      <Stack.Screen options={{ title: event?.title ?? 'Event' }} />
+      <ScrollView contentContainerStyle={styles.content} contentInsetAdjustmentBehavior="automatic">
+        {state.status === 'loading' && !event && <ActivityIndicator />}
+        {state.status === 'error' && (
+          <View style={styles.gap}>
+            <ThemedText themeColor="danger" accessibilityRole="alert">
+              {state.message}
+            </ThemedText>
+            <Button label="Try again" variant="secondary" onPress={reload} />
+          </View>
+        )}
+        {state.status === 'loaded' && !event && (
+          <ThemedText themeColor="textSecondary">This event no longer exists.</ThemedText>
+        )}
+        {event && (
+          <>
+            <EventPoster event={event} size={posterSize} radius={20} />
+
+            {event.invitedBy && (
+              <View style={[styles.invite, { backgroundColor: theme.backgroundElement }]}>
+                <SymbolView name={{ ios: 'envelope.fill', android: 'mail', web: 'mail' }} size={16} tintColor="#E5484D" />
+                <ThemedText type="smallBold">{event.invitedBy} invited you</ThemedText>
+              </View>
+            )}
+
+            <ThemedText type="subtitle" style={styles.title}>
+              {event.title}
+            </ThemedText>
+            <Detail icon={{ ios: 'calendar', android: 'calendar_today', web: 'calendar_today' }} text={whenLabel(event.startsAt)} />
+            <Detail icon={{ ios: 'mappin.and.ellipse', android: 'location_on', web: 'location_on' }} text={`${event.location} · ${event.campusShortCode}`} />
+            <Detail
+              icon={{ ios: 'person.crop.circle', android: 'account_circle', web: 'account_circle' }}
+              text={`Hosted by ${event.hostLabel ?? event.hostName ?? 'a Student'}`}
+            />
+            <Detail
+              icon={{ ios: 'person.2.fill', android: 'group', web: 'group' }}
+              text={`${event.goingCount} going · ${event.interestedCount} interested${mutualsBanner(event) ? ` · ${mutualsBanner(event)}` : ''}`}
+            />
+
+            <View style={styles.actions}>
+              <View style={styles.flex}>
+                <Button label={event.going ? 'Going ✓  (tap to undo)' : 'I’m going'} busy={busy} onPress={toggleGoing} />
+              </View>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={event.interested ? 'Remove from Interested' : 'Mark as Interested'}
+                accessibilityState={{ selected: event.interested }}
+                onPress={toggleStar}
+                style={({ pressed }) => [styles.star, { backgroundColor: theme.backgroundElement }, pressed && { opacity: 0.8 }]}>
+                <SymbolView
+                  name={
+                    event.interested
+                      ? { ios: 'star.fill', android: 'star', web: 'star' }
+                      : { ios: 'star', android: 'star_outline', web: 'star_outline' }
+                  }
+                  size={24}
+                  tintColor={event.interested ? '#F5B700' : theme.text}
+                />
+              </Pressable>
+            </View>
+            <Button
+              label="Invite mutuals"
+              variant="secondary"
+              onPress={() => router.push({ pathname: '/invite/[id]', params: { id: event.id } })}
+            />
+            {error && (
+              <ThemedText themeColor="danger" accessibilityRole="alert">
+                {error}
+              </ThemedText>
+            )}
+
+            {event.description.length > 0 && <ThemedText style={styles.description}>{event.description}</ThemedText>}
+
+            {attendees.length > 0 && (
+              <View style={styles.gap}>
+                <ThemedText type="smallBold" themeColor="textSecondary">
+                  GOING
+                </ThemedText>
+                {attendees.map(
+                  (person) =>
+                    person && (
+                      <Pressable
+                        key={person.id}
+                        accessibilityRole="button"
+                        onPress={() =>
+                          person.id !== student?.id &&
+                          router.push({ pathname: '/students/[id]', params: { id: person.id } })
+                        }
+                        style={styles.person}>
+                        <ProfilePhoto uri={person.photo_path ? profilePhotoUrl(person.photo_path) : null} size={36} />
+                        <ThemedText>
+                          {person.id === student?.id ? 'You' : (person.name ?? 'A Student')}
+                          {event.mutualsGoing.some((mutual) => mutual.id === person.id) ? '  · mutual' : ''}
+                        </ThemedText>
+                      </Pressable>
+                    ),
+                )}
+              </View>
+            )}
+          </>
+        )}
+      </ScrollView>
+    </ThemedView>
+  );
+}
+
+function Detail({ icon, text }: { icon: { ios: string; android: string; web: string }; text: string }) {
+  const theme = useTheme();
+  return (
+    <View style={styles.detail}>
+      <SymbolView name={icon as React.ComponentProps<typeof SymbolView>['name']} size={18} tintColor={theme.textSecondary} />
+      <ThemedText style={styles.flex}>{text}</ThemedText>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  screen: { flex: 1 },
+  content: { padding: 20, gap: Spacing.three, alignItems: 'stretch', paddingBottom: Spacing.six },
+  gap: { gap: Spacing.two },
+  flex: { flex: 1 },
+  title: { fontSize: 28, lineHeight: 34 },
+  star: { width: 52, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
+  invite: { flexDirection: 'row', alignItems: 'center', gap: 8, padding: 12, borderRadius: 12 },
+  detail: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  actions: { flexDirection: 'row', alignItems: 'stretch', gap: 10, marginTop: Spacing.two },
+  description: { marginTop: Spacing.two },
+  person: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+});
