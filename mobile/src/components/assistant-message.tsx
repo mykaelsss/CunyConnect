@@ -1,6 +1,7 @@
 // What CUNYConnect's messages add inside their chat bubble (#65), through Stream's message content slots.
 // - In the Student's Assistant Chat, a private answer to a Section Chat question says where it was asked and offers
 //   Share to chat, once.
+// - A draft in the Student's Assistant Chat can be sent to its Section Chat.
 // - In a Section Chat, the note that an answer was sent privately links to the reader's own Assistant Chat.
 import { router } from 'expo-router';
 import { useState } from 'react';
@@ -14,7 +15,9 @@ import {
   ASSISTANT,
   askedInOf,
   assistantChatCid,
+  assistantDraftOf,
   isSharedAnswer,
+  sendAssistantDraft,
   sentPrivatelyTo,
   shareAssistantAnswer,
 } from '@/lib/assistant';
@@ -45,6 +48,7 @@ export function AssistantMessageBottom() {
     <>
       <MessageTranslation />
       <ShareToChat />
+      <SendDraft />
       <OpenAssistantChat />
     </>
   );
@@ -99,6 +103,63 @@ function ShareToChat() {
       ) : (
         <ThemedText type="smallBold" themeColor="accent">
           Share to chat
+        </ThemedText>
+      )}
+    </Pressable>
+  );
+}
+
+/** A private draft stays in the Assistant Chat until the Student confirms Send. */
+function SendDraft() {
+  const theme = useTheme();
+  const { client } = useChatContext();
+  const { message } = useMessageContext();
+  const [state, setState] = useState<'idle' | 'sending' | 'sent'>('idle');
+  const draft = message.user?.id === ASSISTANT.id ? assistantDraftOf(message) : null;
+  if (!draft || !client.userID || message.cid !== assistantChatCid(client.userID)) return null;
+
+  if (state === 'sent' || draft.sent) {
+    return (
+      <ThemedText type="small" themeColor="textSecondary" style={styles.bottom}>
+        Sent to {draft.name}
+      </ThemedText>
+    );
+  }
+
+  const send = async () => {
+    setState('sending');
+    try {
+      const sent = await sendAssistantDraft(message.id);
+      setState('sent');
+      requestJump(sent.cid, sent.messageId);
+      router.dismissTo({ pathname: '/chat/[cid]', params: { cid: sent.cid } });
+    } catch (cause) {
+      setState('idle');
+      Alert.alert("Couldn't send", cause instanceof Error ? cause.message : 'Check your connection and try again.');
+    }
+  };
+  const label = `Send to ${draft.name}`;
+  const confirm = () =>
+    Alert.alert(`${label}?`, 'CUNYConnect will post this draft with your name for everyone in that chat to see.', [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Send', onPress: () => void send() },
+    ]);
+
+  const sending = state === 'sending';
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={{ busy: sending, disabled: sending }}
+      disabled={sending}
+      onPress={confirm}
+      hitSlop={6}
+      style={({ pressed }) => [styles.bottom, styles.action, pressed && styles.pressed]}>
+      {sending ? (
+        <ActivityIndicator size="small" color={theme.accent} />
+      ) : (
+        <ThemedText type="smallBold" themeColor="accent">
+          {label}
         </ThemedText>
       )}
     </Pressable>

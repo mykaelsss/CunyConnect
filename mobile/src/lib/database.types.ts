@@ -7,22 +7,70 @@ export type Database = {
         Row: {
           created_at: string;
           message_id: string;
+          private_answer_id: string | null;
+          section_cid: string | null;
+          shared_at: string | null;
           student_id: string;
         };
         ComputedFields: never;
         Insert: {
           created_at?: string;
           message_id: string;
+          private_answer_id?: string | null;
+          section_cid?: string | null;
+          shared_at?: string | null;
           student_id: string;
         };
         Update: {
           created_at?: string;
           message_id?: string;
+          private_answer_id?: string | null;
+          section_cid?: string | null;
+          shared_at?: string | null;
           student_id?: string;
         };
         Relationships: [
           {
             foreignKeyName: 'assistant_answers_student_id_fkey';
+            columns: ['student_id'];
+            isOneToOne: false;
+            referencedRelation: 'students';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      assistant_drafts: {
+        Row: {
+          body: string;
+          created_at: string;
+          id: string;
+          section_cid: string;
+          section_name: string;
+          sent_at: string | null;
+          student_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          body: string;
+          created_at?: string;
+          id: string;
+          section_cid: string;
+          section_name: string;
+          sent_at?: string | null;
+          student_id: string;
+        };
+        Update: {
+          body?: string;
+          created_at?: string;
+          id?: string;
+          section_cid?: string;
+          section_name?: string;
+          sent_at?: string | null;
+          student_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'assistant_drafts_student_id_fkey';
             columns: ['student_id'];
             isOneToOne: false;
             referencedRelation: 'students';
@@ -1090,8 +1138,24 @@ export type Database = {
           label: string;
         }[];
       };
+      record_assistant_draft: {
+        Args: {
+          body: string;
+          draft: string;
+          section_cid: string;
+          section_name: string;
+          student: string;
+        };
+        Returns: undefined;
+      };
+      record_assistant_private_answer: {
+        Args: { answer: string; message: string; section_cid: string };
+        Returns: undefined;
+      };
       record_event_view: { Args: { event_id: string }; Returns: undefined };
+      release_assistant_draft_send: { Args: { draft: string }; Returns: undefined };
       release_assistant_question: { Args: { student: string }; Returns: undefined };
+      release_assistant_share: { Args: { answer: string }; Returns: undefined };
       release_catch_up: { Args: { student: string }; Returns: undefined };
       search_everything: { Args: { query: string }; Returns: Json };
       search_students: {
@@ -1105,6 +1169,8 @@ export type Database = {
         }[];
       };
       start_assistant_answer: { Args: { message: string; student: string }; Returns: boolean };
+      start_assistant_draft_send: { Args: { draft: string; student: string }; Returns: Json };
+      start_assistant_share: { Args: { answer: string; student: string }; Returns: Json };
     };
     Enums: {
       event_scope: 'campus' | 'cuny';

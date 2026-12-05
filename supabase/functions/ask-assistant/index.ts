@@ -9,12 +9,15 @@ import type { ChannelAPIResponse, MessageResponse } from 'npm:stream-chat@8';
 import { openAssistantChat } from '../_shared/assistant.ts';
 import { channelUrl, ensureAssistantUser, postAsAssistant, stream } from '../_shared/assistant-server.ts';
 import { sectionChatId, sectionChatName, toSectionForChat } from '../_shared/section-chat.ts';
-import { chat } from '../_shared/section-chat-server.ts';
+import { chat, isInSectionChat } from '../_shared/section-chat-server.ts';
 import { database, ServerFunctionError, serveForStudent } from '../_shared/server-function.ts';
 import { findStudent, storageUrl } from '../_shared/students.ts';
+import type { StreamMessage } from './resources.ts';
 import {
   ASSISTANT,
+  AssistantToolError,
   askAssistant,
+  type AssistantTool,
   type AssistantQuestion,
   type ChatMessage,
   type PrivateQuestion,
@@ -68,8 +71,22 @@ You may use:
 - the student's own Sections and their meeting times, which make up their Schedule,
 - their Home Campus's Clubs and upcoming Events,
 - general knowledge for study help, such as explaining a concept or how to prepare for an exam.
-You cannot see their Section Chats, Direct Messages or anything about other students.
+You cannot read what people wrote in their Section Chats or Direct Messages, or see anything about other students, such as a classmate's Schedule.
 If askedIn is set, the student asked in that Section Chat and may share your answer there, so answer only what they asked.`;
+
+/** Only for the Assistant Chat itself, where Claude has tools (#15). A mention in a Section Chat never gets them. */
+const actionInstructions = `You have tools that act for this student, with only their own permissions.
+Use them rather than guessing:
+- find_free_times finds times in the next seven days when this student has no class, from their own Schedule only.
+  You never know when classmates are free, unless a classmate wrote it in a chat message you were given.
+- search_resources finds the syllabus, course book, files and links shared in one of their Section Chats.
+  It does not show what people wrote there. Give the title and link of what you find, and who shared it.
+- draft_message drafts a message for one of their Section Chats.
+  The student sees it under your answer with a Send button. Nothing is posted unless they tap Send, so never say you sent or posted it.
+  If they say "yes" or "send it", tell them to tap Send under the draft.
+  For a study group, offer two or three of the free times in the message and ask which works.
+The sectionChat of a Section is its chatCid in the schedule.
+If you cannot do what they asked, such as reading a chat they are not in or posting without their tap, say so plainly.`;
 
 /** Mon/Wed 10:00 to 11:15 instead of Postgres's 10:00:00. */
 const shortTime = (time: string) => time.slice(0, 5);
@@ -99,32 +116,79 @@ const campusBlock = (clubs: unknown, events: unknown) => ({
   cache_control: { type: 'ephemeral' as const },
 });
 
+/** How many times Claude may use tools for one answer, so a confused answer cannot run up the bill. */
+const maxToolRounds = 6;
+
 async function askClaude(
   instructions: string,
   campus: ReturnType<typeof campusBlock>,
   question: Record<string, unknown>,
-  format?: { type: 'json_schema'; schema: Record<string, unknown> },
+  { format, tools = [] }: { format?: { type: 'json_schema'; schema: Record<string, unknown> }; tools?: AssistantTool[] } = {},
 ): Promise<string> {
-  const response = await anthropic.beta.messages.create({
-    model: 'claude-opus-5-5',
-    max_tokens: 8000,
-    betas: ['server-side-fallback-2026-07-01'],
-    fallbacks: 'default',
-    output_config: { effort: 'low', ...(format && { format }) },
-    system: [{ type: 'text', text: instructions }, campus],
-    messages: [{ role: 'user', content: JSON.stringify({ today: today(), ...question }) }],
-  });
-  if (response.stop_reason === 'refusal') {
-    throw new ServerFunctionError(422, 'CUNYConnect cannot answer that question.');
+  const messages: Anthropic.Beta.BetaMessageParam[] = [
+    { role: 'user', content: JSON.stringify({ today: today(), ...question }) },
+  ];
+  const toolParams: Anthropic.Beta.BetaTool[] = tools.map((tool) => ({
+    name: tool.name,
+    description: tool.description,
+    input_schema: tool.inputSchema as Anthropic.Beta.BetaTool['input_schema'],
+  }));
+
+  for (let round = 0; ; round++) {
+    const response = await anthropic.beta.messages.create({
+      model: 'claude-opus-5-5',
+      max_tokens: 8000,
+      betas: ['server-side-fallback-2026-07-01'],
+      fallbacks: 'default',
+      output_config: { effort: 'low', ...(format && { format }) },
+      system: [{ type: 'text', text: instructions }, campus],
+      // Out of tool rounds, Claude is left to answer with what it has.
+      ...(toolParams.length && round < maxToolRounds && { tools: toolParams }),
+      messages,
+    });
+    if (response.stop_reason === 'refusal') {
+      throw new ServerFunctionError(422, 'CUNYConnect cannot answer that question.');
+    }
+
+    if (response.stop_reason === 'tool_use') {
+      messages.push({ role: 'assistant', content: response.content });
+      const results: Anthropic.Beta.BetaToolResultBlockParam[] = [];
+      for (const block of response.content) {
+        if (block.type !== 'tool_use') continue;
+        results.push(await runTool(tools, block.name, block.input, block.id));
+      }
+      messages.push({ role: 'user', content: results });
+      continue;
+    }
+
+    const text = response.content
+      .flatMap((block) => (block.type === 'text' ? [block.text] : []))
+      .join('')
+      .trim();
+    if (!text) {
+      throw new ServerFunctionError(502, 'CUNYConnect did not come up with an answer. Please try again.');
+    }
+    return text;
   }
-  const text = response.content
-    .flatMap((block) => (block.type === 'text' ? [block.text] : []))
-    .join('')
-    .trim();
-  if (!text) {
-    throw new ServerFunctionError(502, 'CUNYConnect did not come up with an answer. Please try again.');
+}
+
+/** Runs one tool call. A call that cannot be done goes back to Claude as an error, so it can tell the Student. */
+async function runTool(
+  tools: AssistantTool[],
+  name: string,
+  input: unknown,
+  id: string,
+): Promise<Anthropic.Beta.BetaToolResultBlockParam> {
+  const tool = tools.find((candidate) => candidate.name === name);
+  try {
+    if (!tool) throw new AssistantToolError(`There is no ${name} tool.`);
+    const result = await tool.run(input && typeof input === 'object' ? (input as Record<string, unknown>) : {});
+    return { type: 'tool_result', tool_use_id: id, content: JSON.stringify(result) };
+  } catch (error) {
+    if (!(error instanceof AssistantToolError)) console.error(`The ${name} tool failed:`, error);
+    const message = error instanceof AssistantToolError ? error.message : 'That did not work this time.';
+    return { type: 'tool_result', tool_use_id: id, content: message, is_error: true };
   }
-  return text;
 }
 
 async function answerInSection({ askerName, question, messages, section, clubs, events }: AssistantQuestion) {
@@ -133,12 +197,14 @@ async function answerInSection({ askerName, question, messages, section, clubs, 
     campusBlock(clubs, events),
     { section, recentMessages: messages, askedBy: askerName, question },
     {
-      type: 'json_schema',
-      schema: {
-        type: 'object',
-        properties: { needsOwnInformation: { type: 'boolean' }, reply: { type: 'string' } },
-        required: ['needsOwnInformation', 'reply'],
-        additionalProperties: false,
+      format: {
+        type: 'json_schema',
+        schema: {
+          type: 'object',
+          properties: { needsOwnInformation: { type: 'boolean' }, reply: { type: 'string' } },
+          required: ['needsOwnInformation', 'reply'],
+          additionalProperties: false,
+        },
       },
     },
   );
@@ -149,15 +215,23 @@ async function answerInSection({ askerName, question, messages, section, clubs, 
   return { needsOwnInformation, text: reply.trim().slice(0, 2000) };
 }
 
-async function answerPrivately({ studentName, question, askedIn, messages, schedule, clubs, events }: PrivateQuestion) {
-  const answer = await askClaude(privateInstructions, campusBlock(clubs, events), {
-    student: studentName,
-    homeCampus: schedule.campusName,
-    schedule: schedule.sections,
-    recentMessages: messages,
-    askedIn,
-    question,
-  });
+async function answerPrivately(
+  { studentName, question, askedIn, messages, schedule, clubs, events }: PrivateQuestion,
+  tools: AssistantTool[],
+) {
+  const answer = await askClaude(
+    tools.length ? `${privateInstructions}\n\n${actionInstructions}` : privateInstructions,
+    campusBlock(clubs, events),
+    {
+      student: studentName,
+      homeCampus: schedule.campusName,
+      schedule: schedule.sections,
+      recentMessages: messages,
+      askedIn,
+      question,
+    },
+    { tools },
+  );
   return answer.slice(0, 2000);
 }
 
@@ -223,13 +297,56 @@ serveForStudent((studentId, body) =>
         for (const { sections: row } of (enrollments.data ?? []) as unknown as { sections: SectionRow | null }[]) {
           if (row) {
             const { campusId: _campusId, campusName: _campusName, ...section } = toSectionDetails(row);
-            sections.push(section);
+            sections.push({ ...section, chatCid: `messaging:${sectionChatId(toSectionForChat(row))}` });
           }
         }
         return { campusId: student.homeCampusId, campusName: campus.data.name, sections };
       },
 
       blockedStudentIds: (id) => chat.blockedUserIds(id),
+
+      now: () => new Date(),
+
+      async chatHistory(cid, id) {
+        if (!(await isInSectionChat(cid, id))) throw new AssistantToolError('That is not one of your Section Chats.');
+        // Use the Student's scoped Stream token so the query respects the same visibility as their app.
+        const url = new URL(channelUrl(cid, 'query'));
+        url.searchParams.set('api_key', stream.key);
+        url.searchParams.set('user_id', id);
+        const token = stream.createToken(id, Math.floor(Date.now() / 1000) + 60);
+        const history: StreamMessage[] = [];
+        let before: string | undefined;
+        for (let page = 0; page < 5; page++) {
+          const response = await fetch(url, {
+            method: 'POST',
+            headers: { Authorization: token, 'stream-auth-type': 'jwt', 'Content-Type': 'application/json' },
+            signal: AbortSignal.timeout(5000),
+            body: JSON.stringify({
+              state: true,
+              watch: false,
+              presence: false,
+              messages: before ? { limit: 200, id_lt: before } : { limit: 200 },
+            }),
+          });
+          if (!response.ok) throw new AssistantToolError('I could not open the Resources in that Section Chat.');
+          const { messages } = (await response.json()) as { messages: StreamMessage[] };
+          history.unshift(...messages);
+          if (messages.length < 200) break;
+          before = messages[0].id;
+        }
+        return history;
+      },
+
+      async recordDraft({ id, studentId: student, sectionCid, sectionName, text }) {
+        const { error } = await database.rpc('record_assistant_draft', {
+          draft: id,
+          student,
+          section_cid: sectionCid,
+          section_name: sectionName,
+          body: text,
+        });
+        if (error) throw error;
+      },
 
       async campusClubs(campusId) {
         const { data, error } = await database

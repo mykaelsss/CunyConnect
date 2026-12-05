@@ -7,11 +7,13 @@ import {
   assistantSettings,
   type AssistantQuestion,
   type AssistantServices,
+  type AssistantTool,
   type ChatMessage,
   type PrivateQuestion,
   type SectionDetails,
   type StudentSchedule,
 } from '../functions/ask-assistant/handler.ts';
+import type { StreamMessage } from '../functions/ask-assistant/resources.ts';
 import { ServerFunctionError } from '../functions/_shared/validation.ts';
 
 const asker = '00000000-0000-4000-8000-000000000001';
@@ -55,6 +57,10 @@ type FakeOptions = {
   personal?: boolean;
   /** Posting into this chat fails. */
   failPostTo?: string;
+  /** Plays Claude answering in the Assistant Chat: it may call the tools it was given, then answers. */
+  claude?: (tools: AssistantTool[]) => Promise<string>;
+  /** Each Section Chat's history, as Stream returns it. */
+  histories?: Record<string, StreamMessage[]>;
 };
 
 const schedule: StudentSchedule = {
@@ -62,6 +68,7 @@ const schedule: StudentSchedule = {
   campusName: section.campusName,
   sections: [
     {
+      chatCid: sectionChat,
       term: 'Spring 2027',
       course: 'PSYCH 10000 · Introduction to Psychology',
       sectionCode: '01-LEC',
@@ -85,7 +92,14 @@ function fakeServices(messages: ChatMessage[], options: FakeOptions = {}) {
   const privateQuestions: PrivateQuestion[] = [];
   const replies: Parameters<AssistantServices['postMessage']>[0][] = [];
   const opened: string[] = [];
+  /** The tools Claude was given for each private answer. */
+  const toolsGiven: string[][] = [];
+  /** Whose Schedule was read, and which chats' history. */
+  const scheduleReads: string[] = [];
+  const historyReads: string[] = [];
+  const drafts: Parameters<AssistantServices['recordDraft']>[0][] = [];
   const services: AssistantServices = {
+    now: () => new Date('2026-12-05T17:00:00Z'),
     async readMessage(id) {
       return messages.find((m) => m.id === id) ?? null;
     },
@@ -98,7 +112,15 @@ function fakeServices(messages: ChatMessage[], options: FakeOptions = {}) {
       return inChat.filter((_, i) => i <= upTo).slice(-limit);
     },
     async studentSchedule(studentId) {
+      scheduleReads.push(studentId);
       return studentId === asker ? schedule : null;
+    },
+    async chatHistory(cid) {
+      historyReads.push(cid);
+      return options.histories?.[cid] ?? [];
+    },
+    async recordDraft(draft) {
+      drafts.push(draft);
     },
     async blockedStudentIds() {
       return options.blocked ?? [];
@@ -138,10 +160,11 @@ function fakeServices(messages: ChatMessage[], options: FakeOptions = {}) {
         ? { needsOwnInformation: true, text: 'I sent you my answer privately.' }
         : { needsOwnInformation: false, text: 'The midterm is on March 3, according to Bea.' };
     },
-    async answerPrivately(question) {
+    async answerPrivately(question, tools) {
       privateQuestions.push(question);
+      toolsGiven.push(tools.map((tool) => tool.name));
       if (options.failClaude) throw new Error('Claude is down');
-      return privateAnswer;
+      return options.claude ? options.claude(tools) : privateAnswer;
     },
     async openAssistantChat(studentId) {
       opened.push(studentId);
@@ -157,7 +180,21 @@ function fakeServices(messages: ChatMessage[], options: FakeOptions = {}) {
       if (cid === sectionChat || cid === assistantChat) shown.push(typing ? 'typing' : 'stopped typing');
     },
   };
-  return { services, questions, privateQuestions, replies, used, answered, privateAnswers, opened, shown };
+  return {
+    services,
+    questions,
+    privateQuestions,
+    replies,
+    used,
+    answered,
+    privateAnswers,
+    opened,
+    shown,
+    toolsGiven,
+    scheduleReads,
+    historyReads,
+    drafts,
+  };
 }
 
 const question = (overrides: Partial<ChatMessage> = {}) =>
@@ -486,5 +523,146 @@ describe('a Section Chat question that needs the asker\'s own information', () =
     expect(fake.used.get(asker)).toBe(0);
     expect(fake.answered.size).toBe(0);
     expect(fake.privateAnswers.size).toBe(0);
+  });
+});
+
+describe('Assistant actions in the Assistant Chat', () => {
+  const ask = (text: string) => message({ id: 'a1', cid: assistantChat, authorId: asker, authorName: 'Ana', text });
+  const use = (tools: AssistantTool[], name: string, input: Record<string, unknown>) => {
+    const tool = tools.find((candidate) => candidate.name === name);
+    if (!tool) throw new Error(`Claude was not given ${name}`);
+    return tool.run(input);
+  };
+  const otherSectionChat = 'messaging:section-htr-spring-2027-99999';
+
+  it('finds study times in the asker\'s own Schedule and drafts a message that waits for Send', async () => {
+    let freeTimes: unknown;
+    const draftText = 'Anyone up for a PSYCH 10000 study group? Monday 11:15 or Wednesday 9:00 work for me. Which works?';
+    const fake = fakeServices([ask('Find a time this week for a PSYCH 100 study group and tell my Section Chat.')], {
+      async claude(tools) {
+        freeTimes = await use(tools, 'find_free_times', { sectionChat });
+        await use(tools, 'draft_message', { sectionChat, text: draftText });
+        return 'Here are a few times. I drafted a message for your Section Chat: tap Send to post it.';
+      },
+    });
+
+    expect(await askAssistant(fake.services, asker, { messageId: 'a1' })).toEqual({ status: 'answered' });
+
+    expect(freeTimes).toMatchObject({
+      section: 'PSYCH 10000 · Introduction to Psychology',
+      times: expect.arrayContaining([
+        { date: '2026-12-07', day: 'Monday, December 7', start: '11:15', end: '12:15', next: 'right after PSYCH 10000' },
+      ]),
+    });
+    // Only the asker's own Schedule was read, never a Classmate's.
+    expect(fake.scheduleReads).toEqual([asker]);
+
+    const draftId = fake.drafts[0]?.id;
+    expect(fake.drafts).toEqual([
+      { id: draftId, studentId: asker, sectionCid: sectionChat, sectionName: section.course, text: draftText },
+    ]);
+    expect(fake.replies).toEqual([
+      { cid: assistantChat, text: 'Here are a few times. I drafted a message for your Section Chat: tap Send to post it.' },
+      {
+        id: draftId,
+        cid: assistantChat,
+        text: draftText,
+        data: { assistant_draft: { cid: sectionChat, name: section.course } },
+      },
+    ]);
+    // Nothing reaches the Section Chat until the Student taps Send.
+    expect(fake.replies.filter((reply) => reply.cid === sectionChat)).toEqual([]);
+  });
+
+  it('finds the pinned syllabus in a Section Chat, leaving out Students the asker blocked', async () => {
+    let found: unknown;
+    const fake = fakeServices([ask('is there a syllabus for PSYCH 100?')], {
+      blocked: [blockedClassmate],
+      histories: {
+        [sectionChat]: [
+          {
+            id: 's1',
+            type: 'regular',
+            text: 'Course syllabus: syllabus.pdf',
+            created_at: '2026-11-02T15:00:00Z',
+            user: { id: classmate, name: 'Bea' },
+            course_syllabus: true,
+            attachments: [{ type: 'file', asset_url: 'https://cdn.example/syllabus.pdf', title: 'syllabus.pdf' }],
+          },
+          {
+            id: 'b1',
+            type: 'regular',
+            text: 'https://blocked.example/notes',
+            created_at: '2026-11-03T15:00:00Z',
+            user: { id: blockedClassmate, name: 'Cy' },
+          },
+        ],
+      },
+      async claude(tools) {
+        found = await use(tools, 'search_resources', { sectionChat });
+        return 'Yes, Bea pinned the syllabus.';
+      },
+    });
+
+    await askAssistant(fake.services, asker, { messageId: 'a1' });
+
+    expect(found).toEqual({
+      section: section.course,
+      syllabus: expect.objectContaining({ title: 'syllabus.pdf', url: 'https://cdn.example/syllabus.pdf', sharedBy: 'Bea' }),
+      book: null,
+      resources: [],
+    });
+  });
+
+  it("cannot reach a Section Chat the Student is not in", async () => {
+    const attempts: unknown[] = [];
+    const fake = fakeServices([ask('What is in the other chat?')], {
+      async claude(tools) {
+        for (const name of ['find_free_times', 'search_resources', 'draft_message']) {
+          attempts.push(await use(tools, name, { sectionChat: otherSectionChat, text: 'hi' }).catch((error) => error.message));
+        }
+        return 'I cannot see that chat.';
+      },
+    });
+
+    await askAssistant(fake.services, asker, { messageId: 'a1' });
+
+    expect(attempts).toEqual(Array(3).fill('That is not one of your Section Chats.'));
+    expect(fake.historyReads).toEqual([]);
+    expect(fake.drafts).toEqual([]);
+  });
+
+  it('drafts at most two messages for one question', async () => {
+    const fake = fakeServices([ask('Tell my chat three things')], {
+      async claude(tools) {
+        await use(tools, 'draft_message', { sectionChat, text: 'One' });
+        await use(tools, 'draft_message', { sectionChat, text: 'Two' });
+        await expect(use(tools, 'draft_message', { sectionChat, text: 'Three' })).rejects.toThrow(/two/);
+        return 'I drafted two.';
+      },
+    });
+
+    await askAssistant(fake.services, asker, { messageId: 'a1' });
+
+    expect(fake.drafts.map((draft) => draft.text)).toEqual(['One', 'Two']);
+  });
+
+  it('gives Claude no tools for @CUNYConnect in a Section Chat, even when it answers privately', async () => {
+    const fake = fakeServices(
+      [message({ id: 'q1', authorId: asker, authorName: 'Ana', text: '@CUNYConnect when do I have class?' })],
+      { personal: true },
+    );
+
+    await askAssistant(fake.services, asker, { messageId: 'q1' });
+
+    expect(fake.toolsGiven).toEqual([[]]);
+  });
+
+  it('gives Claude the actions in the Assistant Chat', async () => {
+    const fake = fakeServices([ask('hi')]);
+
+    await askAssistant(fake.services, asker, { messageId: 'a1' });
+
+    expect(fake.toolsGiven).toEqual([['find_free_times', 'search_resources', 'draft_message']]);
   });
 });
