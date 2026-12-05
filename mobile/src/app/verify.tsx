@@ -10,30 +10,13 @@ import { errorMessage } from '@/lib/error-message';
 
 const CODE_LENGTH = 6;
 
-/** The fields of the CodeRequest the code was sent for, as route params (which are all optional strings). */
-type VerifyParams = { purpose: CodeRequest['purpose']; email: string; homeCampusId?: string };
-
-/** Rebuilds the request the code was sent for, so a new code can be sent the same way. */
-function codeRequest({ purpose, email, homeCampusId }: VerifyParams): CodeRequest {
-  switch (purpose) {
-    case 'signUp':
-      // Sign-up always passes a Home Campus. If it were somehow missing,
-      // the server would refuse the new code with a message saying to pick one.
-      return { purpose, email, homeCampusId: homeCampusId ?? '' };
-    case 'signIn':
-    case 'resetPassword':
-      return { purpose, email };
-  }
-}
-
 /**
  * A Student types in the 6-digit code from their email.
  * Once it checks out they are signed in, and the root layout moves them on:
  * to create or reset their password, to profile setup, or into the app.
  */
 export default function Verify() {
-  const params = useLocalSearchParams<VerifyParams>();
-  const request = codeRequest(params);
+  const request = useLocalSearchParams<CodeRequest>();
   const [code, setCode] = useState('');
   const [verifying, setVerifying] = useState(false);
   const [resending, setResending] = useState(false);

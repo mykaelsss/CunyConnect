@@ -1,9 +1,3 @@
-/**
- * Each Campus's school colors, by short code, for the Campus Feed banner.
- * Hunter's come from its Visual Identity Standards (Hunter Purple, PMS 267; Hunter Gold, PMS 123).
- * BMCC's guidelines name Pantone 293 C blue and an orange secondary color; these are Pantone's values.
- * Any other Campus gets the app's own navy until its colors are added here.
- */
 export type CampusColors = {
   /** The banner background; white text must read clearly on it. */
   primary: string;
@@ -11,13 +5,14 @@ export type CampusColors = {
   secondary: string;
 };
 
-const DEFAULT_COLORS: CampusColors = { primary: '#223D82', secondary: '#7A9CFF' };
+export const DEFAULT_CAMPUS_COLORS: CampusColors = { primary: '#223D82', secondary: '#7A9CFF' };
 
-const CAMPUS_COLORS: Record<string, CampusColors> = {
-  HTR: { primary: '#5F259F', secondary: '#FFC72A' },
-  BMCC: { primary: '#003DA5', secondary: '#FF6600' },
-};
+const HEX_COLOR = /^#[0-9a-f]{6}$/i;
 
-export function campusColors(shortCode: string | undefined): CampusColors {
-  return (shortCode && CAMPUS_COLORS[shortCode]) || DEFAULT_COLORS;
+/** Accept only the color format used in the database when reading a palette from route params. */
+export function campusButtonColors(primary?: string, secondary?: string): CampusColors {
+  return {
+    primary: typeof primary === 'string' && HEX_COLOR.test(primary) ? primary : DEFAULT_CAMPUS_COLORS.primary,
+    secondary: typeof secondary === 'string' && HEX_COLOR.test(secondary) ? secondary : DEFAULT_CAMPUS_COLORS.secondary,
+  };
 }

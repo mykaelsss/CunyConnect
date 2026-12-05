@@ -11,7 +11,7 @@ import { MaxContentWidth, Spacing } from '@/constants/theme';
 import { useHomebase } from '@/hooks/use-homebase';
 import { usePosts } from '@/hooks/use-posts';
 import { useTheme } from '@/hooks/use-theme';
-import { campusColors } from '@/lib/campus-colors';
+import { DEFAULT_CAMPUS_COLORS } from '@/lib/campus-colors';
 import { useCampuses } from '@/lib/campuses';
 import { useSignedInStudent } from '@/lib/session';
 import { studentTypeLabel } from '@/lib/students';
@@ -45,7 +45,7 @@ export default function ProfileScreen() {
   const campusList = campuses.status === 'loaded' ? campuses.campuses : [];
   const homeCampus = campusList.find((campus) => campus.id === student.homeCampusId);
   const transferredFrom = campusList.find((campus) => campus.id === profile.transferredFromCampusId);
-  const colors = campusColors(homeCampus?.shortCode);
+  const colors = homeCampus?.colors ?? DEFAULT_CAMPUS_COLORS;
   const refresh = () => {
     reload();
     homebase.reload();

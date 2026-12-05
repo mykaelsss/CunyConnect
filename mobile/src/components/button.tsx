@@ -1,23 +1,27 @@
-import { ActivityIndicator, Pressable, StyleSheet } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import type { CampusColors } from '@/lib/campus-colors';
 
 type ButtonProps = {
   label: string;
   onPress: () => void;
   /** Primary is the filled call to action; secondary is a plain text button. */
   variant?: 'primary' | 'secondary';
+  campusColors?: CampusColors;
   disabled?: boolean;
   /** Shows a spinner and ignores presses while an action is running. */
   busy?: boolean;
 };
 
-export function Button({ label, onPress, variant = 'primary', disabled, busy }: ButtonProps) {
+export function Button({ label, onPress, variant = 'primary', campusColors, disabled, busy }: ButtonProps) {
   const theme = useTheme();
   const inactive = disabled || busy;
   const primary = variant === 'primary';
+  const palette = primary ? campusColors : undefined;
+  const labelColor = palette ? readableTextColor(palette.primary) : primary ? theme.onAccent : theme.accent;
 
   return (
     <Pressable
@@ -28,18 +32,28 @@ export function Button({ label, onPress, variant = 'primary', disabled, busy }: 
       onPress={onPress}
       style={({ pressed }) => [
         styles.button,
-        primary && { backgroundColor: theme.accent },
-        { opacity: disabled ? 0.4 : pressed ? 0.8 : 1 },
+        primary && { backgroundColor: palette?.primary ?? theme.accent },
+        { opacity: disabled && !busy ? 0.4 : pressed ? 0.8 : 1 },
       ]}>
+      {palette ? <View style={[styles.campusStripe, { backgroundColor: palette.secondary }]} /> : null}
       {busy ? (
-        <ActivityIndicator color={primary ? theme.onAccent : theme.accent} />
+        <ActivityIndicator color={labelColor} />
       ) : (
-        <ThemedText themeColor={primary ? 'onAccent' : 'accent'} type="smallBold">
+        <ThemedText style={[styles.label, { color: labelColor }]} type="smallBold">
           {label}
         </ThemedText>
       )}
     </Pressable>
   );
+}
+
+function readableTextColor(background: string) {
+  const [red, green, blue] = [1, 3, 5].map((start) => {
+    const srgb = Number.parseInt(background.slice(start, start + 2), 16) / 255;
+    return srgb <= 0.04045 ? srgb / 12.92 : ((srgb + 0.055) / 1.055) ** 2.4;
+  });
+  const luminance = 0.2126 * red + 0.7152 * green + 0.0722 * blue;
+  return luminance > 0.179 ? '#000000' : '#FFFFFF';
 }
 
 const styles = StyleSheet.create({
@@ -49,5 +63,16 @@ const styles = StyleSheet.create({
     minHeight: 52,
     padding: Spacing.three,
     borderRadius: 12,
+    overflow: 'hidden',
+  },
+  label: {
+    textAlign: 'center',
+  },
+  campusStripe: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    height: 4,
   },
 });

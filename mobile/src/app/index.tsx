@@ -10,6 +10,7 @@ import { ThemedView } from '@/components/themed-view';
 import { Fonts, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { canSignInAsTestStudent, signInAsTestStudent } from '@/lib/auth';
+import { DEFAULT_CAMPUS_COLORS } from '@/lib/campus-colors';
 import { useCampuses, type Campus } from '@/lib/campuses';
 import { errorMessage } from '@/lib/error-message';
 
@@ -45,6 +46,19 @@ export default function CampusPicker() {
               <ThemedText themeColor="textSecondary" style={styles.subtitle}>
                 Your Sections, feed, and classmates all live here.
               </ThemedText>
+              <View style={styles.signIn}>
+                <Button
+                  label="Already have an account? Sign in"
+                  variant="secondary"
+                  onPress={() => router.push({
+                    pathname: '/sign-in',
+                    params: selected ? {
+                      campusPrimary: selected.colors.primary,
+                      campusSecondary: selected.colors.secondary,
+                    } : {},
+                  })}
+                />
+              </View>
             </View>
           }
           ListEmptyComponent={
@@ -75,19 +89,20 @@ export default function CampusPicker() {
             <View style={styles.footer}>
               <Button
                 label={selected ? `Continue with ${selected.name}` : 'Continue'}
+                campusColors={selected?.colors ?? DEFAULT_CAMPUS_COLORS}
                 disabled={!selected}
                 onPress={() =>
                   selected &&
                   router.push({
                     pathname: '/sign-up',
-                    params: { campusId: selected.id, campusName: selected.name },
+                    params: {
+                      campusId: selected.id,
+                      campusName: selected.name,
+                      campusPrimary: selected.colors.primary,
+                      campusSecondary: selected.colors.secondary,
+                    },
                   })
                 }
-              />
-              <Button
-                label="Already a Student? Sign in"
-                variant="secondary"
-                onPress={() => router.push('/sign-in')}
               />
               {canSignInAsTestStudent && (
                 <>
@@ -184,6 +199,9 @@ const styles = StyleSheet.create({
   subtitle: {
     fontSize: 16,
     lineHeight: 24,
+  },
+  signIn: {
+    alignSelf: 'flex-start',
   },
   centered: {
     paddingVertical: Spacing.five,

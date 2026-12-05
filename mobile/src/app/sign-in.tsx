@@ -1,11 +1,13 @@
-import { router } from 'expo-router';
-import { useState } from 'react';
+import { router, useLocalSearchParams } from 'expo-router';
+import { useRef, useState, type ComponentRef } from 'react';
+import { StyleSheet, View, type TextInput } from 'react-native';
 
 import { AuthScreen } from '@/components/auth-screen';
 import { Button } from '@/components/button';
 import { EmailField } from '@/components/email-field';
 import { PasswordField } from '@/components/password-field';
 import { sendCode, signInWithPassword } from '@/lib/auth';
+import { campusButtonColors } from '@/lib/campus-colors';
 import { errorMessage } from '@/lib/error-message';
 
 /**
@@ -13,12 +15,24 @@ import { errorMessage } from '@/lib/error-message';
  * or has a 6-digit code emailed to them instead, or starts resetting a forgotten password.
  */
 export default function SignIn() {
-  const [email, setEmail] = useState('');
+  const { email: initialEmail, campusPrimary, campusSecondary, fromSignUp } = useLocalSearchParams<{
+    email?: string;
+    campusPrimary?: string;
+    campusSecondary?: string;
+    fromSignUp?: string;
+  }>();
+  const [email, setEmail] = useState(initialEmail ?? '');
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState<'password' | 'code' | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const passwordInput = useRef<ComponentRef<typeof TextInput>>(null);
+  const submitting = useRef(false);
 
   async function signIn() {
+    if (!email.trim() || !password || submitting.current) {
+      return;
+    }
+    submitting.current = true;
     setError(null);
     setBusy('password');
     try {
@@ -26,11 +40,16 @@ export default function SignIn() {
       await signInWithPassword(email, password);
     } catch (cause) {
       setError(errorMessage(cause, 'Could not sign you in.'));
+      submitting.current = false;
       setBusy(null);
     }
   }
 
   async function signInWithCode() {
+    if (!email.trim() || submitting.current) {
+      return;
+    }
+    submitting.current = true;
     setError(null);
     setBusy('code');
     try {
@@ -39,6 +58,7 @@ export default function SignIn() {
     } catch (cause) {
       setError(errorMessage(cause, 'Could not send your code.'));
     } finally {
+      submitting.current = false;
       setBusy(null);
     }
   }
@@ -48,7 +68,9 @@ export default function SignIn() {
   return (
     <AuthScreen
       title="Welcome back"
-      subtitle="Sign in with your CUNY email and password."
+      subtitle={fromSignUp === 'existing-account' && email === initialEmail
+        ? 'You already have a CUNY Connect account with this email. Sign in to continue.'
+        : 'Sign in with your CUNY email and password.'}
       error={error}
       fields={
         <>
@@ -56,33 +78,62 @@ export default function SignIn() {
             value={email}
             onChangeText={setEmail}
             returnKeyType="next"
-            autoFocus
+            submitBehavior="submit"
+            onSubmitEditing={() => passwordInput.current?.focus()}
+            editable={busy === null}
           />
-          <PasswordField value={password} onChangeText={setPassword} returnKeyType="go" onSubmitEditing={signIn} />
+          <PasswordField
+            ref={passwordInput}
+            value={password}
+            onChangeText={setPassword}
+            returnKeyType="go"
+            onSubmitEditing={signIn}
+            editable={busy === null}
+          />
         </>
       }
       actions={
         <>
           <Button
             label="Sign in"
+            campusColors={campusButtonColors(campusPrimary, campusSecondary)}
             onPress={signIn}
             busy={busy === 'password'}
             disabled={!hasEmail || password === '' || busy !== null}
           />
-          <Button
-            label="Email me a code instead"
-            variant="secondary"
-            onPress={signInWithCode}
-            busy={busy === 'code'}
-            disabled={!hasEmail || busy !== null}
-          />
-          <Button
-            label="Forgot password?"
-            variant="secondary"
-            onPress={() => router.push({ pathname: '/forgot-password', params: { email: email.trim() } })}
-          />
+          <View style={styles.alternatives}>
+            <Button
+              label="Email me a code"
+              variant="secondary"
+              onPress={signInWithCode}
+              busy={busy === 'code'}
+              disabled={!hasEmail || busy !== null}
+            />
+            <Button
+              label="Forgot password?"
+              variant="secondary"
+              disabled={busy !== null}
+              onPress={() => router.push({ pathname: '/forgot-password', params: { email: email.trim() } })}
+            />
+          </View>
         </>
+      }
+      footer={
+        <Button
+          label="New to CUNY Connect? Sign up"
+          variant="secondary"
+          disabled={busy !== null}
+          onPress={() => router.dismissTo('/')}
+        />
       }
     />
   );
 }
+
+const styles = StyleSheet.create({
+  alternatives: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'space-between',
+  },
+});

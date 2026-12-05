@@ -12,7 +12,7 @@ import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Fonts, Spacing } from '@/constants/theme';
 import { usePosts } from '@/hooks/use-posts';
-import { campusColors } from '@/lib/campus-colors';
+import { DEFAULT_CAMPUS_COLORS } from '@/lib/campus-colors';
 import { useCampuses } from '@/lib/campuses';
 import { useUnreadNotifications } from '@/lib/notifications';
 
@@ -29,7 +29,7 @@ export default function CampusFeed() {
   // The banner wears the school colors of the Campus being viewed.
   const selectedCampus =
     campuses.status === 'loaded' ? campuses.campuses.find((campus) => campus.id === selectedCampusId) : undefined;
-  const colors = campusColors(selectedCampus?.shortCode);
+  const colors = selectedCampus?.colors ?? DEFAULT_CAMPUS_COLORS;
   const unread = useUnreadNotifications();
   return (
     <ThemedView style={styles.screen}>

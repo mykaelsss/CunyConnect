@@ -11,7 +11,7 @@ import { Fonts, MaxContentWidth, Spacing } from '@/constants/theme';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { useSearchStarters, type SuggestedSearch, type SuggestionReason } from '@/hooks/use-suggested-searches';
 import { useTheme } from '@/hooks/use-theme';
-import { campusColors } from '@/lib/campus-colors';
+import { DEFAULT_CAMPUS_COLORS } from '@/lib/campus-colors';
 import { useCampuses } from '@/lib/campuses';
 import { useChatClient } from '@/lib/chat';
 import { errorMessage } from '@/lib/error-message';
@@ -498,7 +498,7 @@ function useHomeCampus(homeCampusId: string | undefined) {
   const scheme = useColorScheme();
   const { state } = useCampuses();
   const campus = state.status === 'loaded' ? state.campuses.find((item) => item.id === homeCampusId) : undefined;
-  const colors = campusColors(campus?.shortCode);
+  const colors = campus?.colors ?? DEFAULT_CAMPUS_COLORS;
   return { campus, tint: scheme === 'dark' ? colors.secondary : colors.primary };
 }
 

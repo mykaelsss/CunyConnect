@@ -1,10 +1,11 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 
 import { AuthScreen } from '@/components/auth-screen';
 import { Button } from '@/components/button';
 import { EmailField } from '@/components/email-field';
-import { sendCode } from '@/lib/auth';
+import { startSignUp } from '@/lib/auth';
+import { campusButtonColors } from '@/lib/campus-colors';
 import { errorMessage } from '@/lib/error-message';
 
 /**
@@ -12,39 +13,84 @@ import { errorMessage } from '@/lib/error-message';
  * The code we email them proves the inbox is theirs; they create a password once it checks out.
  */
 export default function SignUp() {
-  const { campusId, campusName } = useLocalSearchParams<{ campusId: string; campusName: string }>();
+  const { campusId, campusName, campusPrimary, campusSecondary } = useLocalSearchParams<{
+    campusId: string;
+    campusName?: string;
+    campusPrimary?: string;
+    campusSecondary?: string;
+  }>();
   const [email, setEmail] = useState('');
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const submitting = useRef(false);
+
+  function signIn(fromExistingAccount = false) {
+    router.replace({
+      pathname: '/sign-in',
+      params: {
+        email: email.trim(),
+        ...(campusPrimary ? { campusPrimary } : {}),
+        ...(campusSecondary ? { campusSecondary } : {}),
+        ...(fromExistingAccount ? { fromSignUp: 'existing-account' } : {}),
+      },
+    });
+  }
 
   async function send() {
+    const address = email.trim();
+    if (!address || submitting.current) {
+      return;
+    }
+    submitting.current = true;
     setError(null);
     setSending(true);
     try {
-      await sendCode({ purpose: 'signUp', email, homeCampusId: campusId });
-      router.push({ pathname: '/verify', params: { purpose: 'signUp', email: email.trim(), homeCampusId: campusId } });
+      const result = await startSignUp(address, campusId);
+      if (result === 'existingAccount') {
+        signIn(true);
+        return;
+      }
+      router.push({ pathname: '/verify', params: { purpose: 'signUp', email: address } });
     } catch (cause) {
       setError(errorMessage(cause, 'Could not send your code.'));
     } finally {
+      submitting.current = false;
       setSending(false);
     }
   }
 
   return (
     <AuthScreen
-      title="Your CUNY email"
-      subtitle={`Signing up for ${campusName}. We will email you a 6-digit code to check the address is yours.`}
+      title="Create your account"
+      campusName={campusName}
+      subtitle="Enter your CUNY email to get a 6-digit verification code. You’ll choose a password after you verify."
       error={error}
       fields={
         <EmailField
           value={email}
           onChangeText={setEmail}
-          returnKeyType="send"
+          returnKeyType="go"
           onSubmitEditing={send}
-          autoFocus
+          editable={!sending}
         />
       }
-      actions={<Button label="Send code" onPress={send} busy={sending} disabled={!email.trim()} />}
+      actions={
+        <Button
+          label="Continue"
+          campusColors={campusButtonColors(campusPrimary, campusSecondary)}
+          onPress={send}
+          busy={sending}
+          disabled={!email.trim()}
+        />
+      }
+      footer={
+        <Button
+          label="Already have an account? Sign in"
+          variant="secondary"
+          disabled={sending}
+          onPress={() => signIn()}
+        />
+      }
     />
   );
 }
