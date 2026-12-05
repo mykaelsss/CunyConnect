@@ -13,6 +13,7 @@
     "seed:my-sections": "node --env-file=functions/.env scripts/seed-my-sections.ts",
     "seed:demo-events": "node scripts/seed-demo-events.ts",
     "seed:demo-clubs": "node scripts/seed-demo-clubs.ts",
+    "seed:club-communities": "node --env-file=functions/.env scripts/seed-club-communities.ts",
     "seed:club-officer-tools": "node --env-file=functions/.env scripts/seed-club-officer-tools.ts",
     "import:bmcc-calendar": "node --env-file=.env.hosted scripts/import-bmcc-calendar.ts",
     "gen:types": "supabase gen types typescript --local --schema public | prettier --stdin-filepath database.types.ts --single-quote --print-width 100 > ../mobile/src/lib/database.types.ts",
