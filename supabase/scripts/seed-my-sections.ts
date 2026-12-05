@@ -141,7 +141,7 @@ async function findOrCreateSection(section: DemoSection): Promise<string> {
 
 /** Inserts the row unless one with the same unique columns exists (keeping the existing one), and returns its id. */
 async function findOrCreate(table: 'terms' | 'courses', row: Record<string, string>, onConflict: string): Promise<string> {
-  const { error } = await database.from(table).upsert(row, { onConflict, ignoreDuplicates: true });
+  const { error } = await database.from(table).upsert(row as never, { onConflict, ignoreDuplicates: true });
   if (error) {
     throw error;
   }
