@@ -26,7 +26,7 @@ import {
   SIGN_IN_STUDENTS,
   type StudentKey,
 } from './demo-chats/content.ts';
-import { commentId, POSTS } from './demo-chats/feed.ts';
+import { commentId, POSTS, replyId, type DemoComment } from './demo-chats/feed.ts';
 import { nodeChatAdapter, serviceDatabase, streamServerClient, supabaseCredentials } from './support/environment.ts';
 
 const stream = streamServerClient();
@@ -130,27 +130,52 @@ const postRows = POSTS.map((post) => ({
   body: post.text,
   created_at: minutesAgo(post.minutesAgo),
 }));
-const commentRows = POSTS.flatMap((post, postIndex) =>
-  post.comments.map((comment, index) => ({
-    id: commentId(postIndex + 1, index + 1),
-    post_id: post.id,
-    author_id: studentId(comment.from),
-    body: comment.text,
-    created_at: minutesAgo(comment.minutesAgo),
-  })),
-);
+// Comments, then their replies depth-first (#96), so every reply comes after the comment it answers.
+type CommentRow = { id: string; post_id: string; parent_id: string | null; author_id: string; body: string; created_at: string };
+const commentRows: CommentRow[] = [];
+const commentLikeRows: { comment_id: string; student_id: string; created_at: string }[] = [];
+const deletedIds: string[] = [];
+POSTS.forEach((post, postIndex) => {
+  const postNumber = Number(post.id.slice(-12));
+  let replies = 0;
+  const add = (comment: DemoComment, id: string, parentId: string | null) => {
+    commentRows.push({
+      id,
+      post_id: post.id,
+      parent_id: parentId,
+      author_id: studentId(comment.from),
+      body: comment.text,
+      created_at: minutesAgo(comment.minutesAgo),
+    });
+    for (const [n, key] of (comment.likedBy ?? []).entries()) {
+      // Likes arrive one minute apart after the comment, so the latest liker is well defined.
+      commentLikeRows.push({ comment_id: id, student_id: studentId(key), created_at: minutesAgo(comment.minutesAgo - n - 1) });
+    }
+    if (comment.deleted) deletedIds.push(id);
+    for (const reply of comment.replies ?? []) add(reply, replyId(postNumber, ++replies), id);
+  };
+  post.comments.forEach((comment, index) => add(comment, commentId(postIndex + 1, index + 1), null));
+});
 const likeRows = POSTS.flatMap((post) => post.likedBy.map((key) => ({ post_id: post.id, student_id: studentId(key) })));
 for (const [table, rows, onConflict] of [
   ['posts', postRows, 'id'],
   ['comments', commentRows, 'id'],
   ['likes', likeRows, 'post_id,student_id'],
+  ['comment_likes', commentLikeRows, 'comment_id,student_id'],
 ] as const) {
   const { error } = await database.from(table).upsert(rows as never, { onConflict, ignoreDuplicates: true });
   if (error) {
     throw error;
   }
 }
-console.log(`Campus Feeds: ${postRows.length} Posts, ${commentRows.length} comments, ${likeRows.length} likes`);
+// Deleting a comment with replies keeps it as "Comment deleted"; doing it again changes nothing.
+if (deletedIds.length) {
+  const { error } = await database.from('comments').delete().in('id', deletedIds);
+  if (error) throw error;
+}
+console.log(
+  `Campus Feeds: ${postRows.length} Posts, ${commentRows.length} comments and replies, ${likeRows.length} Post likes, ${commentLikeRows.length} comment likes, ${deletedIds.length} deleted`,
+);
 
 console.log(`
 Demo data is ready. Every Student's password is ${password === 'cuny-connect-local' ? 'cuny-connect-local' : 'DEMO_STUDENT_PASSWORD'}.

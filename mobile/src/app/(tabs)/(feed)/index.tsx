@@ -14,6 +14,7 @@ import { Fonts, Spacing } from '@/constants/theme';
 import { usePosts } from '@/hooks/use-posts';
 import { campusColors } from '@/lib/campus-colors';
 import { useCampuses } from '@/lib/campuses';
+import { useUnreadNotifications } from '@/lib/notifications';
 
 export default function CampusFeed() {
   const { state: campuses } = useCampuses();
@@ -29,6 +30,7 @@ export default function CampusFeed() {
   const selectedCampus =
     campuses.status === 'loaded' ? campuses.campuses.find((campus) => campus.id === selectedCampusId) : undefined;
   const colors = campusColors(selectedCampus?.shortCode);
+  const unread = useUnreadNotifications();
   return (
     <ThemedView style={styles.screen}>
       <SafeAreaView style={styles.screen} edges={['top', 'bottom']}>
@@ -46,14 +48,19 @@ export default function CampusFeed() {
           ListHeaderComponent={
             <View style={[styles.header, { backgroundColor: colors.primary }]}>
               <View style={[styles.accent, { backgroundColor: colors.secondary }]} />
-              {campuses.status === 'loaded' && selectedCampusId && homeCampusId && (
-                <CampusSwitcher
-                  campuses={campuses.campuses}
-                  selectedId={selectedCampusId}
-                  homeCampusId={homeCampusId}
-                  onSelect={setViewedCampusId}
-                />
-              )}
+              <View style={styles.topRow}>
+                <View style={styles.flex}>
+                  {campuses.status === 'loaded' && selectedCampusId && homeCampusId && (
+                    <CampusSwitcher
+                      campuses={campuses.campuses}
+                      selectedId={selectedCampusId}
+                      homeCampusId={homeCampusId}
+                      onSelect={setViewedCampusId}
+                    />
+                  )}
+                </View>
+                <NotificationBell unread={unread} badgeColor={colors.secondary} />
+              </View>
               <View style={styles.titleRow}>
                 <ThemedText accessibilityRole="header" style={styles.title}>
                   Campus Feed
@@ -117,9 +124,50 @@ export default function CampusFeed() {
   );
 }
 
+/**
+ * The notification bell (#96), on the banner's top row: white, filled when something is unread, with a count badge in
+ * the Campus's second color. Opens the notifications list.
+ */
+function NotificationBell({ unread, badgeColor }: { unread: number; badgeColor: string }) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={unread ? `Notifications, ${unread} new` : 'Notifications'}
+      onPress={() => router.push('/notifications')}
+      hitSlop={4}
+      style={({ pressed }) => [styles.bell, pressed && styles.pressed]}>
+      <SymbolView
+        name={{ ios: unread ? 'bell.fill' : 'bell', android: 'notifications', web: 'notifications' }}
+        size={22}
+        tintColor="#FFFFFF"
+      />
+      {unread > 0 && (
+        <View style={[styles.badge, { backgroundColor: badgeColor }]}>
+          <ThemedText style={styles.badgeText}>{unread > 9 ? '9+' : unread}</ThemedText>
+        </View>
+      )}
+    </Pressable>
+  );
+}
+
 const styles = StyleSheet.create({
   screen: { flex: 1 },
   menuBar: { alignItems: 'flex-start', paddingHorizontal: Spacing.two },
+  flex: { flex: 1 },
+  topRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
+  bell: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', marginRight: -8 },
+  badge: {
+    position: 'absolute',
+    top: 4,
+    right: 2,
+    minWidth: 18,
+    height: 18,
+    borderRadius: 9,
+    paddingHorizontal: 4,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  badgeText: { color: '#1A1A1A', fontSize: 11, lineHeight: 14, fontWeight: '700' },
   content: {
     alignSelf: 'center',
     width: '100%',

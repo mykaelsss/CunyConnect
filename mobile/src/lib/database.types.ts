@@ -429,27 +429,67 @@ export type Database = {
           },
         ];
       };
+      comment_likes: {
+        Row: {
+          comment_id: string;
+          created_at: string;
+          student_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          comment_id: string;
+          created_at?: string;
+          student_id?: string;
+        };
+        Update: {
+          comment_id?: string;
+          created_at?: string;
+          student_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'comment_likes_comment_id_fkey';
+            columns: ['comment_id'];
+            isOneToOne: false;
+            referencedRelation: 'comments';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'comment_likes_student_id_fkey';
+            columns: ['student_id'];
+            isOneToOne: false;
+            referencedRelation: 'students';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
       comments: {
         Row: {
-          author_id: string;
-          body: string;
+          author_id: string | null;
+          body: string | null;
           created_at: string;
+          deleted_at: string | null;
           id: string;
+          parent_id: string | null;
           post_id: string;
         };
         ComputedFields: never;
         Insert: {
-          author_id?: string;
-          body: string;
+          author_id?: string | null;
+          body?: string | null;
           created_at?: string;
+          deleted_at?: string | null;
           id?: string;
+          parent_id?: string | null;
           post_id: string;
         };
         Update: {
-          author_id?: string;
-          body?: string;
+          author_id?: string | null;
+          body?: string | null;
           created_at?: string;
+          deleted_at?: string | null;
           id?: string;
+          parent_id?: string | null;
           post_id?: string;
         };
         Relationships: [
@@ -459,6 +499,13 @@ export type Database = {
             isOneToOne: false;
             referencedRelation: 'students';
             referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'comments_parent_on_same_post';
+            columns: ['parent_id', 'post_id'];
+            isOneToOne: false;
+            referencedRelation: 'comments';
+            referencedColumns: ['id', 'post_id'];
           },
           {
             foreignKeyName: 'comments_post_id_fkey';
@@ -764,15 +811,18 @@ export type Database = {
       };
       likes: {
         Row: {
+          created_at: string;
           post_id: string;
           student_id: string;
         };
         ComputedFields: never;
         Insert: {
+          created_at?: string;
           post_id: string;
           student_id?: string;
         };
         Update: {
+          created_at?: string;
           post_id?: string;
           student_id?: string;
         };
@@ -817,6 +867,72 @@ export type Database = {
           translated_text?: string;
         };
         Relationships: [];
+      };
+      notifications: {
+        Row: {
+          actor_id: string;
+          comment_id: string | null;
+          created_at: string;
+          id: string;
+          kind: string;
+          others_count: number;
+          post_id: string;
+          read_at: string | null;
+          recipient_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          actor_id: string;
+          comment_id?: string | null;
+          created_at?: string;
+          id?: string;
+          kind: string;
+          others_count?: number;
+          post_id: string;
+          read_at?: string | null;
+          recipient_id: string;
+        };
+        Update: {
+          actor_id?: string;
+          comment_id?: string | null;
+          created_at?: string;
+          id?: string;
+          kind?: string;
+          others_count?: number;
+          post_id?: string;
+          read_at?: string | null;
+          recipient_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'notifications_actor_id_fkey';
+            columns: ['actor_id'];
+            isOneToOne: false;
+            referencedRelation: 'students';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'notifications_comment_id_fkey';
+            columns: ['comment_id'];
+            isOneToOne: false;
+            referencedRelation: 'comments';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'notifications_post_id_fkey';
+            columns: ['post_id'];
+            isOneToOne: false;
+            referencedRelation: 'posts';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'notifications_recipient_id_fkey';
+            columns: ['recipient_id'];
+            isOneToOne: false;
+            referencedRelation: 'students';
+            referencedColumns: ['id'];
+          },
+        ];
       };
       post_reports: {
         Row: {
@@ -1086,6 +1202,7 @@ export type Database = {
         Returns: boolean;
       };
       claim_catch_up: { Args: { daily_limit: number; student: string }; Returns: boolean };
+      delete_comment: { Args: { comment: string }; Returns: string };
       event_invite_candidates: {
         Args: { event_id: string };
         Returns: {
@@ -1129,6 +1246,8 @@ export type Database = {
           viewed_at: string;
         }[];
       };
+      mark_notifications_read: { Args: Record<PropertyKey, never>; Returns: undefined };
+      post_comments: { Args: { post: string }; Returns: Json };
       profile_in_common: {
         Args: { other_id: string };
         Returns: {
@@ -1153,6 +1272,10 @@ export type Database = {
         Returns: undefined;
       };
       record_event_view: { Args: { event_id: string }; Returns: undefined };
+      refresh_like_notification: {
+        Args: { comment: string; fresh: boolean; post: string; recipient: string };
+        Returns: undefined;
+      };
       release_assistant_draft_send: { Args: { draft: string }; Returns: undefined };
       release_assistant_question: { Args: { student: string }; Returns: undefined };
       release_assistant_share: { Args: { answer: string }; Returns: undefined };

@@ -41,7 +41,7 @@ it('lets another Student like, unlike and comment on a Post', async () => {
   const { data } = await author
     .from('posts')
     .select(
-      'author:students!posts_author_id_campus_id_fkey(id), likes(count), mine:likes(student_id), comments(body, students(id, name))',
+      'author:students!posts_author_id_campus_id_fkey(id), likes(count), mine:likes(student_id), comments(body, students!comments_author_id_fkey(id, name))',
     )
     .eq('mine.student_id', SEEDED_STUDENT_ID)
     .eq('id', post.id)
@@ -99,7 +99,7 @@ it('lets a Student browse another Campus’s Posts newest first and like and com
 
   const { data: interactions } = await local
     .from('posts')
-    .select('likes(count), comments(body, author:students(id))')
+    .select('likes(count), comments(body, author:students!comments_author_id_fkey(id))')
     .eq('id', newer.data.id)
     .single()
     .throwOnError();

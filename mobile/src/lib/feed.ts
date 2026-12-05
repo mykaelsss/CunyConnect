@@ -3,8 +3,6 @@ import { supabase } from './supabase';
 
 const photos = supabase.storage.from('post-photos');
 export const POST_PAGE_SIZE = 20;
-export const COMMENT_PAGE_SIZE = 10;
-const commentFields = 'id, body, created_at, author:students(id, name)';
 type Cursor = { created_at: string; id: string };
 
 function olderThan({ created_at, id }: Cursor) {
@@ -31,14 +29,13 @@ export async function loadPosts(
     .from('posts')
     .select(
       `id, body, photo_path, photo_width, photo_height, created_at, author:students!posts_author_id_campus_id_fkey(id, name, photo_path),
-      likes(count), mine:likes(student_id), myReports:post_reports(post_id), commentTotal:comments(count), replies:comments(${commentFields})`,
+      likes(count), mine:likes(student_id), myReports:post_reports(post_id), commentTotal:comments(count)`,
     )
     .eq('mine.student_id', student.id)
+    // The comment count includes replies but not "Comment deleted" placeholders (#96).
+    .is('commentTotal.deleted_at', null)
     .order('created_at', { ascending: false })
     .order('id', { ascending: false })
-    .order('created_at', { referencedTable: 'replies', ascending: false })
-    .order('id', { referencedTable: 'replies', ascending: false })
-    .limit(COMMENT_PAGE_SIZE, { referencedTable: 'replies' })
     .limit(POST_PAGE_SIZE);
   if (before) {
     query = query.or(olderThan(before));
@@ -68,8 +65,6 @@ export async function loadPosts(
     liked: post.mine.length > 0,
     // Row-level security only shows a Student their own reports.
     reported: post.myReports.length > 0,
-    comments: post.replies,
-    hasMoreComments: post.replies.length < post.commentTotal[0].count,
   }));
 }
 
@@ -115,13 +110,6 @@ export async function deletePost(post: Pick<FeedPost, 'id' | 'photo_path'>) {
   if (post.photo_path) await photos.remove([post.photo_path]);
 }
 
-/** Deletes a comment the signed-in Student wrote, or one on a Post they wrote. */
-export async function deleteComment(commentId: string) {
-  const { data } = await supabase.from('comments').delete().eq('id', commentId).select('id').throwOnError();
-  if (data.length === 0) {
-    throw new Error('You can only delete your own comments and comments on your Posts.');
-  }
-}
 
 export async function setLiked(postId: string, studentId: string, liked: boolean) {
   if (liked) {
@@ -139,25 +127,4 @@ export async function setLiked(postId: string, studentId: string, liked: boolean
   }
 }
 
-export async function loadComments(postId: string, before: Cursor) {
-  const { data } = await supabase
-    .from('comments')
-    .select(commentFields)
-    .eq('post_id', postId)
-    .or(olderThan(before))
-    .order('created_at', { ascending: false })
-    .order('id', { ascending: false })
-    .limit(COMMENT_PAGE_SIZE)
-    .throwOnError();
-  return data;
-}
 
-export async function addComment(postId: string, body: string) {
-  const { data } = await supabase
-    .from('comments')
-    .insert({ post_id: postId, body: body.trim() })
-    .select(commentFields)
-    .single()
-    .throwOnError();
-  return data;
-}
