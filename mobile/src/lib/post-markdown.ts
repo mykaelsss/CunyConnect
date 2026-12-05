@@ -31,3 +31,21 @@ export function postMarkdown(body: string): string {
 export function isWebLink(url: string): boolean {
   return /^https?:\/\/\S+$/i.test(url.trim());
 }
+
+const EMPHASIS = /(^|[\s(])(\*\*|__|\*|_)(\S(?:.*?\S)?)\2(?=$|[\s.,!?;:)])/gm;
+
+/**
+ * A Post's text for a one-line preview, such as a search result (#89): its formatting removed, so no "**" or "- "
+ * shows, links reduced to their text, and lines joined with spaces.
+ */
+export function postPlainText(body: string): string {
+  return body
+    .replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1')
+    .replace(/^\s*(?:[-*+]|\d+[.)])\s+/gm, '')
+    // Bold and italic around whole words only, so "2*3*4" and "snake_case" stay as written. Twice, for "***both***".
+    .replace(EMPHASIS, '$1$3')
+    .replace(EMPHASIS, '$1$3')
+    .replace(/\\([\\`*_{}[\]()#+\-.!>~|$&])/g, '$1')
+    .replace(/\s+/g, ' ')
+    .trim();
+}

@@ -1157,6 +1157,7 @@ export type Database = {
       release_assistant_question: { Args: { student: string }; Returns: undefined };
       release_assistant_share: { Args: { answer: string }; Returns: undefined };
       release_catch_up: { Args: { student: string }; Returns: undefined };
+      search_everything: { Args: { query: string }; Returns: Json };
       search_students: {
         Args: { query: string };
         Returns: {
