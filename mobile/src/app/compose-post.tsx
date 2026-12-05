@@ -32,6 +32,9 @@ import { isWebLink } from '@/lib/post-markdown';
 import { useSignedInStudent } from '@/lib/session';
 import { profilePhotoUrl, type PickedPhoto } from '@/lib/students';
 
+/** The link being added or changed in the toolbar: its address, the text to show for a new link, and any error. */
+type LinkDraft = { url: string; label: string; error: string | null };
+
 /** Matches the Campus Feed, so the draft reads like the Post it becomes. */
 const CONTENT_WIDTH = 680;
 
@@ -51,7 +54,7 @@ export default function ComposePost() {
   const [text, setText] = useState('');
   const [format, setFormat] = useState<StyleState | null>(null);
   const [selection, setSelection] = useState({ start: 0, end: 0 });
-  const [link, setLink] = useState<{ url: string; label: string; error: string | null } | null>(null);
+  const [linkDraft, setLinkDraft] = useState<LinkDraft | null>(null);
   const [photo, setPhoto] = useState<PickedPhoto | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -65,31 +68,35 @@ export default function ComposePost() {
   const canPost = !busy && text.trim().length > 0;
   const hasDraft = text.trim().length > 0 || photo !== null;
   const onLink = format?.link.isActive ?? false;
+  const linkFieldStyle = [styles.linkField, { color: theme.text, backgroundColor: theme.backgroundElement }];
   const hasSelection = selection.end > selection.start;
 
   function openLink() {
-    setLink({ url: onLink ? (format?.link.destination ?? '') : '', label: '', error: null });
+    setLinkDraft({ url: onLink ? (format?.link.destination ?? '') : '', label: '', error: null });
   }
 
   /** Links the selected words (or changes the link the cursor is on), or else adds a new link with its own text. */
+  function closeLink() {
+    setLinkDraft(null);
+    editor.current?.focus();
+  }
+
   function saveLink() {
-    if (!link) return;
-    const typed = link.url.trim();
+    if (!linkDraft) return;
+    const typed = linkDraft.url.trim();
     const url = /^[a-z][a-z0-9+.-]*:/i.test(typed) ? typed : `https://${typed}`;
     if (!typed || !isWebLink(url)) {
-      setLink({ ...link, error: 'Enter a web address, like forms.gle/abc or https://hunter.cuny.edu.' });
+      setLinkDraft({ ...linkDraft, error: 'Enter a web address, like forms.gle/abc or https://hunter.cuny.edu.' });
       return;
     }
     if (onLink || hasSelection) editor.current?.setLink(url);
-    else editor.current?.insertLink(link.label.trim() || typed, url);
-    setLink(null);
-    editor.current?.focus();
+    else editor.current?.insertLink(linkDraft.label.trim() || typed, url);
+    closeLink();
   }
 
   function removeLink() {
     editor.current?.removeLink();
-    setLink(null);
-    editor.current?.focus();
+    closeLink();
   }
 
   async function pickPhoto() {
@@ -251,37 +258,37 @@ export default function ComposePost() {
             },
           ]}
         >
-          {link ? (
+          {linkDraft ? (
             <View style={styles.linkPanel}>
               <TextInput
                 accessibilityLabel="Link address"
                 placeholder="Web address"
                 placeholderTextColor={theme.textSecondary}
-                value={link.url}
-                onChangeText={(url) => setLink({ ...link, url, error: null })}
+                value={linkDraft.url}
+                onChangeText={(url) => setLinkDraft({ ...linkDraft, url, error: null })}
                 onSubmitEditing={saveLink}
                 autoFocus
                 autoCapitalize="none"
                 autoCorrect={false}
                 keyboardType="url"
                 returnKeyType="done"
-                style={[styles.linkField, { color: theme.text, backgroundColor: theme.backgroundElement }]}
+                style={linkFieldStyle}
               />
               {!onLink && !hasSelection && (
                 <TextInput
                   accessibilityLabel="Link text"
                   placeholder="Text to show (optional)"
                   placeholderTextColor={theme.textSecondary}
-                  value={link.label}
-                  onChangeText={(label) => setLink({ ...link, label })}
+                  value={linkDraft.label}
+                  onChangeText={(label) => setLinkDraft({ ...linkDraft, label })}
                   onSubmitEditing={saveLink}
                   returnKeyType="done"
-                  style={[styles.linkField, { color: theme.text, backgroundColor: theme.backgroundElement }]}
+                  style={linkFieldStyle}
                 />
               )}
-              {link.error && (
+              {linkDraft.error && (
                 <ThemedText type="small" themeColor="danger" accessibilityRole="alert">
-                  {link.error}
+                  {linkDraft.error}
                 </ThemedText>
               )}
               <View style={styles.linkActions}>
@@ -293,10 +300,7 @@ export default function ComposePost() {
                 <View style={styles.spacer} />
                 <Pressable
                   accessibilityRole="button"
-                  onPress={() => {
-                    setLink(null);
-                    editor.current?.focus();
-                  }}
+                  onPress={closeLink}
                   hitSlop={8}
                   style={styles.linkAction}
                 >
@@ -476,7 +480,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     gap: 4,
   },
-  format: { width: 44, height: 40, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
+  format: { width: 44, height: 44, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
   linkPanel: { width: '100%', maxWidth: CONTENT_WIDTH - 40, alignSelf: 'center', gap: 8, paddingVertical: 4 },
   linkField: { minHeight: 44, borderRadius: 10, paddingHorizontal: 12, fontSize: 16 },
   linkActions: { flexDirection: 'row', alignItems: 'center', gap: 18 },
