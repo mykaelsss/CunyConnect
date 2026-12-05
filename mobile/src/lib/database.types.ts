@@ -109,17 +109,23 @@ export type Database = {
         Row: {
           id: string;
           name: string;
+          primary_color: string;
+          secondary_color: string;
           short_code: string;
         };
         ComputedFields: never;
         Insert: {
           id?: string;
           name: string;
+          primary_color?: string;
+          secondary_color?: string;
           short_code: string;
         };
         Update: {
           id?: string;
           name?: string;
+          primary_color?: string;
+          secondary_color?: string;
           short_code?: string;
         };
         Relationships: [];

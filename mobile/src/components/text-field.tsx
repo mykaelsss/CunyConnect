@@ -1,10 +1,11 @@
-import { StyleSheet, TextInput, View, type TextInputProps } from 'react-native';
+import type { ComponentProps } from 'react';
+import { StyleSheet, TextInput, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 
-type TextFieldProps = TextInputProps & {
+type TextFieldProps = ComponentProps<typeof TextInput> & {
   label: string;
   /** Shown under the field, such as what the field is for or how long it can be. */
   hint?: string;

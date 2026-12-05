@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { Pressable, StyleSheet, View, type TextInputProps } from 'react-native';
+import { useState, type ComponentProps } from 'react';
+import { Pressable, StyleSheet, View, type TextInput } from 'react-native';
 
 import { TextField } from '@/components/text-field';
 import { ThemedText } from '@/components/themed-text';
@@ -14,7 +14,7 @@ export function PasswordField({
   isNew,
   hint,
   ...rest
-}: Omit<TextInputProps, 'secureTextEntry'> & {
+}: Omit<ComponentProps<typeof TextInput>, 'secureTextEntry'> & {
   label?: string;
   /** True when choosing a password, so password managers offer to generate and save one. */
   isNew?: boolean;

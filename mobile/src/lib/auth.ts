@@ -1,4 +1,5 @@
 import { isAuthApiError } from '@supabase/supabase-js';
+import { uuid } from 'expo';
 
 import { supabase } from './supabase';
 
@@ -9,28 +10,37 @@ export const PASSWORD_MIN_LENGTH = 8;
  * Why a Student asks for a 6-digit code by email:
  * to sign up (proving they own a CUNY inbox), to sign in without their password, or to reset a forgotten one.
  */
-export type CodeRequest =
-  | { purpose: 'signUp'; email: string; homeCampusId: string }
-  | { purpose: 'signIn'; email: string }
-  | { purpose: 'resetPassword'; email: string };
+export type CodeRequest = { purpose: 'signUp' | 'signIn' | 'resetPassword'; email: string };
+
+/** Starts email confirmation for a new account and detects a repeated signup without sending a sign-in code. */
+export async function startSignUp(email: string, homeCampusId: string) {
+  const { data, error } = await supabase.auth.signUp({
+    email,
+    // Supabase requires a password for signup. Students choose theirs after proving they own the email.
+    password: `Aa1!${uuid.v4()}`,
+    options: { data: { home_campus_id: homeCampusId } },
+  });
+  if (isAuthApiError(error) && (error.code === 'user_already_exists' || error.code === 'email_exists')) {
+    return 'existingAccount';
+  }
+  if (error) {
+    throw new Error(error.message);
+  }
+  // With signup confirmation enabled, Supabase can return a synthetic user with no identities.
+  return data.user?.identities?.length === 0 ? 'existingAccount' : 'codeSent';
+}
 
 /**
  * Emails a 6-digit code.
  *
- * Signing up with an email that already has an account just signs that Student in, since the code proves the inbox is theirs.
- * A new Student's Home Campus travels with the request and is stored on them once they verify the code.
- * The server rejects emails outside cuny.edu, and new Students without a Home Campus,
- * with a message written for the Student, so that message is shown as is.
+ * For signup this only resends the confirmation code from startSignUp.
  * A reset request for an email with no account sends nothing and reports no error, so nobody can probe for accounts that way.
  */
 export async function sendCode(request: CodeRequest) {
   const email = request.email.trim();
   switch (request.purpose) {
     case 'signUp': {
-      const { error } = await supabase.auth.signInWithOtp({
-        email,
-        options: { shouldCreateUser: true, data: { home_campus_id: request.homeCampusId } },
-      });
+      const { error } = await supabase.auth.resend({ type: 'signup', email });
       if (error) {
         throw new Error(error.message);
       }
