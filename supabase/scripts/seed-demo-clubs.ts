@@ -9,7 +9,7 @@ import { serviceDatabase, supabaseCredentials } from './support/environment.ts';
 const EMAIL = 'demo.umarbin.siddiki@stu.bmcc.cuny.edu';
 // Name fragments matched case-insensitively against BMCC's listed Clubs; the first match of each is used.
 const JOINED = ['computer programming', 'coalition', 'myanmar'];
-const STARRED = ['entrepreneur', 'photography', 'math', 'film'];
+const STARRED = ['entrepreneur', 'math'];
 
 const { url, serviceRoleKey } = supabaseCredentials();
 const database = serviceDatabase(url, serviceRoleKey);
@@ -43,11 +43,8 @@ function pick(fragments: string[]): { id: string; name: string }[] {
     return [club];
   });
 }
-let joined = pick(JOINED);
-if (joined.length < 3) joined = joined.concat(clubs.filter((c) => !used.has(c.id)).slice(0, 3 - joined.length));
-joined.forEach((c) => used.add(c.id));
-let starred = pick(STARRED);
-if (starred.length < 2) starred = starred.concat(clubs.filter((c) => !used.has(c.id)).slice(0, 2 - starred.length));
+const joined = pick(JOINED);
+const starred = pick(STARRED);
 
 for (const [table, rows] of [
   ['club_members', joined],
