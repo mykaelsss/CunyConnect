@@ -1,3 +1,8 @@
+import { channelImage } from '@cuny-connect/shared/club-tools';
+import { startDirectMessage } from '@cuny-connect/shared/direct-messages';
+import { inviteClassmate } from '@cuny-connect/shared/events';
+import { clearShare, peekShare, sendShare } from '@cuny-connect/shared/share';
+import { profilePhotoUrl, searchStudents, type StudentSearchResult } from '@cuny-connect/shared/students';
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, View } from 'react-native';
@@ -11,11 +16,7 @@ import { ThemedView } from '@/components/themed-view';
 import { MaxContentWidth, Spacing } from '@/constants/theme';
 import { useAsyncData } from '@/hooks/use-async-data';
 import { WithChat } from '@/lib/chat';
-import { channelImage } from '@/lib/club-tools';
-import { startDirectMessage } from '@/lib/direct-messages';
-import { inviteClassmate } from '@/lib/events';
-import { clearShare, peekShare, sendShare } from '@/lib/share';
-import { profilePhotoUrl, searchStudents, type StudentSearchResult } from '@/lib/students';
+import { supabase } from '@/lib/supabase';
 
 /** How long to wait after the Student stops typing before searching. */
 const SEARCH_DELAY_MS = 250;
@@ -96,7 +97,7 @@ function ShareTo() {
     'Could not load your chats.',
   );
   const { state: students } = useAsyncData(
-    () => searchStudents(searchedQuery),
+    () => searchStudents(supabase, searchedQuery),
     [searchedQuery],
     'Could not search Students.',
   );
@@ -129,11 +130,11 @@ function ShareTo() {
           .map((student: StudentSearchResult) => ({
             key: `student-${student.id}`,
             name: student.name,
-            image: student.photoPath ? profilePhotoUrl(student.photoPath) : null,
+            image: student.photoPath ? profilePhotoUrl(supabase, student.photoPath) : null,
             subtitle: student.major ?? undefined,
             inviteeId: student.id,
             channel: async () => {
-              const [type, id] = (await startDirectMessage(student.id)).split(':');
+              const [type, id] = (await startDirectMessage(supabase, student.id)).split(':');
               return client.channel(type, id);
             },
           }))
@@ -147,7 +148,7 @@ function ShareTo() {
       if (item.kind === 'event' && target.inviteeId) {
         // Sharing an event with one Student also invites them, as Invite mutuals does. Best effort: the database
         // only lets you invite Classmates, so for anyone else the shared card is enough and this quietly does nothing.
-        await inviteClassmate(item.id, target.inviteeId).catch(() => {});
+        await inviteClassmate(supabase, item.id, target.inviteeId).catch(() => {});
       }
       router.dismiss();
       router.push({ pathname: '/chat/[cid]', params: { cid: channel.cid } });

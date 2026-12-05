@@ -1,3 +1,4 @@
+import { getInCommon, type InCommonItem } from '@cuny-connect/shared/students';
 import { router } from 'expo-router';
 import { SymbolView, type SymbolViewProps } from 'expo-symbols';
 import { Pressable, StyleSheet, View } from 'react-native';
@@ -7,7 +8,7 @@ import { Spacing } from '@/constants/theme';
 import { useAsyncData } from '@/hooks/use-async-data';
 import { useTheme } from '@/hooks/use-theme';
 import { useSignedInStudent } from '@/lib/session';
-import { getInCommon, type InCommonItem } from '@/lib/students';
+import { supabase } from '@/lib/supabase';
 
 type Group = {
   kind: InCommonItem['kind'];
@@ -47,7 +48,7 @@ export function InCommon({ studentId }: { studentId: string }) {
   const theme = useTheme();
   const isMe = !me || me.id === studentId;
   const { state } = useAsyncData(
-    () => (isMe ? Promise.resolve([]) : getInCommon(studentId)),
+    () => (isMe ? Promise.resolve([]) : getInCommon(supabase, studentId)),
     [studentId, isMe],
     'Could not load what you have in common.',
   );

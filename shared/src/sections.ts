@@ -1,7 +1,7 @@
 import { FunctionsHttpError } from '@supabase/supabase-js';
 
 import type { Database } from './database.types';
-import { supabase } from './supabase';
+import type { CunyClient } from './client';
 
 export type Term = { id: string; name: string };
 
@@ -86,8 +86,8 @@ function toSection(row: SectionRow): Section {
 }
 
 /** Terms in calendar order, such as Fall 2026 then Spring 2027. */
-export async function listTerms(): Promise<Term[]> {
-  const { data, error } = await supabase.from('terms').select('id, name');
+export async function listTerms(db: CunyClient): Promise<Term[]> {
+  const { data, error } = await db.from('terms').select('id, name');
   if (error) {
     throw error;
   }
@@ -113,12 +113,12 @@ export function parseCourseQuery(query: string): { subject: string; number: stri
 }
 
 /** Courses on a Campus whose subject and number start with what the Student typed, such as "PSYCH 100". */
-export async function searchCourses(campusId: string, query: string): Promise<Course[]> {
+export async function searchCourses(db: CunyClient, campusId: string, query: string): Promise<Course[]> {
   const { subject, number } = parseCourseQuery(query);
   if (!subject && !number) {
     return [];
   }
-  let request = supabase.from('courses').select('id, subject, number, title').eq('campus_id', campusId);
+  let request = db.from('courses').select('id, subject, number, title').eq('campus_id', campusId);
   if (subject) {
     request = request.like('subject', `${subject}%`);
   }
@@ -133,8 +133,8 @@ export async function searchCourses(campusId: string, query: string): Promise<Co
 }
 
 /** The Sections of a Course in a Term, by class number. */
-export async function listSections(courseId: string, termId: string): Promise<Section[]> {
-  const { data, error } = await supabase
+export async function listSections(db: CunyClient, courseId: string, termId: string): Promise<Section[]> {
+  const { data, error } = await db
     .from('sections')
     .select(sectionColumns)
     .eq('course_id', courseId)
@@ -147,8 +147,8 @@ export async function listSections(courseId: string, termId: string): Promise<Se
 }
 
 /** Every Section the Student is enrolled in, with the Classmates in each. */
-export async function listMySections(studentId: string): Promise<MySection[]> {
-  const { data, error } = await supabase
+export async function listMySections(db: CunyClient, studentId: string): Promise<MySection[]> {
+  const { data, error } = await db
     .from('enrollments')
     .select(
       `sections (${sectionColumns},
@@ -261,13 +261,13 @@ export function termTabs(sections: MySection[], today: Date = new Date()): { tab
 }
 
 /** Enrolls the signed-in Student in a Section on their Home Campus, through the add-section server function. */
-export async function addSection(sectionId: string): Promise<void> {
-  await invokeSectionFunction('add-section', sectionId, 'Could not add that Section.');
+export async function addSection(db: CunyClient, sectionId: string): Promise<void> {
+  await invokeSectionFunction(db, 'add-section', sectionId, 'Could not add that Section.');
 }
 
 /** Calls a server function, turning its refusal into an error whose message the app can show as-is. */
-async function invokeSectionFunction(name: string, sectionId: string, fallback: string): Promise<void> {
-  const { error } = await supabase.functions.invoke(name, { body: { sectionId } });
+async function invokeSectionFunction(db: CunyClient, name: string, sectionId: string, fallback: string): Promise<void> {
+  const { error } = await db.functions.invoke(name, { body: { sectionId } });
   if (!error) {
     return;
   }

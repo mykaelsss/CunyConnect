@@ -1,14 +1,3 @@
-import { router } from 'expo-router';
-import { SymbolView } from 'expo-symbols';
-import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
-import { ActivityIndicator, KeyboardAvoidingView, Modal, Platform, Pressable, StyleSheet, TextInput, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
-
-import { ProfilePhoto } from '@/components/profile-photo';
-import { ThemedText } from '@/components/themed-text';
-import { TranslatableText } from '@/components/translatable-text';
-import { MaxContentWidth } from '@/constants/theme';
-import { useTheme } from '@/hooks/use-theme';
 import {
   addComment,
   ancestorsOf,
@@ -19,12 +8,33 @@ import {
   setCommentLiked,
   type ThreadComment,
   type Threads,
-} from '@/lib/comments';
+} from '@cuny-connect/shared/comments';
+import { errorMessage } from '@cuny-connect/shared/error-message';
+import { profilePhotoUrl } from '@cuny-connect/shared/students';
+import { postTimestamp } from '@cuny-connect/shared/timestamp';
+import { router } from 'expo-router';
+import { SymbolView } from 'expo-symbols';
+import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
+import {
+  ActivityIndicator,
+  KeyboardAvoidingView,
+  Modal,
+  Platform,
+  Pressable,
+  StyleSheet,
+  TextInput,
+  View,
+} from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+
+import { ProfilePhoto } from '@/components/profile-photo';
+import { ThemedText } from '@/components/themed-text';
+import { TranslatableText } from '@/components/translatable-text';
+import { MaxContentWidth } from '@/constants/theme';
+import { useTheme } from '@/hooks/use-theme';
 import { confirmDestructive } from '@/lib/confirm';
-import { errorMessage } from '@/lib/error-message';
 import { useSignedInStudent } from '@/lib/session';
-import { profilePhotoUrl } from '@/lib/students';
-import { postTimestamp } from '@/lib/timestamp';
+import { supabase } from '@/lib/supabase';
 
 /** A comment's view, for scrolling to it. */
 export type CommentView = ComponentRef<typeof View>;
@@ -102,11 +112,11 @@ export function CommentThread({
     },
     [highlightId],
   );
-  const reload = useCallback(async () => show(await loadComments(postId)), [postId, show]);
+  const reload = useCallback(async () => show(await loadComments(supabase, postId)), [postId, show]);
 
   useEffect(() => {
     let live = true;
-    loadComments(postId)
+    loadComments(supabase, postId)
       .then((loaded) => live && show(loaded))
       .catch((cause) => live && setError(errorMessage(cause, 'Could not load the comments.')));
     return () => {
@@ -148,7 +158,7 @@ export function CommentThread({
   async function send() {
     if (!student || !draft.trim()) return;
     const parent = replyingTo;
-    const added = await addComment(student, postId, draft, parent?.id ?? null);
+    const added = await addComment(supabase, student, postId, draft, parent?.id ?? null);
     dismissComposer();
     setDraft('');
     setReplyingTo(null);
@@ -169,7 +179,7 @@ export function CommentThread({
 
   async function like(comment: ThreadComment) {
     const liked = !comment.liked;
-    await setCommentLiked(comment.id, student!.id, liked);
+    await setCommentLiked(supabase, comment.id, student!.id, liked);
     setComments((current) =>
       (current ?? []).map((item) =>
         item.id === comment.id && item.liked !== liked
@@ -187,7 +197,7 @@ export function CommentThread({
       'Delete comment',
     );
     if (!confirmed) return;
-    await deleteComment(comment.id);
+    await deleteComment(supabase, comment.id);
     if (replyingTo?.id === comment.id) setReplyingTo(null);
     onCountChange(-1);
     // The database may also have removed placeholders left with no replies; reload to match it.
@@ -437,7 +447,7 @@ function CommentNode({
             hitSlop={(44 - photoSize) / 2}
             onPress={() => comment.author && openProfile(comment.author.id)}>
             <ProfilePhoto
-              uri={comment.author?.photoPath ? profilePhotoUrl(comment.author.photoPath) : null}
+              uri={comment.author?.photoPath ? profilePhotoUrl(supabase, comment.author.photoPath) : null}
               size={photoSize}
             />
           </Pressable>

@@ -1,9 +1,9 @@
+import type { CampusColors } from '@cuny-connect/shared/campus-colors';
 import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
-import type { CampusColors } from '@/lib/campus-colors';
 
 type ButtonProps = {
   label: string;

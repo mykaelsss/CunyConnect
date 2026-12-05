@@ -1,3 +1,10 @@
+import {
+  CATCH_UP_MIN_UNREAD,
+  catchUpFailed,
+  requestCatchUp,
+  type CatchUp,
+  type UnreadBoundary,
+} from '@cuny-connect/shared/catch-up';
 import { SymbolView } from 'expo-symbols';
 import { useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'react-native';
@@ -5,7 +12,7 @@ import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'reac
 import { ThemedText } from '@/components/themed-text';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
-import { CATCH_UP_MIN_UNREAD, catchUpFailed, requestCatchUp, type CatchUp, type UnreadBoundary } from '@/lib/catch-up';
+import { supabase } from '@/lib/supabase';
 
 type State =
   | { status: 'offered' }
@@ -28,7 +35,7 @@ export function CatchUpBar({ cid, boundary }: { cid: string; boundary: UnreadBou
 
   const load = () => {
     setState({ status: 'loading' });
-    requestCatchUp(cid, boundary).then(
+    requestCatchUp(supabase, cid, boundary).then(
       (catchUp) => setState({ status: 'done', catchUp }),
       (error: unknown) =>
         setState({

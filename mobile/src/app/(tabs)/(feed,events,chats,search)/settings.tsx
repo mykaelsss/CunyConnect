@@ -1,3 +1,5 @@
+import { errorMessage } from '@cuny-connect/shared/error-message';
+import { preferredLanguages, savePreferredLanguage } from '@cuny-connect/shared/students';
 import { useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 
@@ -10,9 +12,8 @@ import {
   useAppearancePreference,
   type AppearancePreference,
 } from '@/lib/appearance';
-import { errorMessage } from '@/lib/error-message';
 import { useSession, useSignedInStudent } from '@/lib/session';
-import { preferredLanguages, savePreferredLanguage } from '@/lib/students';
+import { supabase } from '@/lib/supabase';
 
 const appearanceOptions: { value: AppearancePreference; label: string }[] = [
   { value: 'system', label: 'System' },
@@ -68,7 +69,7 @@ function TranslateLanguage() {
     setSelected(language);
     setError(null);
     try {
-      await savePreferredLanguage(studentId, language);
+      await savePreferredLanguage(supabase, studentId, language);
       await reloadStudent();
     } catch (cause) {
       setSelected(previous);

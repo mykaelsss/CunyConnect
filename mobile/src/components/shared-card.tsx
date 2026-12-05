@@ -1,3 +1,4 @@
+import { sharedItemOf } from '@cuny-connect/shared/share';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { Pressable, StyleSheet, View } from 'react-native';
@@ -6,7 +7,6 @@ import { useMessageContext } from 'stream-chat-expo';
 import { ProfilePhoto } from '@/components/profile-photo';
 import { ThemedText } from '@/components/themed-text';
 import { useTheme } from '@/hooks/use-theme';
-import { sharedItemOf } from '@/lib/share';
 
 /**
  * Sits at the top of a chat bubble (Stream's MessageContentTopView slot, like a partial rendered inside each

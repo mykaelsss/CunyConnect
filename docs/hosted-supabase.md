@@ -10,8 +10,10 @@ No keys live in this repo. Ask Umarbin for an invite to the Supabase organizatio
 
 You need only `mobile/.env`, and every value in it is public (it ships inside the app):
 
+From the repository root:
+
 ```sh
-cd mobile && npm install && cp .env.example .env
+npm install && cp mobile/.env.example mobile/.env
 ```
 
 Then set, in `mobile/.env`:

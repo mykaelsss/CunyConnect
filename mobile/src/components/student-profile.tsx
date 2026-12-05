@@ -1,3 +1,5 @@
+import { profilePhotoUrl, studentTypeLabel, type Profile } from '@cuny-connect/shared/students';
+import { useCampuses } from '@cuny-connect/shared/use-campuses';
 import { SymbolView } from 'expo-symbols';
 import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
@@ -6,8 +8,7 @@ import { ProfilePhoto } from '@/components/profile-photo';
 import { ThemedText } from '@/components/themed-text';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
-import { useCampuses } from '@/lib/campuses';
-import { profilePhotoUrl, studentTypeLabel, type Profile } from '@/lib/students';
+import { supabase } from '@/lib/supabase';
 
 /**
  * A Student's profile as anyone sees it: photo, name, major and class year, Home Campus, bio and Student Type.
@@ -27,7 +28,7 @@ export function StudentProfile({
   action?: ReactNode;
 }) {
   const theme = useTheme();
-  const { state: campuses } = useCampuses();
+  const { state: campuses } = useCampuses(supabase);
 
   const campusName = (id: string | null) =>
     campuses.status === 'loaded' ? campuses.campuses.find((campus) => campus.id === id)?.name : undefined;
@@ -40,7 +41,7 @@ export function StudentProfile({
       <View style={styles.identity}>
         <View style={styles.photo}>
           <ProfilePhoto
-            uri={profile.photoPath ? profilePhotoUrl(profile.photoPath) : null}
+            uri={profile.photoPath ? profilePhotoUrl(supabase, profile.photoPath) : null}
             size={112}
             accessibilityLabel={`Profile photo of ${profile.name}`}
           />

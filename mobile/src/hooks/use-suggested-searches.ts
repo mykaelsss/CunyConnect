@@ -1,9 +1,10 @@
+import { getClubDirectory } from '@cuny-connect/shared/clubs';
+import { loadEvents, trending, type EventSummary } from '@cuny-connect/shared/events';
+import { courseCode, listMySections, termTabs } from '@cuny-connect/shared/sections';
+import type { Student } from '@cuny-connect/shared/students';
 import { useEffect, useState } from 'react';
 
-import { getClubDirectory } from '@/lib/clubs';
-import { loadEvents, trending, type EventSummary } from '@/lib/events';
-import { courseCode, listMySections, termTabs } from '@/lib/sections';
-import type { Student } from '@/lib/students';
+import { supabase } from '@/lib/supabase';
 
 /** Why a search is suggested, which also picks its icon. */
 export type SuggestionReason = 'course' | 'major' | 'club';
@@ -37,12 +38,12 @@ export function useSearchStarters(student: Student | null): SearchStarters {
     let live = true;
     const now = new Date();
     void Promise.allSettled([
-      loadEvents().then((events) => trending(events, campusId).slice(0, TRENDING)),
-      listMySections(studentId).then((sections) => {
+      loadEvents(supabase).then((events) => trending(events, campusId).slice(0, TRENDING)),
+      listMySections(supabase, studentId).then((sections) => {
         const { tabs, openIndex } = termTabs(sections, now);
         return (tabs[openIndex]?.sections ?? []).map((section) => courseCode(section.course));
       }),
-      getClubDirectory(campusId).then((clubs) => dailyPick(clubs.map((club) => club.name), 3, now)),
+      getClubDirectory(supabase, campusId).then((clubs) => dailyPick(clubs.map((club) => club.name), 3, now)),
     ]).then(([events, courses, clubs]) => {
       if (!live) return;
       const value = <T,>(result: PromiseSettledResult<T[]>) => (result.status === 'fulfilled' ? result.value : []);

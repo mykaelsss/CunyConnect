@@ -1,9 +1,9 @@
+import type { Translation } from '@cuny-connect/shared/translate';
 import { StyleSheet, View } from 'react-native';
 
 import { PostBody } from '@/components/post-body';
 import { ThemedText } from '@/components/themed-text';
 import { useTheme } from '@/hooks/use-theme';
-import type { Translation } from '@/lib/translate';
 
 /** A translation shown under the original text (#17): a thin line, a "Translated" label, then the translation. */
 export function TranslationBlock({

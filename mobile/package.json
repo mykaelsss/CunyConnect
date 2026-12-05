@@ -3,6 +3,7 @@
   "version": "1.0.0",
   "main": "expo-router/entry",
   "dependencies": {
+    "@cuny-connect/shared": "*",
     "@expo/ui": "~58.1.0",
     "@react-native-community/netinfo": "12.0.1",
     "@supabase/supabase-js": "^2.120.0",
@@ -56,8 +57,5 @@
   "enriched-markdown": {
     "enableCodeHighlight": false,
     "enableMath": false
-  },
-  "allowScripts": {
-    "react-native-enriched-markdown": false
   }
 }

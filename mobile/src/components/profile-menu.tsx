@@ -1,3 +1,7 @@
+import { signOut } from '@cuny-connect/shared/auth';
+import { errorMessage } from '@cuny-connect/shared/error-message';
+import { profilePhotoUrl } from '@cuny-connect/shared/students';
+import { useCampuses } from '@cuny-connect/shared/use-campuses';
 import { router, usePathname } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
 import { useState, type ComponentProps } from 'react';
@@ -8,11 +12,8 @@ import { SidePanel } from '@/components/side-panel';
 import { ThemedText } from '@/components/themed-text';
 import { Fonts, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
-import { signOut } from '@/lib/auth';
-import { useCampuses } from '@/lib/campuses';
-import { errorMessage } from '@/lib/error-message';
 import { useSignedInStudent } from '@/lib/session';
-import { profilePhotoUrl } from '@/lib/students';
+import { supabase } from '@/lib/supabase';
 
 export function ProfileMenu() {
   const student = useSignedInStudent();
@@ -29,7 +30,7 @@ export function ProfileMenu() {
         onPress={() => setMenuOpen(true)}
         style={({ pressed }) => [styles.iconButton, pressed && { backgroundColor: theme.backgroundElement }]}
       >
-        <ProfilePhoto uri={profile.photoPath ? profilePhotoUrl(profile.photoPath) : null} size={32} />
+        <ProfilePhoto uri={profile.photoPath ? profilePhotoUrl(supabase, profile.photoPath) : null} size={32} />
       </Pressable>
       <SidePanel visible={menuOpen} onClose={() => setMenuOpen(false)}>
         <MenuContents onClose={() => setMenuOpen(false)} />
@@ -42,7 +43,7 @@ function MenuContents({ onClose }: { onClose: () => void }) {
   const student = useSignedInStudent();
   const theme = useTheme();
   const pathname = usePathname();
-  const { state: campuses } = useCampuses();
+  const { state: campuses } = useCampuses(supabase);
   const [signingOut, setSigningOut] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -65,7 +66,7 @@ function MenuContents({ onClose }: { onClose: () => void }) {
     setError(null);
     setSigningOut(true);
     try {
-      await signOut();
+      await signOut(supabase);
     } catch (cause) {
       setError(errorMessage(cause, 'Could not sign out.'));
       setSigningOut(false);
@@ -83,7 +84,7 @@ function MenuContents({ onClose }: { onClose: () => void }) {
       </View>
 
       <View style={styles.panelIdentity}>
-        <ProfilePhoto uri={profile.photoPath ? profilePhotoUrl(profile.photoPath) : null} size={52} />
+        <ProfilePhoto uri={profile.photoPath ? profilePhotoUrl(supabase, profile.photoPath) : null} size={52} />
         <View style={styles.panelName}>
           <ThemedText style={styles.panelNameText} numberOfLines={2}>
             {profile.name}

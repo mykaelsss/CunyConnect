@@ -1,9 +1,10 @@
+import { errorMessage } from '@cuny-connect/shared/error-message';
+import { loadEvents, setInterested, type EventSummary } from '@cuny-connect/shared/events';
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 
-import { errorMessage } from '@/lib/error-message';
-import { loadEvents, setInterested, type EventSummary } from '@/lib/events';
 import { useSignedInStudent } from '@/lib/session';
+import { supabase } from '@/lib/supabase';
 
 /**
  * Every upcoming event, reloaded whenever the Events tab comes into view (so going, invites and Recently viewed
@@ -25,7 +26,7 @@ export function useEvents() {
     if (pulled) setRefreshing(true);
     setError(null);
     try {
-      const loaded = await loadEvents();
+      const loaded = await loadEvents(supabase);
       if (current === request.current) setEvents(loaded);
     } catch (cause) {
       if (current === request.current) setError(errorMessage(cause, 'Could not load events.'));
@@ -61,7 +62,7 @@ export function useEvents() {
       });
       update(event.id, star(interested));
       try {
-        await setInterested(event.id, student.id, interested);
+        await setInterested(supabase, event.id, student.id, interested);
       } catch (cause) {
         update(event.id, star(!interested));
         setError(errorMessage(cause, 'Could not save your star.'));

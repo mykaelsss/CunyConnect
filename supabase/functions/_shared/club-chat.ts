@@ -9,7 +9,7 @@ export type ClubForChat = { id: string; name: string };
 
 /**
  * One Stream channel id per Club, such as `club-0b6c…` (5 + 36 characters, inside Stream's 64).
- * Must match clubChatCid in mobile/src/lib/clubs.ts.
+ * Must match clubChatCid in shared/src/clubs.ts.
  */
 export function clubChatId({ id }: Pick<ClubForChat, 'id'>): string {
   return `club-${id}`;

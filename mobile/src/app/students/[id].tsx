@@ -1,3 +1,4 @@
+import { getStudent } from '@cuny-connect/shared/students';
 import { Stack, useLocalSearchParams } from 'expo-router';
 import { ActivityIndicator, ScrollView, StyleSheet, View } from 'react-native';
 
@@ -9,12 +10,12 @@ import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { MaxContentWidth, Spacing } from '@/constants/theme';
 import { useAsyncData } from '@/hooks/use-async-data';
-import { getStudent } from '@/lib/students';
+import { supabase } from '@/lib/supabase';
 
 /** Another Student's profile, opened by tapping them, such as in a Section's list of Classmates. */
 export default function StudentProfileScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { state, reload } = useAsyncData(() => getStudent(id), [id], 'Could not load this profile.');
+  const { state, reload } = useAsyncData(() => getStudent(supabase, id), [id], 'Could not load this profile.');
 
   const name = state.status === 'loaded' ? state.data.profile?.name : undefined;
 

@@ -1,3 +1,14 @@
+import {
+  clearForward,
+  forwardResources,
+  peekForward,
+} from "@cuny-connect/shared/chat-library";
+import { startDirectMessage } from "@cuny-connect/shared/direct-messages";
+import {
+  profilePhotoUrl,
+  searchStudents,
+  type StudentSearchResult,
+} from "@cuny-connect/shared/students";
 import { router } from "expo-router";
 import { useEffect, useState } from "react";
 import {
@@ -17,17 +28,7 @@ import { ThemedView } from "@/components/themed-view";
 import { MaxContentWidth, Spacing } from "@/constants/theme";
 import { useAsyncData } from "@/hooks/use-async-data";
 import { WithChat } from "@/lib/chat";
-import {
-  clearForward,
-  forwardResources,
-  peekForward,
-} from "@/lib/chat-library";
-import { startDirectMessage } from "@/lib/direct-messages";
-import {
-  profilePhotoUrl,
-  searchStudents,
-  type StudentSearchResult,
-} from "@/lib/students";
+import { supabase } from "@/lib/supabase";
 
 /** How long to wait after the Student stops typing before searching. */
 const SEARCH_DELAY_MS = 250;
@@ -64,7 +65,7 @@ function ForwardResources() {
   }, [query]);
 
   const { state: results } = useAsyncData(
-    () => searchStudents(searchedQuery),
+    () => searchStudents(supabase, searchedQuery),
     [searchedQuery],
     "Could not search Students.",
   );
@@ -82,7 +83,7 @@ function ForwardResources() {
   const send = async (student: StudentSearchResult) => {
     setSendingTo(student.id);
     try {
-      const cid = await startDirectMessage(student.id);
+      const cid = await startDirectMessage(supabase, student.id);
       const [type, id] = cid.split(":");
       await forwardResources(
         client.channel(type, id),
@@ -166,7 +167,9 @@ function ForwardResources() {
             >
               <ProfilePhoto
                 uri={
-                  student.photoPath ? profilePhotoUrl(student.photoPath) : null
+                  student.photoPath
+                    ? profilePhotoUrl(supabase, student.photoPath)
+                    : null
                 }
                 size={40}
               />

@@ -3,14 +3,6 @@
 //   Share to chat, once.
 // - A draft in the Student's Assistant Chat can be sent to its Section Chat.
 // - In a Section Chat, the note that an answer was sent privately links to the reader's own Assistant Chat.
-import { router } from 'expo-router';
-import { useState } from 'react';
-import { ActivityIndicator, Alert, Pressable, StyleSheet, View } from 'react-native';
-import { useChatContext, useMessageContext } from 'stream-chat-expo';
-
-import { MessageTranslation } from '@/components/message-translation';
-import { ThemedText } from '@/components/themed-text';
-import { useTheme } from '@/hooks/use-theme';
 import {
   ASSISTANT,
   askedInOf,
@@ -20,8 +12,17 @@ import {
   sendAssistantDraft,
   sentPrivatelyTo,
   shareAssistantAnswer,
-} from '@/lib/assistant';
-import { requestJump } from '@/lib/chat-library';
+} from '@cuny-connect/shared/assistant';
+import { requestJump } from '@cuny-connect/shared/chat-library';
+import { router } from 'expo-router';
+import { useState } from 'react';
+import { ActivityIndicator, Alert, Pressable, StyleSheet, View } from 'react-native';
+import { useChatContext, useMessageContext } from 'stream-chat-expo';
+
+import { MessageTranslation } from '@/components/message-translation';
+import { ThemedText } from '@/components/themed-text';
+import { useTheme } from '@/hooks/use-theme';
+import { supabase } from '@/lib/supabase';
 
 /** Stream's MessageContentTopView: "Asked in PSYCH 10000 · …" above a private answer. */
 export function AssistantMessageTop() {
@@ -74,7 +75,7 @@ function ShareToChat() {
   const share = async () => {
     setState('sharing');
     try {
-      const shared = await shareAssistantAnswer(message.id);
+      const shared = await shareAssistantAnswer(supabase, message.id);
       setState('shared');
       // Back to the Section Chat, at the shared answer.
       requestJump(shared.cid, shared.messageId);
@@ -129,7 +130,7 @@ function SendDraft() {
   const send = async () => {
     setState('sending');
     try {
-      const sent = await sendAssistantDraft(message.id);
+      const sent = await sendAssistantDraft(supabase, message.id);
       setState('sent');
       requestJump(sent.cid, sent.messageId);
       router.dismissTo({ pathname: '/chat/[cid]', params: { cid: sent.cid } });

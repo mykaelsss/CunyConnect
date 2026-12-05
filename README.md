@@ -19,8 +19,14 @@ Students can also describe their Student Type (freshman, transfer, international
 ## Stack
 
 - **Mobile app:** [Expo](https://expo.dev) (React Native, TypeScript, Expo Router), in [`mobile/`](mobile/).
+- **Shared code:** types, Supabase queries, Stream helpers and platform-neutral React hooks, in [`shared/`](shared/), so every app talks to the backend the same way.
 - **Backend:** [Supabase](https://supabase.com) for Students, Campuses, Courses, Sections, Posts and everything else outside of chat, in [`supabase/`](supabase/) (migrations, seed data, server functions and tests).
 - **Chat:** [Stream Chat](https://getstream.io/chat/) for Section Chats and Direct Messages.
+
+The repository is an npm workspaces monorepo with one lockfile: `shared/`, `mobile/` and `supabase/` are workspaces, and one `npm install` at the root installs them all.
+Each function in `shared/` takes the Supabase client to use as its first argument.
+The mobile app passes its single signed-in client.
+Code that needs React Native or Expo stays in the app.
 
 Supabase is the source of truth for Section enrollment.
 Server-side functions mirror enrollment into Stream channel membership and mint Stream user tokens, so the Stream secret never ships in the app.
@@ -48,9 +54,12 @@ The Supabase CLI is a dev dependency of `supabase/`, so there is nothing else to
 
 ### One-time setup
 
+From the repository root:
+
 ```sh
-cd supabase && npm install && npm run db:start
-cd ../mobile && npm install && cp .env.example .env
+npm install
+npm run db:start
+cp mobile/.env.example mobile/.env
 ```
 
 `npm run db:start` starts local Supabase in Docker, applies the migrations and loads `supabase/seed.sql`.
@@ -65,11 +74,11 @@ Every `.env` file is gitignored; only the `.env.example` files are committed.
 ### Run the app
 
 ```sh
-cd mobile && npm start
+npm run mobile
 ```
 
 Press `i` to open the iOS simulator, or scan the QR code with Expo Go on a phone.
-Local Supabase must be running (`npm run db:start` in `supabase/`).
+Local Supabase must be running (`npm run db:start`).
 
 Local Supabase sends no real email.
 Sign-up, sign-in and password reset codes land in Mailpit at http://127.0.0.1:54324, for any address ending in `cuny.edu`.
@@ -97,7 +106,7 @@ They include the trigger that records when a Student has chosen a password, whic
 ### Run the tests
 
 ```sh
-cd supabase && npm test
+npm test
 ```
 
 This starts local Supabase if needed, applies any new migrations, and runs the tests in `supabase/tests/`.
@@ -107,11 +116,14 @@ Each test signs in as a Student from `seed.sql`, or signs up a new one with an e
 
 | Where       | Command             | What it does                                                         |
 | ----------- | ------------------- | -------------------------------------------------------------------- |
+| root        | `npm run typecheck` | Typechecks every workspace.                                          |
+| root        | `npm run lint`      | Lints every workspace that has a linter.                             |
 | `supabase/` | `npm run db:reset`  | Rebuilds the local database from the migrations and `seed.sql`.     |
 | `supabase/` | `npm run db:stop`   | Stops local Supabase.                                                |
-| `supabase/` | `npm run gen:types` | Regenerates `mobile/src/lib/database.types.ts` from the local schema. |
+| `supabase/` | `npm run gen:types` | Regenerates `shared/src/database.types.ts` from the local schema. |
 | `supabase/` | `npm run seed:scrape` | Re-scrapes Courses and Sections from CUNY Global Class Search into `supabase/seeds/global-search.sql`. |
 | `supabase/` | `npm run typecheck` | Typechecks the tests.                                                |
+| `shared/`   | `npm run typecheck` | Typechecks the shared code.                                          |
 | `mobile/`   | `npm run typecheck` | Typechecks the app.                                                  |
 | `mobile/`   | `npm run lint`      | Lints the app.                                                       |
 

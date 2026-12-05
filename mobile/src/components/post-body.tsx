@@ -1,10 +1,10 @@
+import { isWebLink, postMarkdown } from '@cuny-connect/shared/post-markdown';
 import * as WebBrowser from 'expo-web-browser';
 import { useMemo } from 'react';
 import { StyleSheet } from 'react-native';
 import { EnrichedMarkdownText, type MarkdownStyle, type Md4cFlags } from 'react-native-enriched-markdown';
 
 import { useTheme } from '@/hooks/use-theme';
-import { isWebLink, postMarkdown } from '@/lib/post-markdown';
 
 /** Sizes shared with plain text: a Post in the feed, and a translation under it. */
 const SIZES = { post: { fontSize: 17, lineHeight: 25 }, translation: { fontSize: 16, lineHeight: 22 } };

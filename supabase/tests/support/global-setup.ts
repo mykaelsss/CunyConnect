@@ -1,11 +1,7 @@
-import { execFileSync } from 'node:child_process';
-import { fileURLToPath } from 'node:url';
-
 import type { TestProject } from 'vitest/node';
 
+import { runSupabaseCli } from '../../scripts/support/supabase-cli.ts';
 import type { LocalSupabase } from './local-supabase';
-
-const supabaseCli = fileURLToPath(new URL('../../node_modules/.bin/supabase', import.meta.url));
 
 /**
  * Reads the URL and keys of the local Supabase stack once per test run,
@@ -15,10 +11,7 @@ export default function setup(project: TestProject) {
   let status: Record<string, string>;
   try {
     status = JSON.parse(
-      execFileSync(supabaseCli, ['status', '--output', 'json'], {
-        encoding: 'utf8',
-        stdio: ['ignore', 'pipe', 'pipe'],
-      }),
+      runSupabaseCli(['status', '--output', 'json'], { stdio: ['ignore', 'pipe', 'pipe'] }),
     );
   } catch (error) {
     throw new Error(

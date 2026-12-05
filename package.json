@@ -1,0 +1,21 @@
+{
+  "name": "cuny-connect",
+  "private": true,
+  "workspaces": [
+    "shared",
+    "mobile",
+    "supabase"
+  ],
+  "scripts": {
+    "mobile": "npm run start --workspace mobile",
+    "db:start": "npm run db:start --workspace supabase",
+    "test": "npm test --workspace supabase",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "lint": "npm run lint --workspaces --if-present"
+  },
+  "allowScripts": {
+    "fsevents": false,
+    "react-native-enriched-markdown": false,
+    "stream-chat": false
+  }
+}

@@ -1,3 +1,5 @@
+import { listMySections, termTabs, type MySection, type TermTab } from '@cuny-connect/shared/sections';
+import { profilePhotoUrl } from '@cuny-connect/shared/students';
 import { router, useFocusEffect } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
 import { useCallback, useRef, useState } from 'react';
@@ -12,16 +14,15 @@ import { ThemedView } from '@/components/themed-view';
 import { MaxContentWidth, Spacing } from '@/constants/theme';
 import { useAsyncData } from '@/hooks/use-async-data';
 import { useTheme } from '@/hooks/use-theme';
-import { listMySections, termTabs, type MySection, type TermTab } from '@/lib/sections';
 import { useSignedInStudent } from '@/lib/session';
-import { profilePhotoUrl } from '@/lib/students';
+import { supabase } from '@/lib/supabase';
 
 /** The Student's Sections, one tab per Term (opening on the current one), with the Classmates in each. */
 export default function MySectionsTab() {
   const student = useSignedInStudent();
   const studentId = student?.id;
   const { state, reload } = useAsyncData(
-    () => (studentId ? listMySections(studentId) : Promise.resolve([])),
+    () => (studentId ? listMySections(supabase, studentId) : Promise.resolve([])),
     [studentId],
     'Could not load your Sections.',
   );
@@ -198,7 +199,7 @@ function MySectionCard({ section }: { section: MySection }) {
             accessibilityLabel={`Open ${classmate.name ?? 'this Student'}'s profile`}
             onPress={() => router.push({ pathname: '/students/[id]', params: { id: classmate.id } })}
             style={({ pressed }) => [styles.classmate, { opacity: pressed ? 0.6 : 1 }]}>
-            <ProfilePhoto uri={classmate.photoPath ? profilePhotoUrl(classmate.photoPath) : null} size={32} />
+            <ProfilePhoto uri={classmate.photoPath ? profilePhotoUrl(supabase, classmate.photoPath) : null} size={32} />
             <ThemedText>{classmate.name ?? 'New Student'}</ThemedText>
           </Pressable>
         ))}

@@ -1,3 +1,8 @@
+import { errorMessage } from '@cuny-connect/shared/error-message';
+import { deletePost, reportPost, setLiked, type FeedPost } from '@cuny-connect/shared/feed';
+import { snippetOf, stageShare } from '@cuny-connect/shared/share';
+import { profilePhotoUrl } from '@cuny-connect/shared/students';
+import { postTimestamp } from '@cuny-connect/shared/timestamp';
 import { router } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
 import { useState } from 'react';
@@ -5,20 +10,11 @@ import { Pressable, StyleSheet, View } from 'react-native';
 
 import { PostPhoto } from '@/components/post-photo';
 import { ProfilePhoto } from '@/components/profile-photo';
-import { profilePhotoUrl } from '@/lib/students';
 import { ThemedText } from '@/components/themed-text';
 import { TranslatableText } from '@/components/translatable-text';
 import { useTheme } from '@/hooks/use-theme';
-import { errorMessage } from '@/lib/error-message';
-import { postTimestamp } from '@/lib/timestamp';
 import { chooseOption, confirmDestructive } from '@/lib/confirm';
-import { snippetOf, stageShare } from '@/lib/share';
-import {
-  deletePost,
-  reportPost,
-  setLiked,
-  type FeedPost,
-} from '@/lib/feed';
+import { supabase } from '@/lib/supabase';
 
 
 const REPORT_REASONS = ['Spam or scam', 'Harassment or hate', 'Inappropriate content'];
@@ -31,7 +27,7 @@ function sharePost(post: FeedPost) {
     id: post.id,
     title: post.author.name ?? 'Student',
     snippet: snippetOf(post.body),
-    imageUrl: post.author.photo_path ? profilePhotoUrl(post.author.photo_path) : undefined,
+    imageUrl: post.author.photo_path ? profilePhotoUrl(supabase, post.author.photo_path) : undefined,
   });
   router.push('/share-to');
 }
@@ -116,7 +112,7 @@ export function PostCard({
 
   async function like() {
     const liked = !post.liked;
-    await setLiked(post.id, studentId, liked);
+    await setLiked(supabase, post.id, studentId, liked);
     onChange(post.id, (current) =>
       current.liked === liked
         ? current
@@ -136,7 +132,7 @@ export function PostCard({
       'Delete Post',
     );
     if (!confirmed) return;
-    await deletePost(post);
+    await deletePost(supabase, post);
     onDelete(post.id);
   }
 
@@ -148,7 +144,7 @@ export function PostCard({
       'Report Post',
     );
     if (!reason) return;
-    await reportPost(post.id, reason === NO_REASON ? null : reason);
+    await reportPost(supabase, post.id, reason === NO_REASON ? null : reason);
     onChange(post.id, (current) => ({ ...current, reported: true }));
   }
 
@@ -163,7 +159,7 @@ export function PostCard({
           onPress={() => openAuthor(post.author.id)}
           style={styles.author}>
           {post.author.photo_path ? (
-            <ProfilePhoto uri={profilePhotoUrl(post.author.photo_path)} size={36} />
+            <ProfilePhoto uri={profilePhotoUrl(supabase, post.author.photo_path)} size={36} />
           ) : (
             <View style={[styles.initials, { backgroundColor: theme.backgroundElement }]}>
               <ThemedText type="smallBold" themeColor="accent">

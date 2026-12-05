@@ -1,6 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
-
-import { supabase } from './supabase';
+import type { CunyClient } from './client';
 
 // Officer tools for Club Chats: Club events, Announcements and the Email blast. The database decides who may do what
 // (see supabase/migrations/20261205130000_add_club_officer_tools.sql); the app only hides what a Student can't use.
@@ -18,34 +16,23 @@ export type ClubRole = {
   clubName: string | null;
 };
 
-export function useClubRole(clubId: string | null): ClubRole | null {
-  const [role, setRole] = useState<ClubRole | null>(null);
-  useEffect(() => {
-    if (!clubId) return;
-    let live = true;
-    (async () => {
-      const { data: auth } = await supabase.auth.getUser();
-      const [membership, club] = await Promise.all([
-        supabase
-          .from('club_members')
-          .select('officer_title')
-          .eq('club_id', clubId)
-          .eq('student_id', auth.user?.id ?? '')
-          .maybeSingle(),
-        supabase.from('clubs').select('name').eq('id', clubId).maybeSingle(),
-      ]);
-      if (!live) return;
-      setRole({
-        member: Boolean(membership.data),
-        officerTitle: membership.data?.officer_title ?? null,
-        clubName: club.data?.name ?? null,
-      });
-    })().catch(() => live && setRole({ member: false, officerTitle: null, clubName: null }));
-    return () => {
-      live = false;
-    };
-  }, [clubId]);
-  return clubId ? role : null;
+/** The signed-in Student's place in a Club. */
+export async function loadClubRole(db: CunyClient, clubId: string): Promise<ClubRole> {
+  const { data: auth } = await db.auth.getUser();
+  const [membership, club] = await Promise.all([
+    db
+      .from('club_members')
+      .select('officer_title')
+      .eq('club_id', clubId)
+      .eq('student_id', auth.user?.id ?? '')
+      .maybeSingle(),
+    db.from('clubs').select('name').eq('id', clubId).maybeSingle(),
+  ]);
+  return {
+    member: Boolean(membership.data),
+    officerTitle: membership.data?.officer_title ?? null,
+    clubName: club.data?.name ?? null,
+  };
 }
 
 export type ClubEvent = {
@@ -56,8 +43,8 @@ export type ClubEvent = {
 };
 
 /** A Club's events, upcoming first then past (most recent first). */
-export async function loadClubEvents(clubId: string): Promise<ClubEvent[]> {
-  const { data } = await supabase
+export async function loadClubEvents(db: CunyClient, clubId: string): Promise<ClubEvent[]> {
+  const { data } = await db
     .from('events')
     .select('id, title, location, starts_at')
     .eq('club_id', clubId)
@@ -83,8 +70,8 @@ export type Announcement = {
   sentAt: Date;
 };
 
-export async function loadAnnouncements(clubId: string): Promise<Announcement[]> {
-  const { data } = await supabase
+export async function loadAnnouncements(db: CunyClient, clubId: string): Promise<Announcement[]> {
+  const { data } = await db
     .from('club_announcements')
     .select('message_id, text, sender_name, sent_at')
     .eq('club_id', clubId)
@@ -106,6 +93,7 @@ export async function loadAnnouncements(clubId: string): Promise<Announcement[]>
 }
 
 export async function tagAnnouncement(
+  db: CunyClient,
   clubId: string,
   message: {
     id: string;
@@ -115,7 +103,7 @@ export async function tagAnnouncement(
   },
 ) {
   const sentAt = message.created_at ? new Date(message.created_at as string) : new Date();
-  const { error } = await supabase.from('club_announcements').upsert(
+  const { error } = await db.from('club_announcements').upsert(
     {
       club_id: clubId,
       message_id: message.id,
@@ -128,26 +116,13 @@ export async function tagAnnouncement(
   if (error) throw error;
 }
 
-export async function untagAnnouncement(clubId: string, messageId: string) {
-  const { error } = await supabase
+export async function untagAnnouncement(db: CunyClient, clubId: string, messageId: string) {
+  const { error } = await db
     .from('club_announcements')
     .delete()
     .eq('club_id', clubId)
     .eq('message_id', messageId);
   if (error) throw error;
-}
-
-/** Announcement message ids for one Club, kept fresh for the chat's long-press menu. */
-export function useAnnouncementIds(clubId: string | null) {
-  const [ids, setIds] = useState<Set<string>>(new Set());
-  const refresh = useCallback(() => {
-    if (!clubId) return;
-    loadAnnouncements(clubId)
-      .then((list) => setIds(new Set(list.map((item) => item.messageId))))
-      .catch(() => {});
-  }, [clubId]);
-  useEffect(refresh, [refresh]);
-  return { ids, refresh };
 }
 
 export type BlastResult = {
@@ -161,8 +136,13 @@ export type BlastResult = {
  * Emails every Member of the Club from inside the app, through the send-club-email-blast server function, which
  * checks the signed-in Student is an Officer. Demo and test addresses are counted but not emailed.
  */
-export async function sendEmailBlast(clubId: string, subject: string, body: string): Promise<BlastResult> {
-  const { data, error } = await supabase.functions.invoke<BlastResult>('send-club-email-blast', {
+export async function sendEmailBlast(
+  db: CunyClient,
+  clubId: string,
+  subject: string,
+  body: string,
+): Promise<BlastResult> {
+  const { data, error } = await db.functions.invoke<BlastResult>('send-club-email-blast', {
     body: { clubId, subject, body },
   });
   if (error) {
@@ -183,8 +163,8 @@ export type Officer = {
 };
 
 /** A Club's Officers, President first. Everyone signed in can see Club members, so Members see this too. */
-export async function loadOfficers(clubId: string): Promise<Officer[]> {
-  const { data } = await supabase
+export async function loadOfficers(db: CunyClient, clubId: string): Promise<Officer[]> {
+  const { data } = await db
     .from('club_members')
     .select('student_id, officer_title, students (name, photo_path)')
     .eq('club_id', clubId)

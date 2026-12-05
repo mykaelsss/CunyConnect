@@ -1,3 +1,5 @@
+import { audienceLabel, mutualsBanner, whenLabel, type EventSummary } from '@cuny-connect/shared/events';
+import { profilePhotoUrl } from '@cuny-connect/shared/students';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
@@ -6,8 +8,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { ProfilePhoto } from '@/components/profile-photo';
 import { ThemedText } from '@/components/themed-text';
 import { useTheme } from '@/hooks/use-theme';
-import { audienceLabel, mutualsBanner, whenLabel, type EventSummary } from '@/lib/events';
-import { profilePhotoUrl } from '@/lib/students';
+import { supabase } from '@/lib/supabase';
 
 /** Colors for events without a poster, picked from the event's id so each keeps its own. */
 const POSTER_COLORS = ['#3B2A8C', '#8C2A5E', '#1F6E5C', '#A3541B', '#23508F', '#6B2A8C'];
@@ -67,7 +68,7 @@ export function EventCard({
             <View style={styles.faces}>
               {event.mutualsGoing.slice(0, 3).map((mutual, index) => (
                 <View key={mutual.id} style={[styles.face, index > 0 && styles.overlap]}>
-                  <ProfilePhoto uri={mutual.photo_path ? profilePhotoUrl(mutual.photo_path) : null} size={20} />
+                  <ProfilePhoto uri={mutual.photo_path ? profilePhotoUrl(supabase, mutual.photo_path) : null} size={20} />
                 </View>
               ))}
             </View>

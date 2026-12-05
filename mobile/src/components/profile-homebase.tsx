@@ -1,3 +1,8 @@
+import type { CampusColors } from '@cuny-connect/shared/campus-colors';
+import { clubChatCid } from '@cuny-connect/shared/clubs';
+import { whenLabel, type EventSummary } from '@cuny-connect/shared/events';
+import { courseCode } from '@cuny-connect/shared/sections';
+import { profilePhotoUrl, studentTypeLabel, type Profile } from '@cuny-connect/shared/students';
 import { Image } from 'expo-image';
 import { router, type Href } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
@@ -10,11 +15,7 @@ import { ThemedText } from '@/components/themed-text';
 import { Fonts, Spacing } from '@/constants/theme';
 import type { DirectMessage, Homebase } from '@/hooks/use-homebase';
 import { useTheme } from '@/hooks/use-theme';
-import type { CampusColors } from '@/lib/campus-colors';
-import { clubChatCid } from '@/lib/clubs';
-import { whenLabel, type EventSummary } from '@/lib/events';
-import { courseCode } from '@/lib/sections';
-import { profilePhotoUrl, studentTypeLabel, type Profile } from '@/lib/students';
+import { supabase } from '@/lib/supabase';
 
 const openChat = (cid: string) => router.push({ pathname: '/chat/[cid]', params: { cid } });
 
@@ -62,7 +63,7 @@ export function IdCard({
         <View style={styles.cardMain}>
           {profile.photoPath ? (
             <Image
-              source={profilePhotoUrl(profile.photoPath)}
+              source={profilePhotoUrl(supabase, profile.photoPath)}
               style={styles.idPhoto}
               contentFit="cover"
               accessibilityLabel={`Profile photo of ${profile.name}`}

@@ -1,3 +1,5 @@
+import { assistantImageUrl, offerAssistantMention } from '@cuny-connect/shared/assistant';
+import { profilePhotoUrl } from '@cuny-connect/shared/students';
 import { createContext, use, useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { StreamChat } from 'stream-chat';
@@ -9,10 +11,8 @@ import { ThemedText } from '@/components/themed-text';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 
-import { offerAssistantMention } from './assistant';
 import { ChatAlertsProvider } from './chat-alerts';
 import { useSignedInStudent } from './session';
-import { profilePhotoUrl } from './students';
 import { supabase } from './supabase';
 
 const streamApiKey = process.env.EXPO_PUBLIC_STREAM_API_KEY;
@@ -110,7 +110,7 @@ export function ChatProvider({ children }: { children: ReactNode }) {
             key={`${student.id}:${attempt}`}
             studentId={student.id}
             name={student.profile.name}
-            image={student.profile.photoPath ? profilePhotoUrl(student.profile.photoPath) : undefined}
+            image={student.profile.photoPath ? profilePhotoUrl(supabase, student.profile.photoPath) : undefined}
             onClient={setClient}
             onFailed={setFailed}
           />
@@ -152,7 +152,7 @@ function StreamConnection({
     const client = new StreamChat(streamApiKey!, {
       client: { networkConnection: { statusReporter: netInfoStatusReporter } },
     });
-    client.config.setSetupFunction('messageComposer', offerAssistantMention);
+    client.config.setSetupFunction('messageComposer', offerAssistantMention(assistantImageUrl(supabase)));
     let cancelled = false;
     let connected = false;
     // A function, so Stream can ask again when the token expires. Stream keeps retrying a failed first connect

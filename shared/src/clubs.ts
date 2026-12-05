@@ -1,7 +1,7 @@
 import { FunctionsHttpError } from '@supabase/supabase-js';
 
 import type { InstructionMode } from './sections';
-import { supabase } from './supabase';
+import type { CunyClient } from './client';
 
 export type ClubRecommendation = {
   id: string;
@@ -13,8 +13,8 @@ export type ClubRecommendation = {
   meetings: { days: string[]; start_time: string; end_time: string }[];
 };
 
-export async function getClubRecommendations(answers: string[]): Promise<ClubRecommendation[]> {
-  const { data, error } = await supabase.functions.invoke<{ recommendations: ClubRecommendation[] }>(
+export async function getClubRecommendations(db: CunyClient, answers: string[]): Promise<ClubRecommendation[]> {
+  const { data, error } = await db.functions.invoke<{ recommendations: ClubRecommendation[] }>(
     'recommend-clubs',
     { body: { answers } },
   );
@@ -29,11 +29,11 @@ export async function getClubRecommendations(answers: string[]): Promise<ClubRec
 
 type DirectoryClub = Omit<ClubRecommendation, 'reason'> & { categories: string[] };
 
-export async function getClubDirectory(campusId: string): Promise<DirectoryClub[]> {
+export async function getClubDirectory(db: CunyClient, campusId: string): Promise<DirectoryClub[]> {
   const clubs: DirectoryClub[] = [];
   const pageSize = 250;
   for (let offset = 0; ; offset += pageSize) {
-    const { data, error } = await supabase
+    const { data, error } = await db
       .from('clubs')
       .select(
         'id, name, description, categories, directory_url, meeting_mode, club_meetings(days, start_time, end_time)',
@@ -66,11 +66,11 @@ export async function getClubDirectory(campusId: string): Promise<DirectoryClub[
  */
 export type ClubChoices = { joined: Map<string, string | null>; pending: Set<string>; starred: Set<string> };
 
-export async function getClubChoices(studentId: string): Promise<ClubChoices> {
+export async function getClubChoices(db: CunyClient, studentId: string): Promise<ClubChoices> {
   const [members, requests, interests] = await Promise.all([
-    supabase.from('club_members').select('club_id, officer_title').eq('student_id', studentId),
-    supabase.from('club_join_requests').select('club_id').eq('student_id', studentId),
-    supabase.from('club_interests').select('club_id').eq('student_id', studentId),
+    db.from('club_members').select('club_id, officer_title').eq('student_id', studentId),
+    db.from('club_join_requests').select('club_id').eq('student_id', studentId),
+    db.from('club_interests').select('club_id').eq('student_id', studentId),
   ]);
   if (members.error) throw members.error;
   if (requests.error) throw requests.error;
@@ -86,8 +86,8 @@ export async function getClubChoices(studentId: string): Promise<ClubChoices> {
 export type MyClub = { id: string; name: string; officerTitle: string | null };
 
 /** The Clubs the Student has joined, by name. */
-export async function listMyClubs(studentId: string): Promise<MyClub[]> {
-  const { data, error } = await supabase
+export async function listMyClubs(db: CunyClient, studentId: string): Promise<MyClub[]> {
+  const { data, error } = await db
     .from('club_members')
     .select('officer_title, clubs!inner (id, name)')
     .eq('student_id', studentId);
@@ -98,22 +98,22 @@ export async function listMyClubs(studentId: string): Promise<MyClub[]> {
 }
 
 /** Sends a Join Request for the signed-in Student. Asking again changes nothing. */
-export async function requestToJoinClub(clubId: string): Promise<void> {
-  const { error } = await supabase.from('club_join_requests').upsert({ club_id: clubId }, { ignoreDuplicates: true });
+export async function requestToJoinClub(db: CunyClient, clubId: string): Promise<void> {
+  const { error } = await db.from('club_join_requests').upsert({ club_id: clubId }, { ignoreDuplicates: true });
   if (error) throw error;
 }
 
 /** Withdraws the signed-in Student's Join Request while it is Pending approval. */
-export async function withdrawJoinRequest(clubId: string, studentId: string): Promise<void> {
-  const { error } = await supabase.from('club_join_requests').delete().eq('club_id', clubId).eq('student_id', studentId);
+export async function withdrawJoinRequest(db: CunyClient, clubId: string, studentId: string): Promise<void> {
+  const { error } = await db.from('club_join_requests').delete().eq('club_id', clubId).eq('student_id', studentId);
   if (error) throw error;
 }
 
 /** Stars or unstars a Club (Interested) for the signed-in Student. */
-export async function setClubStar(clubId: string, studentId: string, on: boolean): Promise<void> {
+export async function setClubStar(db: CunyClient, clubId: string, studentId: string, on: boolean): Promise<void> {
   const { error } = on
-    ? await supabase.from('club_interests').upsert({ club_id: clubId }, { ignoreDuplicates: true })
-    : await supabase.from('club_interests').delete().eq('club_id', clubId).eq('student_id', studentId);
+    ? await db.from('club_interests').upsert({ club_id: clubId }, { ignoreDuplicates: true })
+    : await db.from('club_interests').delete().eq('club_id', clubId).eq('student_id', studentId);
   if (error) throw error;
 }
 

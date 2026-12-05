@@ -1,3 +1,8 @@
+import { requestJump } from '@cuny-connect/shared/chat-library';
+import { findMessageMatch, searchCommunityMessages, searchGroups } from '@cuny-connect/shared/community-search';
+import { startDirectMessage } from '@cuny-connect/shared/direct-messages';
+import { errorMessage } from '@cuny-connect/shared/error-message';
+import { profilePhotoUrl, searchStudents, type StudentSearchResult } from '@cuny-connect/shared/students';
 import { router, useNavigation } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
 import { useEffect, useRef, useState, type ComponentRef, type ReactNode } from 'react';
@@ -18,11 +23,7 @@ import { ThemedText } from '@/components/themed-text';
 import { Spacing } from '@/constants/theme';
 import { useAsyncData } from '@/hooks/use-async-data';
 import { useTheme } from '@/hooks/use-theme';
-import { requestJump } from '@/lib/chat-library';
-import { findMessageMatch, searchCommunityMessages, searchGroups } from '@/lib/community-search';
-import { startDirectMessage } from '@/lib/direct-messages';
-import { errorMessage } from '@/lib/error-message';
-import { profilePhotoUrl, searchStudents, type StudentSearchResult } from '@/lib/students';
+import { supabase } from '@/lib/supabase';
 
 const SEARCH_DELAY_MS = 250;
 
@@ -104,7 +105,7 @@ function SearchResults({ term }: { term: string }) {
   const theme = useTheme();
   const userId = client.userID!;
   const groups = useAsyncData(() => searchGroups(client, userId, term), [client, userId, term], 'Could not search groups.');
-  const people = useAsyncData(() => searchStudents(term), [term], 'Could not search people.');
+  const people = useAsyncData(() => searchStudents(supabase, term), [term], 'Could not search people.');
   const messages = useAsyncData(
     () => searchCommunityMessages(client, userId, term),
     [client, userId, term],
@@ -171,7 +172,7 @@ function SearchResults({ term }: { term: string }) {
 
     setOpeningPerson(item.id);
     try {
-      const cid = await startDirectMessage(item.id);
+      const cid = await startDirectMessage(supabase, item.id);
       if (current.current && navigation.isFocused()) router.push({ pathname: '/chat/[cid]', params: { cid } });
     } catch (cause) {
       if (current.current && navigation.isFocused()) {
@@ -263,7 +264,7 @@ function SearchRow({ item, term, onPress, busy, disabled }: {
       onPress={onPress}
       style={({ pressed }) => [styles.row, { backgroundColor: pressed ? theme.backgroundElement : theme.background }]}>
       {item.kind === 'person' ? (
-        <ProfilePhoto uri={item.photoPath ? profilePhotoUrl(item.photoPath) : null} size={36} />
+        <ProfilePhoto uri={item.photoPath ? profilePhotoUrl(supabase, item.photoPath) : null} size={36} />
       ) : (
         <View style={[styles.icon, { backgroundColor: theme.backgroundElement }]}>
           <SymbolView name={icon} size={17} tintColor={theme.textSecondary} />

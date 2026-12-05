@@ -1,5 +1,5 @@
 import type { Student } from './students';
-import { supabase } from './supabase';
+import type { CunyClient } from './client';
 
 /** A comment or reply on a Post (#96). A deleted one that still has replies stays as a placeholder with no text or author. */
 export type ThreadComment = {
@@ -27,8 +27,8 @@ type Row = {
 };
 
 /** Every comment on a Post, most-liked first and then oldest within each level, for {@link buildThreads}. */
-export async function loadComments(postId: string): Promise<ThreadComment[]> {
-  const { data } = await supabase.rpc('post_comments', { post: postId }).throwOnError();
+export async function loadComments(db: CunyClient, postId: string): Promise<ThreadComment[]> {
+  const { data } = await db.rpc('post_comments', { post: postId }).throwOnError();
   return (data as Row[]).map((row) => ({
     id: row.id,
     parentId: row.parent_id,
@@ -73,12 +73,13 @@ export function ancestorsOf(comments: ThreadComment[], commentId: string): strin
 
 /** Comments on a Post, or replies to `parentId`. Returns the new comment as the thread shows it. */
 export async function addComment(
+  db: CunyClient,
   student: Student,
   postId: string,
   body: string,
   parentId: string | null,
 ): Promise<ThreadComment> {
-  const { data } = await supabase
+  const { data } = await db
     .from('comments')
     .insert({ post_id: postId, body: body.trim(), parent_id: parentId })
     .select('id, body, created_at')
@@ -96,11 +97,11 @@ export async function addComment(
   };
 }
 
-export async function setCommentLiked(commentId: string, studentId: string, liked: boolean) {
+export async function setCommentLiked(db: CunyClient, commentId: string, studentId: string, liked: boolean) {
   if (liked) {
-    await supabase.from('comment_likes').upsert({ comment_id: commentId }, { ignoreDuplicates: true }).throwOnError();
+    await db.from('comment_likes').upsert({ comment_id: commentId }, { ignoreDuplicates: true }).throwOnError();
   } else {
-    await supabase.from('comment_likes').delete().eq('comment_id', commentId).eq('student_id', studentId).throwOnError();
+    await db.from('comment_likes').delete().eq('comment_id', commentId).eq('student_id', studentId).throwOnError();
   }
 }
 
@@ -108,8 +109,8 @@ export async function setCommentLiked(commentId: string, studentId: string, like
  * Deletes a comment the signed-in Student wrote, or one on a Post they wrote. One with replies stays as "Comment
  * deleted"; says which happened.
  */
-export async function deleteComment(commentId: string): Promise<'removed' | 'placeholder'> {
-  const { data } = await supabase.rpc('delete_comment', { comment: commentId }).throwOnError();
+export async function deleteComment(db: CunyClient, commentId: string): Promise<'removed' | 'placeholder'> {
+  const { data } = await db.rpc('delete_comment', { comment: commentId }).throwOnError();
   if (data !== 'removed' && data !== 'placeholder') {
     throw new Error('You can only delete your own comments and comments on your Posts.');
   }

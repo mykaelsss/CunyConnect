@@ -1,3 +1,7 @@
+import { errorMessage } from '@cuny-connect/shared/error-message';
+import { hostEvent, type EventScope } from '@cuny-connect/shared/events';
+import type { PickedPhoto } from '@cuny-connect/shared/students';
+import { useCampuses } from '@cuny-connect/shared/use-campuses';
 import { Image } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -12,11 +16,8 @@ import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
-import { errorMessage } from '@/lib/error-message';
-import { useCampuses } from '@/lib/campuses';
-import { hostEvent, type EventScope } from '@/lib/events';
 import { useSignedInStudent } from '@/lib/session';
-import type { PickedPhoto } from '@/lib/students';
+import { supabase } from '@/lib/supabase';
 
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 /** Start times every half hour from 8am to 11pm, as minutes after midnight. */
@@ -48,7 +49,7 @@ export default function HostEvent() {
   const [hostLabel, setHostLabel] = useState(clubName ?? '');
   const [address, setAddress] = useState('');
   const [scope, setScope] = useState<EventScope>('campus');
-  const { state: campuses } = useCampuses();
+  const { state: campuses } = useCampuses(supabase);
   const campusCode =
     (campuses.status === 'loaded' && campuses.campuses.find((item) => item.id === student?.homeCampusId)?.shortCode) ||
     'my campus';
@@ -78,7 +79,7 @@ export default function HostEvent() {
     setBusy(true);
     setError(null);
     try {
-      const id = await hostEvent(student, { title, location, description, hostLabel, address, scope, startsAt, poster, clubId: clubId ?? null });
+      const id = await hostEvent(supabase, student, { title, location, description, hostLabel, address, scope, startsAt, poster, clubId: clubId ?? null });
       router.replace({ pathname: '/event/[id]', params: { id } });
     } catch (cause) {
       setError(errorMessage(cause, 'Could not create the event.'));

@@ -1,3 +1,4 @@
+import { profilePhotoUrl, searchStudents } from '@cuny-connect/shared/students';
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'react-native';
@@ -8,7 +9,7 @@ import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { MaxContentWidth, Spacing } from '@/constants/theme';
 import { useAsyncData } from '@/hooks/use-async-data';
-import { profilePhotoUrl, searchStudents } from '@/lib/students';
+import { supabase } from '@/lib/supabase';
 
 /** How long to wait after the Student stops typing before searching. */
 const SEARCH_DELAY_MS = 250;
@@ -27,7 +28,7 @@ export default function FindStudents() {
   }, [query]);
 
   const { state: results } = useAsyncData(
-    () => searchStudents(searchedQuery),
+    () => searchStudents(supabase, searchedQuery),
     [searchedQuery],
     'Could not search Students.',
   );
@@ -63,7 +64,7 @@ export default function FindStudents() {
                 accessibilityLabel={`Open ${student.name}'s profile`}
                 onPress={() => router.push({ pathname: '/students/[id]', params: { id: student.id } })}
                 style={({ pressed }) => [styles.result, { opacity: pressed ? 0.6 : 1 }]}>
-                <ProfilePhoto uri={student.photoPath ? profilePhotoUrl(student.photoPath) : null} size={40} />
+                <ProfilePhoto uri={student.photoPath ? profilePhotoUrl(supabase, student.photoPath) : null} size={40} />
                 <View style={styles.resultText}>
                   <ThemedText>{student.name}</ThemedText>
                   {student.major && (

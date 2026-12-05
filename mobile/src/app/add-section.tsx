@@ -1,3 +1,13 @@
+import { errorMessage } from '@cuny-connect/shared/error-message';
+import {
+  addSection,
+  courseCode,
+  listSections,
+  listTerms,
+  searchCourses,
+  type Course,
+  type Section,
+} from '@cuny-connect/shared/sections';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'react-native';
@@ -11,17 +21,8 @@ import { ThemedView } from '@/components/themed-view';
 import { MaxContentWidth, Spacing } from '@/constants/theme';
 import { useAsyncData } from '@/hooks/use-async-data';
 import { useTheme } from '@/hooks/use-theme';
-import { errorMessage } from '@/lib/error-message';
-import {
-  addSection,
-  courseCode,
-  listSections,
-  listTerms,
-  searchCourses,
-  type Course,
-  type Section,
-} from '@/lib/sections';
 import { useSignedInStudent } from '@/lib/session';
+import { supabase } from '@/lib/supabase';
 
 /** How long to wait after the Student stops typing before searching. */
 const SEARCH_DELAY_MS = 250;
@@ -41,7 +42,7 @@ export default function AddSection() {
       : null,
   );
 
-  const { state: terms } = useAsyncData(listTerms, [], 'Could not load the Terms.');
+  const { state: terms } = useAsyncData(() => listTerms(supabase), [], 'Could not load the Terms.');
   // Start on the current Term, the first in calendar order.
   const chosenTermId = termId ?? (terms.status === 'loaded' ? terms.data[0]?.id : undefined);
 
@@ -95,7 +96,7 @@ function CourseSearch({ campusId, onChoose }: { campusId: string; onChoose: (cou
   }, [query]);
 
   const { state: results } = useAsyncData(
-    () => searchCourses(campusId, searchedQuery),
+    () => searchCourses(supabase, campusId, searchedQuery),
     [campusId, searchedQuery],
     'Could not search Courses.',
   );
@@ -145,7 +146,7 @@ function SectionPicker({
   onChooseAnotherCourse: () => void;
 }) {
   const { state: sections } = useAsyncData(
-    () => listSections(course.id, termId),
+    () => listSections(supabase, course.id, termId),
     [course.id, termId],
     'Could not load the Sections.',
   );
@@ -175,7 +176,7 @@ function SectionChoice({ section }: { section: Section }) {
     setError(null);
     setAdding(true);
     try {
-      await addSection(section.id);
+      await addSection(supabase, section.id);
       router.back();
     } catch (cause) {
       setError(errorMessage(cause, 'Could not add that Section.'));

@@ -1,7 +1,6 @@
-import 'expo-sqlite/localStorage/install';
 import type { Channel } from 'stream-chat';
 
-import { supabase } from './supabase';
+import type { CunyClient } from './client';
 
 /** What Search (#89) finds, by type, in the order the Search tab shows them. */
 export type SearchKind = 'students' | 'events' | 'posts' | 'clubs' | 'courses' | 'communities';
@@ -57,8 +56,8 @@ export type SearchResults = {
  * Students, Events, Posts, Clubs and Courses whose text contains the query, from the search_everything database
  * function, which applies the campus rules: the Home Campus, plus CUNY-wide Events.
  */
-export async function searchEverything(query: string): Promise<SearchResults> {
-  const { data, error } = await supabase.rpc('search_everything', { query });
+export async function searchEverything(db: CunyClient, query: string): Promise<SearchResults> {
+  const { data, error } = await db.rpc('search_everything', { query });
   if (error) throw error;
   return data as SearchResults;
 }

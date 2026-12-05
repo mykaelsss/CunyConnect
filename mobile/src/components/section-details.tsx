@@ -1,8 +1,14 @@
+import {
+  courseCode,
+  formatMeeting,
+  instructionModeLabels,
+  type Course,
+  type Section,
+} from '@cuny-connect/shared/sections';
 import { StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
 import { Spacing } from '@/constants/theme';
-import { courseCode, formatMeeting, instructionModeLabels, type Course, type Section } from '@/lib/sections';
 
 /** A Course's code and title, such as "PSYCH 10000" over "Introduction to Psychology". */
 export function CourseHeading({ course }: { course: Course }) {

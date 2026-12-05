@@ -1,3 +1,13 @@
+import { isAssistantChat } from "@cuny-connect/shared/assistant";
+import { takeJump } from "@cuny-connect/shared/chat-library";
+import {
+  channelImage,
+  clubIdFromCid,
+  tagAnnouncement,
+  untagAnnouncement,
+} from "@cuny-connect/shared/club-tools";
+import { useAnnouncementIds, useClubRole } from "@cuny-connect/shared/use-club-tools";
+import { useUnreadBoundary } from "@cuny-connect/shared/use-unread-boundary";
 import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { SymbolView } from "expo-symbols";
 import { useCallback, useEffect, useMemo, useRef } from "react";
@@ -36,19 +46,10 @@ import { SharedCard } from "@/components/shared-card";
 import { ThemedText } from "@/components/themed-text";
 import { ThemedView } from "@/components/themed-view";
 import { useTheme } from "@/hooks/use-theme";
-import { isAssistantChat, useAssistantQuestions } from "@/lib/assistant";
-import { useUnreadBoundary } from "@/lib/catch-up";
+import { useAssistantQuestions } from "@/lib/assistant";
 import { WithChat } from "@/lib/chat";
 import { useChatAlerts } from "@/lib/chat-alerts";
-import {
-  channelImage,
-  clubIdFromCid,
-  tagAnnouncement,
-  untagAnnouncement,
-  useAnnouncementIds,
-  useClubRole,
-} from "@/lib/club-tools";
-import { takeJump } from "@/lib/chat-library";
+import { supabase } from "@/lib/supabase";
 import {
   setChatReader,
   useReaderLanguage,
@@ -126,9 +127,9 @@ function Conversation({ cid }: { cid: string }) {
   // In a Club Chat, Officers also get Tag as announcement / Remove announcement in the long-press menu.
   // The database refuses anyone else, so this only decides what to show.
   const clubId = clubIdFromCid(cid);
-  const officer = Boolean(useClubRole(clubId)?.officerTitle);
+  const officer = Boolean(useClubRole(supabase, clubId)?.officerTitle);
   const { ids: announcementIds, refresh: refreshAnnouncements } =
-    useAnnouncementIds(clubId);
+    useAnnouncementIds(supabase, clubId);
   useFocusEffect(refreshAnnouncements);
   // Stream reads messageActions once, when the chat mounts, before the officer role has loaded. So the menu function
   // stays the same and reads the latest role and Announcements from a ref each time a message is long-pressed.
@@ -168,8 +169,8 @@ function Conversation({ cid }: { cid: string }) {
         type: "standard",
         action: () => {
           (tagged
-            ? untagAnnouncement(club, message.id)
-            : tagAnnouncement(club, message)
+            ? untagAnnouncement(supabase, club, message.id)
+            : tagAnnouncement(supabase, club, message)
           )
             .then(refresh)
             .catch(() =>

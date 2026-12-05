@@ -1,15 +1,15 @@
 import { FunctionsHttpError } from '@supabase/supabase-js';
 
-import { supabase } from './supabase';
+import type { CunyClient } from './client';
 
 /**
  * Opens the Direct Message with another Student on the same Home Campus, creating it the first time,
  * and returns its Stream channel id (cid), such as "messaging:dm-1a2b…", for the /chat/[cid] screen.
  * Our start-direct-message server function does the creating, since only it holds the Stream secret.
  */
-export async function startDirectMessage(studentId: string): Promise<string> {
+export async function startDirectMessage(db: CunyClient, studentId: string): Promise<string> {
   const fallback = 'Could not open a Direct Message. Please try again.';
-  const { data, error } = await supabase.functions.invoke<{ cid: string }>('start-direct-message', {
+  const { data, error } = await db.functions.invoke<{ cid: string }>('start-direct-message', {
     body: { studentId },
   });
   if (error instanceof FunctionsHttpError) {

@@ -1,3 +1,5 @@
+import type { Announcement, ClubEvent, Officer } from '@cuny-connect/shared/club-tools';
+import { profilePhotoUrl } from '@cuny-connect/shared/students';
 import { router } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
 import { Pressable, StyleSheet, View } from 'react-native';
@@ -6,8 +8,7 @@ import { ProfilePhoto } from '@/components/profile-photo';
 import { ThemedText } from '@/components/themed-text';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
-import type { Announcement, ClubEvent, Officer } from '@/lib/club-tools';
-import { profilePhotoUrl } from '@/lib/students';
+import { supabase } from '@/lib/supabase';
 
 // Rows shared by a Club Chat's details and its "See all" screens.
 
@@ -109,7 +110,7 @@ export function OfficerRow({ officer }: { officer: Officer }) {
         })
       }
       style={({ pressed }) => [styles.officer, pressed && styles.pressed]}>
-      <ProfilePhoto uri={officer.photoPath ? profilePhotoUrl(officer.photoPath) : null} size={52} />
+      <ProfilePhoto uri={officer.photoPath ? profilePhotoUrl(supabase, officer.photoPath) : null} size={52} />
       <ThemedText type="smallBold" numberOfLines={1} style={styles.centered}>
         {officer.name ?? 'Student'}
       </ThemedText>

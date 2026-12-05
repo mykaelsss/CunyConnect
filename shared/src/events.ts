@@ -1,17 +1,15 @@
-import { ActionSheetIOS, Linking, Platform } from 'react-native';
-
 import type { PickedPhoto } from './students';
-import { supabase } from './supabase';
+import type { CunyClient } from './client';
 
 // Events (see GLOSSARY.md). Most reads go through the list_events database function, which returns each event with
 // what its card shows (counts, whether you are going or starred it, who invited you, which Classmates are going),
 // like a Rails scope with the joins and counts already done, so the app makes one request for the whole tab.
 
-const posters = supabase.storage.from('event-posters');
+const posters = (db: CunyClient) => db.storage.from('event-posters');
 
 /** The public address of an Event's poster, from its path in the event-posters bucket. */
-export function posterUrl(path: string): string {
-  return posters.getPublicUrl(path).data.publicUrl;
+export function posterUrl(db: CunyClient, path: string): string {
+  return posters(db).getPublicUrl(path).data.publicUrl;
 }
 
 /** A Classmate going to an event, as shown on its card. */
@@ -72,7 +70,7 @@ type EventRow = {
   mutuals_going_count: number;
 };
 
-function toSummary(row: EventRow): EventSummary {
+function toSummary(db: CunyClient, row: EventRow): EventSummary {
   return {
     id: row.id,
     title: row.title,
@@ -87,7 +85,7 @@ function toSummary(row: EventRow): EventSummary {
     hostName: row.host_name,
     campusId: row.campus_id,
     campusShortCode: row.campus_short_code,
-    posterUrl: row.poster_path ? posterUrl(row.poster_path) : null,
+    posterUrl: row.poster_path ? posterUrl(db, row.poster_path) : null,
     goingCount: row.going_count,
     interestedCount: row.interested_count,
     going: row.going,
@@ -100,21 +98,21 @@ function toSummary(row: EventRow): EventSummary {
 }
 
 /** Every upcoming or ongoing event, on every Campus, soonest first. */
-export async function loadEvents(): Promise<EventSummary[]> {
-  const { data } = await supabase.rpc('list_events').throwOnError();
-  return (data as EventRow[]).map(toSummary);
+export async function loadEvents(db: CunyClient): Promise<EventSummary[]> {
+  const { data } = await db.rpc('list_events').throwOnError();
+  return (data as EventRow[]).map((row) => toSummary(db, row));
 }
 
 /** One event, even if it is over. */
-export async function loadEvent(id: string): Promise<EventSummary | null> {
-  const { data } = await supabase.rpc('list_events', { only_event_id: id }).throwOnError();
+export async function loadEvent(db: CunyClient, id: string): Promise<EventSummary | null> {
+  const { data } = await db.rpc('list_events', { only_event_id: id }).throwOnError();
   const row = (data as EventRow[])[0];
-  return row ? toSummary(row) : null;
+  return row ? toSummary(db, row) : null;
 }
 
 /** Everyone going to an event, Classmates first. */
-export async function loadAttendees(eventId: string) {
-  const { data } = await supabase
+export async function loadAttendees(db: CunyClient, eventId: string) {
+  const { data } = await db
     .from('event_attendees')
     .select('created_at, student:students(id, name, photo_path)')
     .eq('event_id', eventId)
@@ -123,25 +121,25 @@ export async function loadAttendees(eventId: string) {
   return data.map((row) => row.student);
 }
 
-export async function setGoing(eventId: string, studentId: string, going: boolean) {
+export async function setGoing(db: CunyClient, eventId: string, studentId: string, going: boolean) {
   if (going) {
-    await supabase.from('event_attendees').upsert({ event_id: eventId }, { ignoreDuplicates: true }).throwOnError();
+    await db.from('event_attendees').upsert({ event_id: eventId }, { ignoreDuplicates: true }).throwOnError();
   } else {
-    await supabase.from('event_attendees').delete().eq('event_id', eventId).eq('student_id', studentId).throwOnError();
+    await db.from('event_attendees').delete().eq('event_id', eventId).eq('student_id', studentId).throwOnError();
   }
 }
 
-export async function setInterested(eventId: string, studentId: string, interested: boolean) {
+export async function setInterested(db: CunyClient, eventId: string, studentId: string, interested: boolean) {
   if (interested) {
-    await supabase.from('event_interests').upsert({ event_id: eventId }, { ignoreDuplicates: true }).throwOnError();
+    await db.from('event_interests').upsert({ event_id: eventId }, { ignoreDuplicates: true }).throwOnError();
   } else {
-    await supabase.from('event_interests').delete().eq('event_id', eventId).eq('student_id', studentId).throwOnError();
+    await db.from('event_interests').delete().eq('event_id', eventId).eq('student_id', studentId).throwOnError();
   }
 }
 
 /** Remembers that the signed-in Student opened this event, for Recently viewed. */
-export async function recordView(eventId: string) {
-  await supabase.rpc('record_event_view', { event_id: eventId }).throwOnError();
+export async function recordView(db: CunyClient, eventId: string) {
+  await db.rpc('record_event_view', { event_id: eventId }).throwOnError();
 }
 
 export type InviteCandidate = {
@@ -153,8 +151,8 @@ export type InviteCandidate = {
 };
 
 /** The signed-in Student's Classmates, with whether each is already invited (by anyone) or going. */
-export async function loadInviteCandidates(eventId: string): Promise<InviteCandidate[]> {
-  const { data } = await supabase.rpc('event_invite_candidates', { event_id: eventId }).throwOnError();
+export async function loadInviteCandidates(db: CunyClient, eventId: string): Promise<InviteCandidate[]> {
+  const { data } = await db.rpc('event_invite_candidates', { event_id: eventId }).throwOnError();
   return data as InviteCandidate[];
 }
 
@@ -162,8 +160,8 @@ export async function loadInviteCandidates(eventId: string): Promise<InviteCandi
  * Invites a Classmate. Each Student can only be invited once per event, so if someone already invited them the
  * database refuses with a unique violation (23505), which counts as done: they are invited either way.
  */
-export async function inviteClassmate(eventId: string, inviteeId: string) {
-  const { error } = await supabase.from('event_invites').insert({ event_id: eventId, invitee_id: inviteeId });
+export async function inviteClassmate(db: CunyClient, eventId: string, inviteeId: string) {
+  const { error } = await db.from('event_invites').insert({ event_id: eventId, invitee_id: inviteeId });
   if (error && error.code !== '23505') throw error;
 }
 
@@ -181,15 +179,15 @@ export type NewEvent = {
 };
 
 /** Hosts a new event on the Student's Home Campus and returns its id. */
-export async function hostEvent(student: { id: string; homeCampusId: string }, event: NewEvent) {
+export async function hostEvent(db: CunyClient, student: { id: string; homeCampusId: string }, event: NewEvent) {
   let path: string | null = null;
   if (event.poster) {
     path = `${student.id}/${Date.now()}.${event.poster.mimeType.split('/')[1] ?? 'jpg'}`;
     const bytes = await (await fetch(event.poster.uri)).arrayBuffer();
-    const { error } = await posters.upload(path, bytes, { contentType: event.poster.mimeType });
+    const { error } = await posters(db).upload(path, bytes, { contentType: event.poster.mimeType });
     if (error) throw error;
   }
-  const { data, error } = await supabase
+  const { data, error } = await db
     .from('events')
     .insert({
       campus_id: student.homeCampusId,
@@ -206,7 +204,7 @@ export async function hostEvent(student: { id: string; homeCampusId: string }, e
     .select('id')
     .single();
   if (error) {
-    if (path) await posters.remove([path]);
+    if (path) await posters(db).remove([path]);
     throw error;
   }
   return data.id;
@@ -308,23 +306,12 @@ export function audienceLabel(event: EventSummary): string {
   return event.scope === 'cuny' ? `All CUNY · at ${event.campusShortCode}` : event.campusShortCode;
 }
 
-/**
- * Opens directions to an address. On iPhone the Student picks Apple Maps or Google Maps; elsewhere Google Maps opens
- * (in the app if installed, otherwise the browser), since a maps URL works everywhere.
- */
-export function openDirections(address: string) {
-  const destination = encodeURIComponent(address);
-  const google = `https://www.google.com/maps/dir/?api=1&destination=${destination}`;
-  const apple = `https://maps.apple.com/?daddr=${destination}`;
-  if (Platform.OS === 'ios') {
-    ActionSheetIOS.showActionSheetWithOptions(
-      { title: address, options: ['Apple Maps', 'Google Maps', 'Cancel'], cancelButtonIndex: 2 },
-      (index) => {
-        if (index === 0) void Linking.openURL(apple);
-        if (index === 1) void Linking.openURL(google);
-      },
-    );
-    return;
-  }
-  void Linking.openURL(google);
+/** Google Maps directions to an address, which work in any browser and open the app where installed. */
+export function googleMapsDirectionsUrl(address: string): string {
+  return `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(address)}`;
+}
+
+/** Apple Maps directions to an address. */
+export function appleMapsDirectionsUrl(address: string): string {
+  return `https://maps.apple.com/?daddr=${encodeURIComponent(address)}`;
 }

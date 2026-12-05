@@ -1,12 +1,13 @@
+import { listMyClubs, type MyClub } from '@cuny-connect/shared/clubs';
+import { errorMessage } from '@cuny-connect/shared/error-message';
+import { loadEvents, type EventSummary } from '@cuny-connect/shared/events';
+import { listMySections, termTabs, type MySection } from '@cuny-connect/shared/sections';
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 import type { Channel } from 'stream-chat';
 
 import { useChatClient } from '@/lib/chat';
-import { listMyClubs, type MyClub } from '@/lib/clubs';
-import { errorMessage } from '@/lib/error-message';
-import { loadEvents, type EventSummary } from '@/lib/events';
-import { listMySections, termTabs, type MySection } from '@/lib/sections';
+import { supabase } from '@/lib/supabase';
 
 /** How many upcoming events and Direct Messages the Profile shows before "See all". */
 const SHOWN = 3;
@@ -93,18 +94,18 @@ export function useHomebase(studentId: string | undefined): Homebase {
     setError(null);
     const now = new Date();
     const results = await Promise.allSettled([
-      loadEvents().then((all) => {
+      loadEvents(supabase).then((all) => {
         const mine = all
           .filter((event) => (event.going || event.hostId === studentId) && stillOn(event, now))
           .sort((a, b) => a.startsAt.getTime() - b.startsAt.getTime());
         if (current === request.current) setEvents({ upcoming: mine.slice(0, SHOWN), total: mine.length });
       }),
-      listMySections(studentId).then((all) => {
+      listMySections(supabase, studentId).then((all) => {
         const { tabs, openIndex } = termTabs(all, now);
         const tab = tabs[openIndex];
         if (current === request.current) setSections(tab ? { termName: tab.term.name, sections: tab.sections } : null);
       }),
-      listMyClubs(studentId).then((mine) => {
+      listMyClubs(supabase, studentId).then((mine) => {
         if (current === request.current) setClubs(mine);
       }),
       loadChats(),

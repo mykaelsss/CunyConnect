@@ -1,3 +1,5 @@
+import { sendCode, verifyCode, type CodeRequest } from '@cuny-connect/shared/auth';
+import { errorMessage } from '@cuny-connect/shared/error-message';
 import { useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet } from 'react-native';
@@ -5,8 +7,7 @@ import { StyleSheet } from 'react-native';
 import { AuthScreen } from '@/components/auth-screen';
 import { Button } from '@/components/button';
 import { TextField } from '@/components/text-field';
-import { sendCode, verifyCode, type CodeRequest } from '@/lib/auth';
-import { errorMessage } from '@/lib/error-message';
+import { supabase } from '@/lib/supabase';
 
 const CODE_LENGTH = 6;
 
@@ -28,7 +29,7 @@ export default function Verify() {
     setNotice(null);
     setVerifying(true);
     try {
-      await verifyCode(request, candidate);
+      await verifyCode(supabase, request, candidate);
     } catch (cause) {
       setError(errorMessage(cause, 'Could not check your code.'));
       setVerifying(false);
@@ -40,7 +41,7 @@ export default function Verify() {
     setNotice(null);
     setResending(true);
     try {
-      await sendCode(request);
+      await sendCode(supabase, request);
       setCode('');
       setNotice('We sent you a new code. Codes from earlier emails no longer work.');
     } catch (cause) {

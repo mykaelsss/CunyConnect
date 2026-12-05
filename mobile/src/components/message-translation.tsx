@@ -1,8 +1,9 @@
+import { shouldAutoTranslateMessage } from '@cuny-connect/shared/language-guess';
+import { canTranslateMessage } from '@cuny-connect/shared/translate';
 import { useMessageContext } from 'stream-chat-expo';
 
 import { TranslationBlock } from '@/components/translation-block';
-import { shouldAutoTranslateMessage } from '@/lib/language-guess';
-import { canTranslateMessage, useReaderLanguage, useTranslation } from '@/lib/translate';
+import { useReaderLanguage, useTranslation } from '@/lib/translate';
 
 /**
  * Sits at the bottom of every chat bubble (Stream's MessageContentBottomView slot, like a partial rendered

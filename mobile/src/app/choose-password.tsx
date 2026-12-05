@@ -1,11 +1,12 @@
+import { PASSWORD_MIN_LENGTH, setPassword, signOut } from '@cuny-connect/shared/auth';
+import { errorMessage } from '@cuny-connect/shared/error-message';
 import { useState } from 'react';
 
 import { AuthScreen } from '@/components/auth-screen';
 import { Button } from '@/components/button';
 import { PasswordField } from '@/components/password-field';
-import { PASSWORD_MIN_LENGTH, setPassword, signOut } from '@/lib/auth';
-import { errorMessage } from '@/lib/error-message';
 import { useSession } from '@/lib/session';
+import { supabase } from '@/lib/supabase';
 
 const COPY = {
   create: {
@@ -41,7 +42,7 @@ export default function ChoosePassword() {
     setError(null);
     setSaving(true);
     try {
-      await setPassword(password);
+      await setPassword(supabase, password);
       // The session then moves the Student on to profile setup or into the app.
       await passwordChosen();
     } catch (cause) {
@@ -72,7 +73,7 @@ export default function ChoosePassword() {
       actions={
         <>
           <Button label={copy.submit} onPress={save} busy={saving} disabled={!longEnough} />
-          <Button label="Sign out" variant="secondary" onPress={() => void signOut()} />
+          <Button label="Sign out" variant="secondary" onPress={() => void signOut(supabase)} />
         </>
       }
     />
