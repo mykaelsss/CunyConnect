@@ -8,7 +8,7 @@
 //   node --env-file=.env.hosted scripts/seed-demo-clubs.ts      (hosted: needs SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY)
 import { serviceDatabase, supabaseCredentials } from './support/environment.ts';
 
-const EMAIL = 'demo.umarbin.siddiki@stu-mail.bmcc.cuny.edu';
+const EMAIL = 'umarbin.siddiki02@stu-mail.bmcc.cuny.edu';
 // Name fragments matched case-insensitively against BMCC's listed Clubs; the first match of each is used.
 const JOINED: { fragment: string; officerTitle?: string }[] = [
   { fragment: 'computer programming', officerTitle: 'Vice President' },

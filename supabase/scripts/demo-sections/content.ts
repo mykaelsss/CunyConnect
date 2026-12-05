@@ -23,7 +23,7 @@ export type DemoSection = {
 };
 
 /** The Student whose schedule this is. */
-export const OWNER = 'demo.umarbin.siddiki@stu-mail.bmcc.cuny.edu';
+export const OWNER = 'umarbin.siddiki02@stu-mail.bmcc.cuny.edu';
 
 const mykael = 'demo.mykael.sicard@stu-mail.bmcc.cuny.edu';
 const azim = 'demo.azim.siddiki@stu-mail.bmcc.cuny.edu';
