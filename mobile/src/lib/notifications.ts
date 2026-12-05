@@ -1,5 +1,4 @@
-import { useFocusEffect } from 'expo-router';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 
 import { postPlainText } from './post-markdown';
@@ -22,6 +21,7 @@ export type Notification = {
 
 /** How many notifications the list shows. */
 const LIMIT = 50;
+const notificationsReadListeners = new Set<() => void>();
 
 export async function loadNotifications(): Promise<Notification[]> {
   const { data } = await supabase
@@ -47,6 +47,7 @@ export async function loadNotifications(): Promise<Notification[]> {
 
 export async function markNotificationsRead() {
   await supabase.rpc('mark_notifications_read').throwOnError();
+  notificationsReadListeners.forEach((refresh) => refresh());
 }
 
 /** What a notification says after the actor's name, with its leading space: " and 2 others liked your comment". */
@@ -67,24 +68,31 @@ export function describeNotification(notification: Notification): string {
 }
 
 /**
- * The signed-in Student's unread notification count for the bell, refreshed when the screen comes into view and when
- * the app comes back to the foreground. Not live while on screen (#96 leaves that out).
+ * The unread count for the tab bar, refreshed on tab focus, when the app
+ * returns to the foreground, and after the inbox marks notifications read.
  */
-export function useUnreadNotifications(): number {
+export function useUnreadNotifications() {
   const [count, setCount] = useState(0);
+  const latestRequest = useRef(0);
   const refresh = useCallback(() => {
+    const request = ++latestRequest.current;
     void supabase
       .from('notifications')
       .select('id', { count: 'exact', head: true })
       .is('read_at', null)
-      .then(({ count: unread }) => setCount(unread ?? 0));
+      .then(({ count: unread, error }) => {
+        if (request === latestRequest.current && !error) setCount(unread ?? 0);
+      });
   }, []);
-  useFocusEffect(refresh);
   useEffect(() => {
+    notificationsReadListeners.add(refresh);
     const subscription = AppState.addEventListener('change', (state) => {
       if (state === 'active') refresh();
     });
-    return () => subscription.remove();
+    return () => {
+      notificationsReadListeners.delete(refresh);
+      subscription.remove();
+    };
   }, [refresh]);
-  return count;
+  return { count, refresh };
 }
