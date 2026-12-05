@@ -57,8 +57,9 @@ function Conversation({ cid }: { cid: string }) {
   return (
     <>
       <View style={styles.header}>
+        {/* "Back", not "Chats": a banner or a Message button can open a chat from any screen. */}
         <Pressable accessibilityRole="button" onPress={() => router.back()} hitSlop={12}>
-          <ThemedText themeColor="accent">‹ Chats</ThemedText>
+          <ThemedText themeColor="accent">‹ Back</ThemedText>
         </Pressable>
         <ThemedText type="smallBold" numberOfLines={1} style={styles.headerTitle}>
           {title}
