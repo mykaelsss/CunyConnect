@@ -6,10 +6,19 @@ import { loadPosts, POST_PAGE_SIZE, type FeedPost } from '@/lib/feed';
 import { useSignedInStudent } from '@/lib/session';
 
 /**
- * Pages of Posts on the signed-in Student's Home Campus, reloaded whenever the screen comes into view.
+ * Pages of Posts on one Campus, reloaded whenever the screen comes into view.
+ * Defaults to the signed-in Student's Home Campus; pass `campusId` to browse another Campus.
  * With `authorId`, only that Student's Posts. Also keeps each Post's unsent comment draft.
  */
-export function usePosts({ authorId, fallbackError }: { authorId?: string; fallbackError: string }) {
+export function usePosts({
+  authorId,
+  campusId,
+  fallbackError,
+}: {
+  authorId?: string;
+  campusId?: string;
+  fallbackError: string;
+}) {
   const student = useSignedInStudent();
   const [posts, setPosts] = useState<FeedPost[]>([]);
   const [busy, setBusy] = useState(true);
@@ -25,7 +34,7 @@ export function usePosts({ authorId, fallbackError }: { authorId?: string; fallb
       setBusy(true);
       setError(null);
       try {
-        const page = await loadPosts(student, { before, authorId });
+        const page = await loadPosts(student, { before, authorId, campusId });
         if (current !== request.current) return;
         setPosts((previous) => (before ? [...previous, ...page] : page));
         setHasMore(page.length === POST_PAGE_SIZE);
@@ -35,7 +44,7 @@ export function usePosts({ authorId, fallbackError }: { authorId?: string; fallb
         if (current === request.current) setBusy(false);
       }
     },
-    [student, authorId, fallbackError],
+    [student, authorId, campusId, fallbackError],
   );
 
   useFocusEffect(
