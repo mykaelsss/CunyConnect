@@ -22,8 +22,8 @@ const student = (name: string, photo: string, major: string, classYear = 2027): 
   classYear,
 });
 
-const mykael = 'demo.mykael.sicard@stu-mail.bmcc.cuny.edu';
-const azim = 'demo.azim.siddiki@stu-mail.bmcc.cuny.edu';
+const mykael = 'mykael.sicard@stu-mail.bmcc.cuny.edu';
+const azim = 'azim.siddiki@stu-mail.bmcc.cuny.edu';
 
 // ---- Computer Programming Club --------------------------------------------------------------------------------
 

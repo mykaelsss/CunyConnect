@@ -10,8 +10,8 @@ import { DEMO_STUDENTS, SIGN_IN_STUDENTS } from '../demo-chats/content.ts';
 const d = DEMO_STUDENTS;
 const TEAM = {
   umarbin: 'umarbin.siddiki02@stu-mail.bmcc.cuny.edu',
-  mykael: 'demo.mykael.sicard@stu-mail.bmcc.cuny.edu',
-  azim: 'demo.azim.siddiki@stu-mail.bmcc.cuny.edu',
+  mykael: 'mykael.sicard@stu-mail.bmcc.cuny.edu',
+  azim: 'azim.siddiki@stu-mail.bmcc.cuny.edu',
 };
 const other = SIGN_IN_STUDENTS.other.email;
 const test = SIGN_IN_STUDENTS.test.email;

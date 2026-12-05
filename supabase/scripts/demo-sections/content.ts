@@ -25,8 +25,8 @@ export type DemoSection = {
 /** The Student whose schedule this is. */
 export const OWNER = 'umarbin.siddiki02@stu-mail.bmcc.cuny.edu';
 
-const mykael = 'demo.mykael.sicard@stu-mail.bmcc.cuny.edu';
-const azim = 'demo.azim.siddiki@stu-mail.bmcc.cuny.edu';
+const mykael = 'mykael.sicard@stu-mail.bmcc.cuny.edu';
+const azim = 'azim.siddiki@stu-mail.bmcc.cuny.edu';
 const bmcc = (name: string) => `demo.${name}@stu-mail.bmcc.cuny.edu`;
 const [aaliyah, kevin, mei, diego, jasmine, andre, grace, tuan, maria, daniel, zara, robert, lena, chris, yasmin] = [
   'aaliyah.johnson', 'kevin.osei', 'mei.chen', 'diego.ramos', 'jasmine.lee', 'andre.williams', 'grace.mensah',
