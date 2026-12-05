@@ -2,7 +2,7 @@
 // Student from the database in the shape section-chat.ts wants. Deno only.
 import type { ChatAdapter, ChatUser } from './chat.ts';
 import { chatUserFor } from './chat-students.ts';
-import { SECTION_FOR_CHAT_COLUMNS, type SectionForChat, toSectionForChat } from './section-chat.ts';
+import { SECTION_FOR_CHAT_COLUMNS, type SectionForChat, sectionChatId, toSectionForChat } from './section-chat.ts';
 import { database, ServerFunctionError } from './server-function.ts';
 import { createStreamChatAdapter } from './stream-chat.ts';
 import { findStudent, storageUrl } from './students.ts';
@@ -15,6 +15,18 @@ export async function loadSectionForChat(sectionId: string): Promise<SectionForC
     throw error;
   }
   return toSectionForChat(data as never);
+}
+
+/** Whether the Student is enrolled in the Section a Section Chat belongs to. Leaving a Section deletes its enrollment. */
+export async function isInSectionChat(cid: string, studentId: string): Promise<boolean> {
+  const { data, error } = await database
+    .from('enrollments')
+    .select(`sections (${SECTION_FOR_CHAT_COLUMNS})`)
+    .eq('student_id', studentId);
+  if (error) throw error;
+  return ((data ?? []) as unknown as { sections: Parameters<typeof toSectionForChat>[0] | null }[]).some(
+    ({ sections: row }) => row && `messaging:${sectionChatId(toSectionForChat(row))}` === cid,
+  );
 }
 
 /** The Student as Stream shows them: profile name, photo and Home Campus, the same as Get Chat Token sends. */

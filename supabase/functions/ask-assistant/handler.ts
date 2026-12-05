@@ -5,6 +5,8 @@
 // - The Student's own Assistant Chat (#65), which may also use their Sections and Schedule, but never reads their
 //   Section Chats or Direct Messages.
 import { ASSISTANT, assistantChatCid, type AssistantPost } from '../_shared/assistant.ts';
+import type { StreamMessage } from './resources.ts';
+import { assistantTools, type AssistantDraft, type AssistantTool } from './tools.ts';
 import { ServerFunctionError } from '../_shared/validation.ts';
 
 export { ASSISTANT } from '../_shared/assistant.ts';
@@ -24,6 +26,8 @@ const mentionPattern = /(?<![\w@.])@cunyconnect(?![\w@])/i;
 export function mentionsAssistant(text: string): boolean {
   return mentionPattern.test(text);
 }
+
+export { AssistantToolError, type AssistantDraft, type AssistantTool } from './tools.ts';
 
 /** A chat message as Stream returns it, reduced to what the Assistant needs. */
 export type ChatMessage = {
@@ -52,8 +56,11 @@ export type SectionDetails = {
   meetings: { days: string[]; startTime: string; endTime: string; room: string | null }[];
 };
 
-/** One of the Student's Sections, with its meeting times. */
-export type ScheduleSection = Omit<SectionDetails, 'campusId' | 'campusName'>;
+/** One of the Student's Sections, with its meeting times and its Section Chat. */
+export type ScheduleSection = Omit<SectionDetails, 'campusId' | 'campusName'> & {
+  /** The Section Chat's cid, such as "messaging:section-htr-spring-2027-12345". */
+  chatCid: string;
+};
 
 /** The Student's Sections in every Term, on their Home Campus. Only ever shown to that Student. */
 export type StudentSchedule = { campusId: string; campusName: string; sections: ScheduleSection[] };
@@ -96,6 +103,7 @@ export type PrivateQuestion = {
 };
 
 export type AssistantServices = {
+  now(): Date;
   readMessage(messageId: string): Promise<ChatMessage | null>;
   /** The Section a Section Chat belongs to, or null when the Student is not enrolled in it. */
   sectionForChat(cid: string, studentId: string): Promise<SectionDetails | null>;
@@ -104,6 +112,10 @@ export type AssistantServices = {
   /** The Student's Sections and Schedule, or null when they are not a Student. */
   studentSchedule(studentId: string): Promise<StudentSchedule | null>;
   blockedStudentIds(studentId: string): Promise<string[]>;
+  /** A Section Chat's latest messages, as Stream returns them, for its Resources. */
+  chatHistory(cid: string, studentId: string): Promise<StreamMessage[]>;
+  /** Saves a draft so it can be sent once, when the Student taps Send. */
+  recordDraft(draft: AssistantDraft): Promise<void>;
   campusClubs(campusId: string): Promise<ClubInfo[]>;
   /** Upcoming Events for Students of this Campus: its own and CUNY-wide ones. */
   campusEvents(campusId: string): Promise<EventInfo[]>;
@@ -120,8 +132,11 @@ export type AssistantServices = {
   releaseQuestion(studentId: string): Promise<void>;
   /** Asks Claude, with only what the Section Chat's members can see. It also says whether the question needs the asker's own information. */
   answerInSection(question: AssistantQuestion): Promise<{ needsOwnInformation: boolean; text: string }>;
-  /** Asks Claude, with the Student's own information, for their Assistant Chat. */
-  answerPrivately(question: PrivateQuestion): Promise<string>;
+  /**
+   * Asks Claude, with the Student's own information, for their Assistant Chat.
+   * Claude may use the tools while it answers; an answer from a Section Chat mention gets none.
+   */
+  answerPrivately(question: PrivateQuestion, tools: AssistantTool[]): Promise<string>;
   postMessage(post: AssistantPost): Promise<void>;
   /** Shows, or stops showing, "CUNYConnect is typing" to everyone in the chat. */
   typing(cid: string, typing: boolean): Promise<void>;
@@ -261,12 +276,26 @@ async function answerInAssistantChat(
   }
   const stopTyping = showTyping(services, question.cid);
   try {
-    const [answer] = await Promise.all([
-      privateQuestion(services, studentId, question, null, question.id).then((q) => services.answerPrivately(q)),
+    const [{ answer, drafts }] = await Promise.all([
+      privateQuestion(services, studentId, question, null, question.id).then(async (q) => {
+        const actions = assistantTools(services, studentId, q.schedule);
+        return { answer: await services.answerPrivately(q, actions.tools), drafts: actions.drafts };
+      }),
       // Makes sure only the Student and CUNYConnect are in the chat before anything private goes into it.
       services.openAssistantChat(studentId),
     ]);
+    // Saved before they are shown, so every Send button shown can send its draft.
+    for (const draft of drafts) await services.recordDraft(draft);
     await services.postMessage({ cid: question.cid, text: answer });
+    for (const draft of drafts) {
+      await services.postMessage({
+        id: draft.id,
+        cid: question.cid,
+        text: draft.text,
+        // The app shows a "Send to <Section Chat>" button under it.
+        data: { assistant_draft: { cid: draft.sectionCid, name: draft.sectionName } },
+      });
+    }
   } catch (error) {
     await undoQuestion(services, studentId, question.id);
     throw error;
@@ -347,7 +376,8 @@ async function answerPrivatelyFromSection(
   section: SectionDetails,
 ) {
   const [answer, cid] = await Promise.all([
-    privateQuestion(services, studentId, question, section.course, null).then((q) => services.answerPrivately(q)),
+        // No tools here: a mention never sets off an action (ADR 0003).
+    privateQuestion(services, studentId, question, section.course, null).then((q) => services.answerPrivately(q, [])),
     services.openAssistantChat(studentId),
   ]);
   // Its id is chosen here and recorded before posting, so a posted answer can always be shared.
