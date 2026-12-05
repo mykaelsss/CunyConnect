@@ -35,7 +35,10 @@ export const commentId = (post: number, n: number) =>
 /** `e0…` for replies: the k-th reply on Post n, counting depth-first through its threads. */
 export const replyId = (post: number, k: number) => `e0000000-0000-4000-8000-${String(post * 1000 + k).padStart(12, '0')}`;
 
-/** Posts on both Campus Feeds. A Post goes on its author's Home Campus Feed, as the app requires. */
+/**
+ * Posts on both Campus Feeds. A Post goes on its author's Home Campus Feed, as the app requires. Add new Posts at the
+ * end: a comment's id comes from its Post's place in this list, so moving a Post would clash with seeded comments.
+ */
 export const POSTS: DemoPost[] = [
   // Hunter
   {
@@ -212,41 +215,6 @@ export const POSTS: DemoPost[] = [
     likedBy: ['fatima', 'priya', 'nadia'],
     comments: [],
   },
-  // The seeded test Student's own Post, so signing in as them shows notifications (#96).
-  {
-    id: postId(12),
-    from: 'test',
-    text: 'Does anyone know if the library stays open late during finals week? Looking for a quiet spot after 10pm.',
-    minutesAgo: 5 * HOUR,
-    likedBy: ['priya', 'marcus', 'hannah', 'ethan', 'olivia'],
-    comments: [
-      {
-        from: 'priya',
-        text: 'It is open until 2am the last two weeks of the semester!',
-        minutesAgo: 4 * HOUR + 30,
-        likedBy: ['test', 'marcus', 'hannah'],
-        replies: [
-          {
-            from: 'test',
-            text: 'Amazing, thank you! Is the 7th floor still the silent floor?',
-            minutesAgo: 4 * HOUR,
-            likedBy: ['priya', 'ethan', 'olivia', 'marcus'],
-            replies: [
-              { from: 'priya', text: 'Yes, and they actually enforce it now 😅', minutesAgo: 3 * HOUR + 30 },
-              { from: 'ethan', text: 'Bring a sweater, it is freezing up there.', minutesAgo: 3 * HOUR },
-            ],
-          },
-        ],
-      },
-      {
-        from: 'marcus',
-        text: 'The 24-hour study room in the West building is good too if the library fills up.',
-        minutesAgo: 2 * HOUR,
-        likedBy: ['test', 'priya'],
-      },
-    ],
-  },
-
   // BMCC
   {
     id: postId(21),
@@ -357,5 +325,40 @@ export const POSTS: DemoPost[] = [
     minutesAgo: 2 * HOUR,
     likedBy: ['tuan', 'andre', 'lena', 'aaliyah'],
     comments: [{ from: 'tuan', text: 'Next stop: turning left.', minutesAgo: HOUR }],
+  },
+  // Hunter again: new Posts go at the end, since comment ids come from a Post's place in this list.
+  // The seeded test Student's own Post, so signing in as them shows notifications (#96).
+  {
+    id: postId(12),
+    from: 'test',
+    text: 'Does anyone know if the library stays open late during finals week? Looking for a quiet spot after 10pm.',
+    minutesAgo: 5 * HOUR,
+    likedBy: ['priya', 'marcus', 'hannah', 'ethan', 'olivia'],
+    comments: [
+      {
+        from: 'priya',
+        text: 'It is open until 2am the last two weeks of the semester!',
+        minutesAgo: 4 * HOUR + 30,
+        likedBy: ['test', 'marcus', 'hannah'],
+        replies: [
+          {
+            from: 'test',
+            text: 'Amazing, thank you! Is the 7th floor still the silent floor?',
+            minutesAgo: 4 * HOUR,
+            likedBy: ['priya', 'ethan', 'olivia', 'marcus'],
+            replies: [
+              { from: 'priya', text: 'Yes, and they actually enforce it now 😅', minutesAgo: 3 * HOUR + 30 },
+              { from: 'ethan', text: 'Bring a sweater, it is freezing up there.', minutesAgo: 3 * HOUR },
+            ],
+          },
+        ],
+      },
+      {
+        from: 'marcus',
+        text: 'The 24-hour study room in the West building is good too if the library fills up.',
+        minutesAgo: 2 * HOUR,
+        likedBy: ['test', 'priya'],
+      },
+    ],
   },
 ];
