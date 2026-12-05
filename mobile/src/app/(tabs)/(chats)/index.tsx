@@ -3,15 +3,10 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { Pressable, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ChannelPaginator, type Channel } from 'stream-chat';
-import {
-  ChannelList,
-  ChannelPreviewView,
-  useChatContext,
-  WithComponents,
-  type ChannelPreviewViewProps,
-} from 'stream-chat-expo';
+import { ChannelList, useChatContext, WithComponents, type ChannelPreviewViewProps } from 'stream-chat-expo';
 
 import { ChoiceChip } from '@/components/choice-chip';
+import { PinnableRow, PinnedList, PinsProvider, usePins } from '@/components/pinned-communities';
 import { ProfileMenu } from '@/components/profile-menu';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
@@ -36,7 +31,9 @@ export default function CommunitiesTab() {
           </Pressable>
         </View>
         <WithChat>
-          <MyChannels />
+          <PinsProvider>
+            <MyChannels />
+          </PinsProvider>
         </WithChat>
       </SafeAreaView>
     </ThemedView>
@@ -71,18 +68,27 @@ const PillContext = createContext<Category | null>(null);
 function CommunityRow(props: ChannelPreviewViewProps) {
   const category = useContext(PillContext);
   if (category && categoryOf(props.channel) !== category) return null;
-  return <ChannelPreviewView {...props} />;
+  return <PinnableRow {...props} />;
 }
 
 const ROW_OVERRIDES = { ChannelPreview: CommunityRow };
 
+const openChat = (channel: Channel) => router.push({ pathname: '/chat/[cid]', params: { cid: channel.cid } });
+
 /**
  * Every channel the signed-in Student is a member of, newest message first, with unread counts.
  * The pills narrow it to Sections, Clubs or DMs; with none picked, every chat shows.
+ * Pinned chats sit above the pills as big avatars instead of in the list.
  */
 function MyChannels() {
   const { client } = useChatContext();
   const [category, setCategory] = useState<Category | null>(null);
+  const { refresh: refreshPins } = usePins();
+
+  // Load the Student's pins once the list opens.
+  useEffect(() => {
+    void refreshPins();
+  }, [refreshPins]);
 
   // Like a Mongo query: channels where my id is in members, sorted by last_message_at desc.
   const paginator = useMemo(
@@ -112,16 +118,18 @@ function MyChannels() {
   const firstFocus = useRef(true);
   useFocusEffect(
     useCallback(() => {
+      void refreshPins();
       if (firstFocus.current) {
         firstFocus.current = false;
         return;
       }
       void paginator.executeQuery({ reset: 'yes', keepPreviousItems: true, silent: true });
-    }, [paginator]),
+    }, [paginator, refreshPins]),
   );
 
   return (
     <View style={styles.screen}>
+      <PinnedList onOpen={openChat} />
       <View style={styles.pills} accessibilityRole="radiogroup">
         {PILLS.map((pill) => (
           <ChoiceChip
@@ -136,7 +144,7 @@ function MyChannels() {
         <WithComponents overrides={ROW_OVERRIDES}>
           <ChannelList
             paginator={paginator}
-            onSelect={(channel) => router.push({ pathname: '/chat/[cid]', params: { cid: channel.cid } })}
+            onSelect={openChat}
           />
         </WithComponents>
       </PillContext.Provider>
