@@ -1,14 +1,21 @@
-// Seeds Umarbin's demo Sections (scripts/demo-sections/content.ts) in every Term, with Classmates, and puts each
-// member in the Section Chat on Stream, as add-section would. Safe to re-run, like a Rails db:seed built on
-// find_or_create_by: Terms, Courses, Sections and enrollments that already exist are left alone. It touches Stream
-// only for these Sections' chats (and their members' Stream users).
+// Seeds Umarbin's demo Sections (scripts/demo-sections/content.ts) in every Term, each with 20 to 30 Students
+// (creating the fictional extra Students first), and puts each new member in the Section Chat on Stream. Safe to
+// re-run, like a Rails db:seed built on find_or_create_by: Students, Terms, Courses, Sections and enrollments that
+// already exist are left alone. It touches Stream only for new enrollments in these Sections' chats.
 //
 // Run from supabase/ against the local stack:   node --env-file=functions/.env scripts/seed-my-sections.ts
 // Against hosted, add its credentials:           node --env-file=functions/.env --env-file=.env.hosted scripts/seed-my-sections.ts
-import type { ChatAdapter } from '../functions/_shared/chat.ts';
+import type { ChatAdapter, ChatUser } from '../functions/_shared/chat.ts';
 import { chatUserFor } from '../functions/_shared/chat-students.ts';
-import { joinSectionChat, SECTION_FOR_CHAT_COLUMNS, toSectionForChat } from '../functions/_shared/section-chat.ts';
-import { OWNER, SECTIONS, type DemoSection } from './demo-sections/content.ts';
+import {
+  SECTION_CHAT_CREATOR,
+  SECTION_FOR_CHAT_COLUMNS,
+  sectionChatId,
+  sectionChatName,
+  toSectionForChat,
+  type SectionForChat,
+} from '../functions/_shared/section-chat.ts';
+import { CLASS_SIZE, EXTRA_STUDENTS, OWNER, SECTIONS, type DemoSection } from './demo-sections/content.ts';
 import { nodeChatAdapter, serviceDatabase, streamServerClient, supabaseCredentials } from './support/environment.ts';
 
 const stream = streamServerClient();
@@ -16,12 +23,40 @@ const chat: ChatAdapter = nodeChatAdapter(stream);
 const { url, serviceRoleKey } = supabaseCredentials();
 const database = serviceDatabase(url, serviceRoleKey);
 const storageUrl = process.env.APP_SUPABASE_URL ?? url;
+const password = process.env.DEMO_STUDENT_PASSWORD ?? 'cuny-connect-local';
 
 const campusId = await single(database.from('campuses').select('id').eq('short_code', 'BMCC'), 'the BMCC Campus');
 
-// Students by email. Anyone missing (say, a local stack without the team's demo accounts) is skipped with a note.
-const emails = [...new Set([OWNER, ...SECTIONS.flatMap((section) => section.members)])];
+// 1. The extra Students who fill out each roster. Creating a confirmed account creates the Student row (like Devise
+// plus an after_create callback); the profile is written only on creation, so a re-run leaves them alone.
 const idsByEmail = await authIdsByEmail();
+for (const extra of EXTRA_STUDENTS.filter((extra) => !idsByEmail.has(extra.email))) {
+  const { data, error } = await database.auth.admin.createUser({
+    email: extra.email,
+    password,
+    email_confirm: true, // pre-verified, so no code is ever emailed
+    user_metadata: { home_campus_id: campusId },
+    app_metadata: { has_password: true }, // or the app asks them to create a password
+  });
+  if (error) {
+    throw error;
+  }
+  idsByEmail.set(extra.email, data.user.id);
+  const update = await database
+    .from('students')
+    .update({ name: extra.name, major: extra.major, class_year: extra.classYear })
+    .eq('id', data.user.id);
+  if (update.error) {
+    throw update.error;
+  }
+  await addProfilePhoto(data.user.id, extra.photo);
+  console.log(`Created ${extra.name} (${extra.email})`);
+}
+
+// Students by email. Anyone missing (say, a local stack without the team's demo accounts) is skipped with a note.
+const emails = [
+  ...new Set([OWNER, ...SECTIONS.flatMap((section) => section.members), ...EXTRA_STUDENTS.map((extra) => extra.email)]),
+];
 const students = await rows(
   database
     .from('students')
@@ -40,32 +75,116 @@ for (const email of emails.filter((email) => !byEmail.has(email))) {
 if (!byEmail.has(OWNER)) {
   throw new Error(`${OWNER} must exist first.`);
 }
+const pool = emails.filter((email) => email !== OWNER && byEmail.has(email));
 
+// 2. Enrollments: each Section's explicit members, topped up from the pool to a class size between CLASS_SIZE.min
+// and .max. The picks come from a random generator seeded by the Section, so every run picks the same Students.
+const joined: { section: SectionForChat; newIds: string[] }[] = [];
 for (const section of SECTIONS) {
   const sectionId = await findOrCreateSection(section);
-  const members = [OWNER, ...section.members].flatMap((email) => byEmail.get(email) ?? []);
+  const random = seededRandom(`${section.term} ${section.subject} ${section.number} ${section.classNumber ?? section.fallbackNumber}`);
+  const size = CLASS_SIZE.min + Math.floor(random() * (CLASS_SIZE.max - CLASS_SIZE.min + 1));
+  const chosen = [OWNER, ...section.members.filter((email) => byEmail.has(email))];
+  for (const email of shuffled(pool, random)) {
+    if (chosen.length >= size) {
+      break;
+    }
+    if (!chosen.includes(email)) {
+      chosen.push(email);
+    }
+  }
+  const members = chosen.map((email) => byEmail.get(email)!);
 
-  const { error } = await database.from('enrollments').upsert(
-    members.map((student) => ({ student_id: student.id, section_id: sectionId, campus_id: campusId })),
-    { onConflict: 'student_id,section_id', ignoreDuplicates: true },
-  );
+  // ignoreDuplicates skips existing enrollments, so the rows that come back are only the new ones.
+  const { data: inserted, error } = await database
+    .from('enrollments')
+    .upsert(
+      members.map((student) => ({ student_id: student.id, section_id: sectionId, campus_id: campusId })),
+      { onConflict: 'student_id,section_id', ignoreDuplicates: true },
+    )
+    .select('student_id');
   if (error) {
     throw error;
   }
-
   const forChat = toSectionForChat(
     (await single(database.from('sections').select(SECTION_FOR_CHAT_COLUMNS).eq('id', sectionId), 'the Section')) as never,
   );
-  for (const student of members) {
-    const user = chatUserFor(
-      { id: student.id, homeCampusId: student.home_campus_id, name: student.name, photoPath: student.photo_path },
-      storageUrl,
+  joined.push({ section: forChat, newIds: inserted.map((row) => row.student_id) });
+  console.log(`${section.term} ${section.subject} ${section.number} (#${forChat.classNumber}): ${members.length} members, ${inserted.length} new`);
+}
+
+// 3. Section Chats on Stream, as add-section would, but only for the new enrollments and in bulk, so Stream's rate
+// limit isn't hit (a re-run makes no Stream calls at all).
+const newIds = [...new Set(joined.flatMap(({ newIds }) => newIds))];
+if (newIds.length > 0) {
+  const chatUsers: ChatUser[] = students
+    .filter((student) => newIds.includes(student.id))
+    .map((student) =>
+      chatUserFor(
+        { id: student.id, homeCampusId: student.home_campus_id, name: student.name, photoPath: student.photo_path },
+        storageUrl,
+      ),
     );
-    await joinSectionChat(chat, forChat, user);
+  const everyone = [SECTION_CHAT_CREATOR, ...chatUsers];
+  for (let start = 0; start < everyone.length; start += 100) {
+    await stream.upsertUsers(everyone.slice(start, start + 100));
   }
-  console.log(`${section.term} ${section.subject} ${section.number} (#${forChat.classNumber}): ${members.length} members`);
+  for (const { section, newIds: ids } of joined.filter(({ newIds }) => newIds.length > 0)) {
+    const channelId = sectionChatId(section);
+    await chat.getOrCreateChannel(channelId, ids, {
+      name: sectionChatName(section),
+      created_by_id: SECTION_CHAT_CREATOR.id,
+    });
+    await chat.addMembers(channelId, ids);
+  }
+  console.log(`Section Chats: ${newIds.length} Students joined.`);
 }
 console.log('My Sections demo data is ready.');
+
+/** A repeatable random number generator (mulberry32) seeded by a string, so the same seed gives the same picks. */
+function seededRandom(seed: string): () => number {
+  let state = [...seed].reduce((hash, char) => Math.imul(hash ^ char.charCodeAt(0), 16777619), 2166136261) >>> 0;
+  return () => {
+    state = (state + 0x6d2b79f5) >>> 0;
+    let t = state;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/** A shuffled copy (Fisher-Yates) using the given random number generator. */
+function shuffled<T>(items: T[], random: () => number): T[] {
+  const copy = [...items];
+  for (let i = copy.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(random() * (i + 1));
+    [copy[i], copy[j]] = [copy[j], copy[i]];
+  }
+  return copy;
+}
+
+/** Uploads a randomuser.me portrait as the Student's profile photo, as seed-demo-chats does. A failure only warns. */
+async function addProfilePhoto(id: string, photo: string): Promise<void> {
+  try {
+    const response = await fetch(`https://randomuser.me/api/portraits/${photo}.jpg`);
+    if (!response.ok) {
+      throw new Error(`HTTP ${response.status}`);
+    }
+    const path = `${id}/demo.jpg`;
+    const upload = await database.storage
+      .from('profile-photos')
+      .upload(path, await response.arrayBuffer(), { contentType: 'image/jpeg', upsert: true });
+    if (upload.error) {
+      throw upload.error;
+    }
+    const { error } = await database.from('students').update({ photo_path: path }).eq('id', id);
+    if (error) {
+      throw error;
+    }
+  } catch (error) {
+    console.warn(`No profile photo for ${id}: ${error}`);
+  }
+}
 
 /** Every account's id by email (Supabase Auth owns emails, like Devise). listUsers pages, so read until a short page. */
 async function authIdsByEmail(): Promise<Map<string, string>> {

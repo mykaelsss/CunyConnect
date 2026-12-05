@@ -32,13 +32,7 @@ export type Section = {
 };
 
 /** Another Student enrolled in the same Section. */
-export type Classmate = {
-  id: string;
-  name: string | null;
-  photoPath: string | null;
-  /** The signed-in Student's other Sections this Classmate is also in, such as "CSC 231 · Fall 2026". */
-  alsoIn: string[];
-};
+export type Classmate = { id: string; name: string | null; photoPath: string | null };
 
 /** A Section the signed-in Student is enrolled in, with its Course, Term and Classmates. */
 export type MySection = Section & { course: Course; term: Term; classmates: Classmate[] };
@@ -167,7 +161,6 @@ export async function listMySections(studentId: string): Promise<MySection[]> {
             id: classmate.id,
             name: classmate.name,
             photoPath: classmate.photo_path,
-            alsoIn: [] as string[],
           })),
       },
     ];
@@ -176,27 +169,27 @@ export async function listMySections(studentId: string): Promise<MySection[]> {
 }
 
 /**
- * Marks each Classmate with the Student's other Sections they share, and lists those familiar faces first
- * (most shared Sections first), then everyone else by name.
+ * Lists familiar faces first in each Section's Classmates: those the Student shared a Section with in a past Term
+ * (before the current one), most such Sections first. Everyone else follows by name.
  */
-export function withFamiliarFacesFirst(sections: MySection[]): MySection[] {
-  const sectionsOf = new Map<string, MySection[]>();
-  for (const section of sections) {
+export function withFamiliarFacesFirst(sections: MySection[], today: Date = new Date()): MySection[] {
+  const now = termOrder(termNameOn(today));
+  const pastShared = new Map<string, Set<string>>();
+  for (const section of sections.filter((section) => termOrder(section.term.name) < now)) {
     for (const classmate of section.classmates) {
-      sectionsOf.set(classmate.id, [...(sectionsOf.get(classmate.id) ?? []), section]);
+      pastShared.set(classmate.id, (pastShared.get(classmate.id) ?? new Set()).add(section.id));
     }
   }
+  const familiarity = (classmateId: string, sectionId: string) => {
+    const shared = pastShared.get(classmateId);
+    return shared ? shared.size - (shared.has(sectionId) ? 1 : 0) : 0;
+  };
   return sections.map((section) => ({
     ...section,
-    classmates: section.classmates
-      .map((classmate) => ({
-        ...classmate,
-        alsoIn: (sectionsOf.get(classmate.id) ?? [])
-          .filter((other) => other.id !== section.id)
-          .sort((a, b) => termOrder(b.term.name) - termOrder(a.term.name))
-          .map((other) => `${courseCode(other.course)} · ${other.term.name}`),
-      }))
-      .sort((a, b) => b.alsoIn.length - a.alsoIn.length || (a.name ?? '').localeCompare(b.name ?? '')),
+    classmates: [...section.classmates].sort(
+      (a, b) =>
+        familiarity(b.id, section.id) - familiarity(a.id, section.id) || (a.name ?? '').localeCompare(b.name ?? ''),
+    ),
   }));
 }
 

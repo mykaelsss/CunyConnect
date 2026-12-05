@@ -82,3 +82,34 @@ export const SECTIONS: DemoSection[] = [
     members: [mykael, azim, kevin, diego],
   },
 ];
+
+/** Fictional BMCC Students who fill each Section out to a class-sized roster. Photos are randomuser.me portraits. */
+export type ExtraStudent = { email: string; name: string; major: string; classYear: number; photo: string };
+
+const majors = [
+  'Computer Science', 'Computer Information Systems', 'Business Administration', 'Liberal Arts', 'Nursing',
+  'Accounting', 'Criminal Justice', 'Psychology', 'Engineering Science', 'Mathematics', 'Biology', 'Media Arts',
+];
+
+export const EXTRA_STUDENTS: ExtraStudent[] = (
+  [
+    ['Renata Flores', 'women/1'], ['Marcus Bennett', 'men/2'], ['Ayesha Rahman', 'women/3'], ['Jamal Carter', 'men/4'],
+    ['Nina Kowalski', 'women/5'], ['Omar Farouk', 'men/6'], ['Priscilla Owusu', 'women/7'], ['Ethan Brooks', 'men/8'],
+    ['Leila Haddadi', 'women/9'], ['Jonah Feldman', 'men/10'], ['Camila Ortiz', 'women/11'], ['Malik Thompson', 'men/12'],
+    ['Hannah Kim', 'women/13'], ['Victor Morales', 'men/14'], ['Mariam Kone', 'women/15'], ['Ryan O\'Connor', 'men/16'],
+    ['Isabella Rossi', 'women/17'], ['Samir Patel', 'men/18'], ['Chloe Martin', 'women/19'], ['Darius Green', 'men/20'],
+    ['Amara Nwosu', 'women/21'], ['Lucas Silva', 'men/22'], ['Elif Yilmaz', 'women/23'], ['Brandon Lee', 'men/24'],
+    ['Gabriela Cruz', 'women/25'], ['Hassan Ali', 'men/26'], ['Tiana Brown', 'women/27'], ['Nikolai Ivanov', 'men/28'],
+    ['Rosa Delgado', 'women/29'], ['Jason Wu', 'men/30'], ['Keisha Robinson', 'women/31'], ['Mateo Herrera', 'men/32'],
+    ['Anjali Sharma', 'women/33'], ['Tyrone Davis', 'men/34'], ['Valentina Romero', 'women/35'], ['Kofi Boateng', 'men/36'],
+  ] as const
+).map(([name, photo], index) => ({
+  email: bmcc(name.toLowerCase().replace(/'/g, '').replace(' ', '.')),
+  name,
+  major: majors[index % majors.length],
+  classYear: 2027 + (index % 2),
+  photo,
+}));
+
+/** Every Section ends up with this many Students, the signed-in one included. */
+export const CLASS_SIZE = { min: 20, max: 30 };
