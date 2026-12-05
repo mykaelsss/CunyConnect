@@ -92,7 +92,7 @@ export default function CampusPicker() {
               {canSignInAsTestStudent && (
                 <>
                   <Button
-                    label="Sign in as the test Student (dev only)"
+                    label="Sign in as the test Student"
                     variant="secondary"
                     onPress={onSignInAsTest}
                     busy={signingInAsTest}
