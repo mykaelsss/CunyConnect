@@ -33,7 +33,10 @@ const { data, error } = await database
 if (error) throw error;
 const clubs = data as unknown as ClubRow[];
 
-const needDescription = clubs.filter((club) => !club.description?.trim());
+// Our own fallback sentence counts as blank, so a later run can replace it with a real description.
+const FALLBACK_MARK = 'what the Club is named for';
+const isBlank = (description: string | null) => !description?.trim() || description.includes(FALLBACK_MARK);
+const needDescription = clubs.filter((club) => isBlank(club.description));
 // A dry run only asks Claude about the first few, to show samples without paying for them all.
 const descriptions = await writeDescriptions(dryRun ? needDescription.slice(0, 6) : needDescription);
 
@@ -43,7 +46,7 @@ let scheduled = 0;
 for (const [index, club] of clubs.entries()) {
   const meeting = madeUpMeeting(club.id);
   const description = descriptions.get(club.id);
-  const wantsDescription = !club.description?.trim();
+  const wantsDescription = isBlank(club.description);
   const update: { description?: string; meeting_mode?: string } = {};
   if (description) update.description = description;
   if (!club.meeting_mode) update.meeting_mode = meeting.mode;
@@ -88,12 +91,12 @@ function madeUpMeeting(clubId: string) {
   return { mode, time: { days: [day], start_time: `${start}:00`, end_time: `${end}:00` } };
 }
 
-/** Asks Claude for two short sentences per Club, 40 Clubs per request. Falls back to a plain sentence on failure. */
+/** Asks Claude for two short sentences per Club, 20 Clubs per request. Falls back to a plain sentence on failure. */
 async function writeDescriptions(rows: ClubRow[]): Promise<Map<string, string>> {
   const written = new Map<string, string>();
   const apiKey = required('ANTHROPIC_API_KEY');
-  for (let start = 0; start < rows.length; start += 40) {
-    const batch = rows.slice(start, start + 40);
+  for (let start = 0; start < rows.length; start += 20) {
+    const batch = rows.slice(start, start + 20);
     try {
       const response = await fetch('https://api.anthropic.com/v1/messages', {
         method: 'POST',
@@ -140,6 +143,7 @@ async function writeDescriptions(rows: ClubRow[]): Promise<Map<string, string>> 
       });
       if (!response.ok) throw new Error(`${response.status} ${await response.text()}`);
       const body = await response.json();
+      if (body.stop_reason !== 'end_turn') throw new Error(`Claude stopped early: ${body.stop_reason}`);
       const text = body.content.find((block: { type: string }) => block.type === 'text')?.text;
       for (const item of JSON.parse(text).clubs as { id: string; description: string }[]) {
         if (batch.some((club) => club.id === item.id) && item.description.trim()) written.set(item.id, item.description.trim());
@@ -156,6 +160,6 @@ async function writeDescriptions(rows: ClubRow[]): Promise<Map<string, string>> 
 
 function fallbackDescription(club: ClubRow): string {
   const kind = club.categories[0]?.replace(/ Clubs?$/i, '').toLowerCase();
-  return `${club.name} brings together ${club.campuses.name} students who share an interest in what the Club is named for.` +
+  return `${club.name} brings together ${club.campuses.name} students who share an interest in ${FALLBACK_MARK}.` +
     (kind ? ` It is one of the campus’s ${kind} clubs, and new members are always welcome.` : ' New members are always welcome.');
 }
