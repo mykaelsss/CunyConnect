@@ -92,6 +92,14 @@ function RootNavigator() {
         />
         <Stack.Screen name="chat/[cid]" />
         <Stack.Screen
+          name="chat-details/[cid]"
+          options={{ headerShown: true, title: 'Chat details', headerBackTitle: 'Chat' }}
+        />
+        <Stack.Screen
+          name="chat-members/[cid]"
+          options={{ headerShown: true, title: 'Members', headerBackTitle: 'Details' }}
+        />
+        <Stack.Screen
           name="event/[id]"
           options={{ headerShown: true, title: 'Event', headerBackTitle: 'Back' }}
         />

@@ -1,0 +1,508 @@
+import { Image } from 'expo-image';
+import { router, useLocalSearchParams } from 'expo-router';
+import { SymbolView } from 'expo-symbols';
+import { useEffect, useMemo, useState } from 'react';
+import {
+  ActivityIndicator,
+  Alert,
+  FlatList,
+  Linking,
+  Pressable,
+  StyleSheet,
+  Switch,
+  TextInput,
+  View,
+  useWindowDimensions,
+} from 'react-native';
+import { convertTimestampToDate, type Channel as StreamChannel, type MessageResponse } from 'stream-chat';
+import { useChannelPreviewDisplayName, useChatContext } from 'stream-chat-expo';
+
+import { ChoiceChip } from '@/components/choice-chip';
+import { PhotoViewer } from '@/components/photo-viewer';
+import { ThemedText } from '@/components/themed-text';
+import { ThemedView } from '@/components/themed-view';
+import { Spacing } from '@/constants/theme';
+import { useTheme } from '@/hooks/use-theme';
+import { WithChat } from '@/lib/chat';
+import {
+  collectShared,
+  loadHistory,
+  requestJump,
+  searchChat,
+  shareSyllabus,
+  type SharedPhoto,
+  type SharedResource,
+} from '@/lib/chat-library';
+import { hasFilePicker, pickDocuments } from '@/lib/file-picker';
+
+type Tab = 'resources' | 'photos';
+type ResourceFilter = 'all' | 'file' | 'link';
+
+/**
+ * A Section Chat's details: search its messages, mute it, find its Course syllabus, and browse what was shared in it.
+ * Resources lists only files and links (study guides, PDFs, docs), so they are easy to find again.
+ * Route: /chat-details/messaging:section-..., like GET /chats/:cid/details in Rails.
+ */
+export default function ChatDetailsScreen() {
+  const { cid } = useLocalSearchParams<{ cid: string }>();
+  return (
+    <ThemedView style={styles.screen}>
+      <WithChat>
+        <ChatDetails cid={cid} />
+      </WithChat>
+    </ThemedView>
+  );
+}
+
+function ChatDetails({ cid }: { cid: string }) {
+  const theme = useTheme();
+  const { client } = useChatContext();
+  const { width } = useWindowDimensions();
+  const channel = useMemo(() => {
+    const [type, id] = cid.split(':');
+    return client.channel(type, id);
+  }, [client, cid]);
+
+  const [history, setHistory] = useState<MessageResponse[] | null>(null);
+  const [loadError, setLoadError] = useState(false);
+  const [tab, setTab] = useState<Tab>('resources');
+  const [filter, setFilter] = useState<ResourceFilter>('all');
+  const [query, setQuery] = useState('');
+  const [viewing, setViewing] = useState<SharedPhoto | null>(null);
+
+  useEffect(() => {
+    let live = true;
+    loadHistory(client, cid)
+      .then((messages) => live && setHistory(messages))
+      .catch(() => live && setLoadError(true));
+    return () => {
+      live = false;
+    };
+  }, [client, cid]);
+
+  const shared = useMemo(() => collectShared(history ?? []), [history]);
+  const resources = shared.resources.filter((resource) => filter === 'all' || resource.kind === filter);
+  const trimmed = query.trim();
+  const searchResults = useChatSearch(client, cid, trimmed, history);
+
+  const showInChat = (messageId: string) => {
+    requestJump(cid, messageId);
+    router.back();
+  };
+
+  // One list for every mode (Resources, Photos, search results). Swapping in a different list on the first typed
+  // letter would rebuild the header with the search box in it, which drops the keyboard.
+  const photoSize = (width - 2 * Spacing.three - 2 * 2) / 3;
+  const rows: Row[] = trimmed
+    ? (searchResults ?? []).map((message) => ({ kind: 'result', key: message.id, message }))
+    : tab === 'resources'
+      ? resources.map((resource) => ({ kind: 'resource', key: resource.key, resource }))
+      : chunk(shared.photos, 3).map((photos) => ({ kind: 'photos', key: photos[0].key, photos }));
+
+  const header = (
+    <View style={styles.headerBlock}>
+      <ChatSummary channel={channel} />
+      <MuteRow channel={channel} />
+      <View style={[styles.search, { backgroundColor: theme.backgroundElement }]}>
+        <SymbolView
+          name={{ ios: 'magnifyingglass', android: 'search', web: 'search' }}
+          size={16}
+          tintColor={theme.textSecondary}
+        />
+        <TextInput
+          value={query}
+          onChangeText={setQuery}
+          placeholder="Search messages in this chat"
+          placeholderTextColor={theme.textSecondary}
+          style={[styles.searchInput, { color: theme.text }]}
+          returnKeyType="search"
+          autoCorrect={false}
+          clearButtonMode="while-editing"
+          accessibilityLabel="Search messages in this chat"
+        />
+      </View>
+      {!trimmed && (
+        <>
+          <SyllabusCard
+            channel={channel}
+            syllabus={shared.syllabus}
+            loading={history === null && !loadError}
+            onShared={(message) => setHistory((current) => [message, ...(current ?? [])])}
+            onShowInChat={showInChat}
+          />
+          <View style={[styles.tabs, { backgroundColor: theme.backgroundElement }]}>
+            <TabButton label={`Resources (${shared.resources.length})`} selected={tab === 'resources'} onPress={() => setTab('resources')} />
+            <TabButton label={`Photos (${shared.photos.length})`} selected={tab === 'photos'} onPress={() => setTab('photos')} />
+          </View>
+          {tab === 'resources' && (
+            <View style={styles.chips}>
+              <ChoiceChip label="All" selected={filter === 'all'} onPress={() => setFilter('all')} />
+              <ChoiceChip label="Files" selected={filter === 'file'} onPress={() => setFilter('file')} />
+              <ChoiceChip label="Links" selected={filter === 'link'} onPress={() => setFilter('link')} />
+            </View>
+          )}
+        </>
+      )}
+    </View>
+  );
+
+  const empty = trimmed ? (
+    searchResults === null ? (
+      <ActivityIndicator style={styles.loading} />
+    ) : (
+      <Empty text={`No messages match "${trimmed}".`} />
+    )
+  ) : loadError ? (
+    <Empty text="Couldn't load this chat's history. Check your connection and try again." />
+  ) : history === null ? (
+    <ActivityIndicator style={styles.loading} />
+  ) : tab === 'resources' ? (
+    <Empty text="No resources yet. Links and files shared in this chat (study guides, PDFs, docs) will show up here." />
+  ) : (
+    <Empty text="No photos yet." />
+  );
+
+  return (
+    <>
+      <FlatList
+        data={rows}
+        keyExtractor={(row) => row.key}
+        ListHeaderComponent={header}
+        ListEmptyComponent={empty}
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
+        // Start below the native header instead of under it (like the app's other scrolling screens).
+        contentInsetAdjustmentBehavior="automatic"
+        contentContainerStyle={styles.list}
+        renderItem={({ item: row }) => {
+          if (row.kind === 'resource') {
+            return <ResourceRow resource={row.resource} onShowInChat={() => showInChat(row.resource.messageId)} />;
+          }
+          if (row.kind === 'photos') {
+            return (
+              <View style={styles.gridRow}>
+                {row.photos.map((photo) => (
+                  <Pressable
+                    key={photo.key}
+                    accessibilityRole="imagebutton"
+                    accessibilityLabel={`Photo from ${photo.senderName}`}
+                    onPress={() => setViewing(photo)}>
+                    <Image source={{ uri: photo.uri }} style={{ width: photoSize, height: photoSize }} contentFit="cover" />
+                  </Pressable>
+                ))}
+              </View>
+            );
+          }
+          return <SearchResultRow message={row.message} onPress={() => showInChat(row.message.id)} />;
+        }}
+      />
+      {viewing && (
+        <PhotoViewer
+          uri={viewing.uri}
+          ratio={viewing.ratio}
+          label={`Photo from ${viewing.senderName}`}
+          visible
+          onClose={() => setViewing(null)}
+        />
+      )}
+    </>
+  );
+}
+
+type Row =
+  | { kind: 'resource'; key: string; resource: SharedResource }
+  | { kind: 'photos'; key: string; photos: SharedPhoto[] }
+  | { kind: 'result'; key: string; message: MessageResponse };
+
+function chunk<T>(items: T[], size: number): T[][] {
+  const rows: T[][] = [];
+  for (let index = 0; index < items.length; index += size) rows.push(items.slice(index, index + size));
+  return rows;
+}
+
+/**
+ * The Section's Course syllabus, kept apart from Resources so it is always one tap away.
+ * With none shared yet, any member can upload one; it is posted in the chat too, and the newest one wins.
+ */
+function SyllabusCard({
+  channel,
+  syllabus,
+  loading,
+  onShared,
+  onShowInChat,
+}: {
+  channel: StreamChannel;
+  syllabus: SharedResource | null;
+  loading: boolean;
+  onShared: (message: MessageResponse) => void;
+  onShowInChat: (messageId: string) => void;
+}) {
+  const theme = useTheme();
+  const [uploading, setUploading] = useState(false);
+  // Like the chat's file button: only offered when the Student may upload here and this app build has the picker.
+  const capabilities = channel.data?.own_capabilities;
+  const canUpload = hasFilePicker && (!capabilities || capabilities.includes('upload-file'));
+
+  const upload = async () => {
+    const [file] = await pickDocuments({ multiple: false });
+    if (!file) return;
+    setUploading(true);
+    try {
+      onShared(await shareSyllabus(channel, file));
+    } catch {
+      Alert.alert("Couldn't upload the syllabus", 'Check your connection and try again.');
+    } finally {
+      setUploading(false);
+    }
+  };
+
+  const action = uploading ? (
+    <ActivityIndicator />
+  ) : canUpload && !loading ? (
+    <Pressable accessibilityRole="button" onPress={upload} hitSlop={8}>
+      <ThemedText type="smallBold" style={{ color: theme.accent }}>
+        {syllabus ? 'Replace' : 'Upload'}
+      </ThemedText>
+    </Pressable>
+  ) : null;
+
+  return (
+    <View style={[styles.syllabus, { backgroundColor: theme.backgroundElement }]}>
+      <View style={[styles.rowIcon, { backgroundColor: theme.background }]}>
+        <SymbolView name={{ ios: 'list.bullet.clipboard', android: 'assignment', web: 'assignment' }} size={20} tintColor={theme.accent} />
+      </View>
+      {syllabus ? (
+        <Pressable
+          accessibilityRole="link"
+          accessibilityLabel={`Open the course syllabus, ${syllabus.title}`}
+          onPress={() => Linking.openURL(syllabus.url).catch(() => {})}
+          onLongPress={() => onShowInChat(syllabus.messageId)}
+          style={({ pressed }) => [styles.flex, pressed && styles.pressed]}>
+          <ThemedText type="smallBold">Course syllabus</ThemedText>
+          <ThemedText type="small" numberOfLines={1}>
+            {syllabus.title}
+          </ThemedText>
+          <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
+            {syllabus.senderName} · {shortDate(syllabus.sentAt)}
+          </ThemedText>
+        </Pressable>
+      ) : (
+        <View style={styles.flex}>
+          <ThemedText type="smallBold">Course syllabus</ThemedText>
+          <ThemedText type="small" themeColor="textSecondary">
+            {loading
+              ? 'Checking this chat...'
+              : canUpload
+                ? 'Not uploaded yet. Upload the syllabus PDF so Classmates can find it here.'
+                : 'Not uploaded yet.'}
+          </ThemedText>
+        </View>
+      )}
+      {action}
+    </View>
+  );
+}
+
+/** The chat's name and member count at the top. */
+function ChatSummary({ channel }: { channel: StreamChannel }) {
+  const theme = useTheme();
+  const title = useChannelPreviewDisplayName(channel).trim() || 'Chat';
+  const memberCount = channel.data?.member_count ?? 0;
+  return (
+    <View style={styles.summary}>
+      <View style={[styles.badge, { backgroundColor: theme.backgroundElement }]}>
+        <SymbolView name={{ ios: 'book.fill', android: 'menu_book', web: 'menu_book' }} size={28} tintColor={theme.accent} />
+      </View>
+      <ThemedText type="subtitle" style={styles.centered} numberOfLines={2}>
+        {title}
+      </ThemedText>
+      {memberCount > 0 && (
+        // Tap to see who is in the chat.
+        <Pressable
+          accessibilityRole="button"
+          accessibilityHint="Shows everyone in this chat"
+          onPress={() => router.push({ pathname: '/chat-members/[cid]', params: { cid: channel.cid } })}
+          hitSlop={8}
+          style={({ pressed }) => [styles.members, pressed && styles.pressed]}>
+          <ThemedText type="small" style={{ color: theme.accent }}>
+            {memberCount === 1 ? '1 member' : `${memberCount} members`}
+          </ThemedText>
+          <SymbolView name={{ ios: 'chevron.right', android: 'chevron_right', web: 'chevron_right' }} size={11} tintColor={theme.accent} />
+        </Pressable>
+      )}
+    </View>
+  );
+}
+
+/** Mute stops banners and notifications for this chat; it still gets new messages. Stream remembers it per Student. */
+function MuteRow({ channel }: { channel: StreamChannel }) {
+  const theme = useTheme();
+  const [muted, setMuted] = useState(() => channel.muteStatus().muted);
+  const [saving, setSaving] = useState(false);
+
+  const toggle = async (next: boolean) => {
+    setMuted(next);
+    setSaving(true);
+    try {
+      if (next) await channel.mute();
+      else await channel.unmute();
+    } catch {
+      setMuted(!next);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <View style={[styles.muteRow, { backgroundColor: theme.backgroundElement }]}>
+      <SymbolView
+        name={muted ? { ios: 'bell.slash.fill', android: 'notifications_off', web: 'notifications_off' } : { ios: 'bell.fill', android: 'notifications', web: 'notifications' }}
+        size={18}
+        tintColor={theme.accent}
+      />
+      <View style={styles.flex}>
+        <ThemedText type="smallBold">Mute chat</ThemedText>
+        <ThemedText type="small" themeColor="textSecondary">
+          {muted ? 'No banners for new messages' : 'Get a banner for new messages'}
+        </ThemedText>
+      </View>
+      <Switch value={muted} onValueChange={toggle} disabled={saving} accessibilityLabel="Mute chat" />
+    </View>
+  );
+}
+
+function TabButton({ label, selected, onPress }: { label: string; selected: boolean; onPress: () => void }) {
+  const theme = useTheme();
+  return (
+    <Pressable
+      accessibilityRole="tab"
+      accessibilityState={{ selected }}
+      onPress={onPress}
+      style={[styles.tab, selected && { backgroundColor: theme.background }]}>
+      <ThemedText type="smallBold" themeColor={selected ? 'text' : 'textSecondary'}>
+        {label}
+      </ThemedText>
+    </Pressable>
+  );
+}
+
+/** One file or link. Tap to open it (PDFs and docs open in the phone's viewer); "Show in chat" jumps to where it was shared. */
+function ResourceRow({ resource, onShowInChat }: { resource: SharedResource; onShowInChat: () => void }) {
+  const theme = useTheme();
+  const icon =
+    resource.kind === 'file'
+      ? ({ ios: 'doc.fill', android: 'description', web: 'description' } as const)
+      : ({ ios: 'link', android: 'link', web: 'link' } as const);
+  return (
+    <Pressable
+      accessibilityRole="link"
+      accessibilityLabel={`Open ${resource.title}`}
+      onPress={() => Linking.openURL(resource.url).catch(() => {})}
+      style={({ pressed }) => [styles.row, pressed && styles.pressed]}>
+      <View style={[styles.rowIcon, { backgroundColor: theme.backgroundElement }]}>
+        <SymbolView name={icon} size={20} tintColor={theme.accent} />
+      </View>
+      <View style={styles.flex}>
+        <ThemedText type="smallBold" numberOfLines={2}>
+          {resource.title}
+        </ThemedText>
+        <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
+          {resource.detail}
+        </ThemedText>
+        <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
+          {resource.senderName} · {shortDate(resource.sentAt)}
+        </ThemedText>
+      </View>
+      <Pressable accessibilityRole="button" onPress={onShowInChat} hitSlop={8}>
+        <ThemedText type="small" style={{ color: theme.accent }}>
+          Show in chat
+        </ThemedText>
+      </Pressable>
+    </Pressable>
+  );
+}
+
+/**
+ * Messages matching the search box, from Stream's message search (like a full-text WHERE on the server), newest first.
+ * Waits for a pause in typing. Returns null while a search is on its way.
+ * If Stream's search is unavailable, it falls back to the history already loaded on this screen.
+ */
+function useChatSearch(
+  client: ReturnType<typeof useChatContext>['client'],
+  cid: string,
+  trimmed: string,
+  history: MessageResponse[] | null,
+): MessageResponse[] | null {
+  const [results, setResults] = useState<{ query: string; messages: MessageResponse[] } | null>(null);
+
+  useEffect(() => {
+    if (!trimmed) return;
+    let live = true;
+    const timer = setTimeout(() => {
+      searchChat(client, cid, trimmed)
+        .catch(() => {
+          const needle = trimmed.toLowerCase();
+          return [...(history ?? [])].reverse().filter((message) => message.text?.toLowerCase().includes(needle));
+        })
+        .then((messages) => live && setResults({ query: trimmed, messages }));
+    }, 400);
+    return () => {
+      live = false;
+      clearTimeout(timer);
+    };
+  }, [client, cid, trimmed, history]);
+
+  return results?.query === trimmed ? results.messages : null;
+}
+
+function SearchResultRow({ message, onPress }: { message: MessageResponse; onPress: () => void }) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityHint="Shows this message in the chat"
+      onPress={onPress}
+      style={({ pressed }) => [styles.result, pressed && styles.pressed]}>
+      <ThemedText type="small" themeColor="textSecondary">
+        {message.user?.name || 'Someone'} · {shortDate(convertTimestampToDate(message.created_at))}
+      </ThemedText>
+      <ThemedText numberOfLines={3}>{message.text}</ThemedText>
+    </Pressable>
+  );
+}
+
+function Empty({ text }: { text: string }) {
+  return (
+    <ThemedText type="small" themeColor="textSecondary" style={styles.empty}>
+      {text}
+    </ThemedText>
+  );
+}
+
+function shortDate(date: Date | undefined) {
+  return !date ? '' : date.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+}
+
+const styles = StyleSheet.create({
+  screen: { flex: 1 },
+  flex: { flex: 1, gap: 2 },
+  list: { paddingHorizontal: Spacing.three, paddingBottom: Spacing.five },
+  headerBlock: { gap: Spacing.three, paddingTop: Spacing.three, paddingBottom: Spacing.two },
+  summary: { alignItems: 'center', gap: Spacing.one },
+  badge: { width: 64, height: 64, borderRadius: 32, alignItems: 'center', justifyContent: 'center', marginBottom: Spacing.one },
+  centered: { textAlign: 'center' },
+  members: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  muteRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three, padding: Spacing.three, borderRadius: 14 },
+  search: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, paddingHorizontal: Spacing.three, borderRadius: 12 },
+  searchInput: { flex: 1, paddingVertical: 10, fontSize: 16 },
+  tabs: { flexDirection: 'row', padding: 3, borderRadius: 10 },
+  tab: { flex: 1, alignItems: 'center', paddingVertical: Spacing.two, borderRadius: 8 },
+  chips: { flexDirection: 'row', gap: Spacing.two },
+  row: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three, paddingVertical: Spacing.two },
+  rowIcon: { width: 44, height: 44, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
+  gridRow: { flexDirection: 'row', gap: 2, marginBottom: 2 },
+  syllabus: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three, padding: Spacing.three, borderRadius: 14 },
+  result: { gap: 2, paddingVertical: Spacing.two },
+  empty: { textAlign: 'center', paddingVertical: Spacing.five, paddingHorizontal: Spacing.three },
+  loading: { paddingVertical: Spacing.five },
+  pressed: { opacity: 0.7 },
+});
